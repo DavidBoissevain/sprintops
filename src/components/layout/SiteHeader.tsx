@@ -2,6 +2,7 @@ import { RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
+import { Logo } from './Logo.tsx'
 import { SidebarToggle } from './SidebarToggle.tsx'
 import { ThemeToggle } from './ThemeToggle.tsx'
 
@@ -16,7 +17,7 @@ export function SiteHeader({ refreshing, onRefresh }: SiteHeaderProps) {
   return (
     <header className="flex h-(--header-height) w-full shrink-0 items-center gap-2 px-4">
       <SidebarToggle />
-      <p className="font-semibold">SprintOps</p>
+      <Logo className="ml-1 text-lg font-bold" />
       <div className="ml-auto flex items-center gap-1">
         <Tooltip>
           <TooltipTrigger

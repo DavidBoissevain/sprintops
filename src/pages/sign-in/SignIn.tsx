@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Logo } from '@/components/layout/Logo.tsx'
 
 interface SignInProps {
   expired: boolean
@@ -19,7 +20,9 @@ export function SignIn({ expired, onSubmit }: SignInProps) {
   return (
     <main className="flex min-h-dvh items-center justify-center px-4">
       <div className="w-full max-w-sm">
-        <h1 className="text-xl font-semibold">SprintOps</h1>
+        <h1 className="text-xl">
+          <Logo />
+        </h1>
         <p className="mt-1 text-muted-foreground">
           {expired
             ? 'Azure DevOps rejected this token. It may have expired, so enter a new one.'
