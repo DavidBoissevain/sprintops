@@ -1,15 +1,26 @@
 import type { AzureDevOpsClient, Iteration, WorkItem } from '../../lib/azure-devops.ts'
 import { formatSprintDates } from '../../lib/presentation.ts'
 
-export type ItemClient = Pick<AzureDevOpsClient, 'workItem' | 'comments' | 'iterations' | 'attachment' | 'workItemWebUrl' | 'teamKey'>
+export type ItemClient = Pick<
+  AzureDevOpsClient,
+  'workItem' | 'comments' | 'iterations' | 'workItemTypeStates' | 'updateWorkItem' | 'attachment' | 'teamKey'
+>
+
+// An identity as Azure DevOps returns it. `uniqueName` is what a write sends,
+// since display names can repeat.
+export interface Person {
+  displayName: string
+  uniqueName: string
+}
 
 export function toItemDetails({ fields }: WorkItem, effortField: string) {
-  const assignedTo = fields['System.AssignedTo'] as { displayName: string } | undefined
+  const assignee = fields['System.AssignedTo'] as Person | undefined
   return {
     title: fields['System.Title'] as string,
     type: fields['System.WorkItemType'] as string,
     state: fields['System.State'] as string,
-    assignedTo: assignedTo?.displayName,
+    assignedTo: assignee?.displayName,
+    assignee,
     description: fields['System.Description'] as string | undefined,
     effort: fields[effortField] as number | undefined,
     iterationPath: fields['System.IterationPath'] as string,

@@ -71,6 +71,21 @@ describe('sanitizeRichText', () => {
     expect(link?.textContent).toBe('@Anna')
   })
 
+  it('keeps mentions for the editor, which writes them back', () => {
+    const html = sanitizeRichText('<a href="#" data-vss-mention="version:2.0,guid">@Anna</a>', { keepMentions: true })
+
+    expect(html).toBe('<a href="#" data-vss-mention="version:2.0,guid">@Anna</a>')
+    // The next call without the option turns them into plain text again.
+    expect(sanitizeRichText(html)).toBe('<a>@Anna</a>')
+  })
+
+  it('keeps merged table cells', () => {
+    const cell = parse('<table><tbody><tr><td colspan="2" rowspan="3">a</td></tr></tbody></table>').querySelector('td')
+
+    expect(cell?.colSpan).toBe(2)
+    expect(cell?.rowSpan).toBe(3)
+  })
+
   it('opens links in a new tab', () => {
     const link = parse('<a href="https://example.test" target="_self">site</a>').querySelector('a')
 

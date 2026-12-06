@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { cn } from '@/lib/utils'
-import { sanitizeRichText } from './rich-text.ts'
+import { sanitizeRichText, showAttachmentImage } from './rich-text.ts'
 
 interface RichTextProps {
   html: string
@@ -13,26 +13,9 @@ export function RichText({ html, loadAttachment, className }: RichTextProps) {
   const sanitized = useMemo(() => sanitizeRichText(html), [html])
 
   useEffect(() => {
-    const objectUrls: string[] = []
-    let cancelled = false
-
-    // A failed image keeps no source, so the browser shows its alt text.
-    async function load(image: HTMLImageElement) {
-      try {
-        const objectUrl = URL.createObjectURL(await loadAttachment(image.dataset.src ?? ''))
-        objectUrls.push(objectUrl)
-        if (!cancelled) image.src = objectUrl
-      } catch {
-        // Nothing more to show.
-      }
-    }
-
-    element.current?.querySelectorAll<HTMLImageElement>('img[data-src]').forEach((image) => void load(image))
-
-    return () => {
-      cancelled = true
-      objectUrls.forEach((objectUrl) => URL.revokeObjectURL(objectUrl))
-    }
+    const images = element.current?.querySelectorAll<HTMLImageElement>('img[data-src]') ?? []
+    const cleanups = [...images].map((image) => showAttachmentImage(image, image.dataset.src ?? '', loadAttachment))
+    return () => cleanups.forEach((cleanup) => cleanup())
   }, [sanitized, loadAttachment])
 
   return <div ref={element} className={cn('rich-text', className)} dangerouslySetInnerHTML={{ __html: sanitized }} />

@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>SprintOps · Item dialog title options</title>
+<link rel="stylesheet" href="../node_modules/@fontsource-variable/inter/index.css">
+<style>
+:root {
+  --bg: #ffffff; --fg: #1b1c21; --popover: #ffffff;
+  --primary: #5259d6;
+  --muted: #eeeef1; --muted-fg: #6b6e78; --accent: #f1f1f4;
+  --border: rgb(27 28 33 / 9%); --input: rgb(27 28 33 / 14%);
+  --radius: 0.5rem; --sidebar: #f4f4f6;
+  --level-epic: #e06c00; --level-feature: #773b93; --level-item: #0098c7; --status-active: #c98a00;
+  --shadow: 0 6px 24px rgb(0 0 0 / 8%), 0 1px 3px rgb(0 0 0 / 6%);
+  --overlay: rgb(0 0 0 / 28%);
+}
+.dark {
+  --bg: #17181c; --fg: #e6e7eb; --popover: #1d1e23;
+  --primary: #6c72e8;
+  --muted: #26272d; --muted-fg: #8e919b; --accent: #212228;
+  --border: rgb(255 255 255 / 7%); --input: rgb(255 255 255 / 12%);
+  --sidebar: #101114;
+  --level-epic: #f28a2e; --level-feature: #b07ad6; --level-item: #38b6de; --status-active: #e8b339;
+  --shadow: 0 6px 24px rgb(0 0 0 / 40%), 0 1px 3px rgb(0 0 0 / 30%);
+  --overlay: rgb(0 0 0 / 55%);
+}
+* { box-sizing: border-box; }
+html { font-size: 110%; font-family: 'Inter Variable', Inter, ui-sans-serif, system-ui, sans-serif; color-scheme: light; }
+html.dark { color-scheme: dark; }
+body { margin: 0; background: var(--sidebar); color: var(--fg); font-size: .8125rem; letter-spacing: -.006em; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+.i { width: 1rem; height: 1rem; flex-shrink: 0; }
+.i.sm { width: .875rem; height: .875rem; }
+.muted { color: var(--muted-fg); }
+.empty { color: var(--muted-fg); }
+.num { font-variant-numeric: tabular-nums; }
+
+/* Page */
+.top { position: sticky; top: 0; z-index: 40; background: color-mix(in srgb, var(--sidebar) 90%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+.top-inner { max-width: 1160px; margin: 0 auto; padding: .625rem 1.5rem; display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; }
+.top h1 { font-size: .9375rem; margin: 0; font-weight: 600; }
+.eyebrow { font-size: .6875rem; color: var(--muted-fg); }
+nav { display: flex; gap: .125rem; margin-left: auto; flex-wrap: wrap; }
+nav a { color: var(--muted-fg); text-decoration: none; padding: .25rem .5rem; border-radius: calc(var(--radius) * .8); }
+nav a:hover { background: var(--accent); color: var(--fg); }
+.seg { display: inline-flex; border: 1px solid var(--input); border-radius: calc(var(--radius) * .8); padding: 2px; gap: 2px; background: var(--bg); }
+.seg button { height: 1.5rem; padding: 0 .55rem; border-radius: calc(var(--radius) * .6); color: var(--muted-fg); font-weight: 500; font-size: .75rem; }
+.seg button:hover { color: var(--fg); }
+.seg button.on { background: var(--fg); color: var(--bg); }
+.seg-label { font-size: .75rem; color: var(--muted-fg); margin-right: .375rem; }
+main { max-width: 1160px; margin: 0 auto; padding: 1.5rem 1.5rem 8rem; }
+.lede { max-width: 50rem; line-height: 1.6; margin: .5rem 0 0; }
+.lede b { font-weight: 600; }
+section { margin-top: 3rem; scroll-margin-top: 4rem; }
+h2.sec { font-size: 1.0625rem; font-weight: 600; margin: 0 0 .375rem; }
+.option-head { display: flex; gap: .75rem; align-items: flex-start; margin-bottom: .625rem; }
+.letter { font-weight: 600; font-size: .75rem; background: var(--fg); color: var(--bg); border-radius: 6px; padding: .125rem .4rem; margin-top: .0625rem; white-space: nowrap; }
+.letter.ref { background: var(--muted); color: var(--muted-fg); }
+.option-name { font-weight: 600; }
+.option-head p { margin: .125rem 0 0; color: var(--muted-fg); line-height: 1.5; max-width: 52rem; }
+.option-head .tradeoff { color: var(--fg); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .375rem; height: 1.75rem; padding: 0 .5rem; border-radius: calc(var(--radius) * .8); font-weight: 500; white-space: nowrap; color: var(--muted-fg); }
+.btn:hover { background: var(--accent); color: var(--fg); }
+.btn.icon { width: 1.75rem; padding: 0; }
+
+/* Stage: the dialog over a dimmed page */
+.stage { position: relative; height: 520px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.backdrop { position: absolute; inset: 0; background: var(--overlay); }
+.dlg { position: absolute; left: 50%; top: 1.25rem; bottom: 1.25rem; transform: translateX(-50%); width: min(960px, calc(100% - 2rem)); display: flex; flex-direction: column; background: var(--popover); border-radius: calc(var(--radius) * 1.5); box-shadow: var(--shadow); overflow: hidden; }
+.dlg-head { height: 3rem; flex-shrink: 0; display: flex; align-items: center; gap: .5rem; padding: 0 .625rem 0 1.5rem; border-bottom: 1px solid var(--border); }
+.dlg-head .sp { flex: 1; }
+.corner { position: absolute; top: .625rem; right: .625rem; display: flex; align-items: center; gap: .125rem; z-index: 1; }
+.cols { display: flex; flex: 1; min-height: 0; }
+.main { flex: 1; min-width: 0; overflow-y: auto; padding: 1.5rem 2.25rem; }
+.no-bar .main { padding-top: 2.25rem; }
+.side { width: 15.5rem; flex-shrink: 0; margin: 0; padding: 1.25rem 1rem; border-left: 1px solid var(--border); background: color-mix(in srgb, var(--sidebar) 40%, var(--popover)); display: flex; flex-direction: column; gap: .5rem; }
+.no-bar .side { padding-top: 3rem; }
+.row { display: flex; gap: .625rem; align-items: flex-start; }
+.row dt { width: 4.25rem; flex-shrink: 0; color: var(--muted-fg); line-height: 2rem; }
+.row dd { margin: 0; min-height: 2rem; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+.side hr { border: 0; border-top: 1px solid var(--border); margin: .25rem 0; }
+.pv { display: inline-flex; align-items: center; gap: .45rem; min-width: 0; max-width: 100%; }
+.pv > .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.av { width: 1.25rem; height: 1.25rem; border-radius: 99px; background: var(--muted); display: inline-grid; place-items: center; font-size: .5625rem; font-weight: 500; flex-shrink: 0; }
+.ti { width: 1rem; height: 1rem; flex-shrink: 0; }
+.si-state { width: .875rem; height: .875rem; flex-shrink: 0; }
+
+/* Title */
+.ttl { font-size: 1.3rem; line-height: 1.25; font-weight: 600; letter-spacing: -.015em; margin: 0 0 1rem; }
+.ttl.big { font-size: 1.75rem; line-height: 1.2; letter-spacing: -.022em; }
+.edit { border-radius: 6px; margin: 0 -.375rem; padding: 0 .375rem; -webkit-box-decoration-break: clone; box-decoration-break: clone; cursor: pointer; }
+.edit:hover { background: var(--muted); }
+.rt p { margin: 0 0 .5rem; line-height: 1.6; }
+.rt ul { margin: 0 0 .5rem; padding-left: 1.25rem; line-height: 1.6; }
+h3.disc { margin: 1.75rem 0 .75rem; font-size: inherit; font-weight: 600; }
+.comments { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .875rem; }
+.comments li { display: flex; gap: .625rem; }
+.comments p.who { margin: 0 0 .125rem; }
+.comments b { font-weight: 500; }
+
+/* Copy button for the ID: a check replaces the copy icon for a moment after a click */
+.copy { display: inline-flex; align-items: center; gap: .3rem; border-radius: 6px; padding: 0 .375rem; margin: 0 -.375rem; height: 1.5rem; color: var(--muted-fg); font-variant-numeric: tabular-nums; }
+.copy:hover { background: var(--muted); color: var(--fg); }
+.copy .ok { display: none; color: var(--primary); }
+.copy.done .ok { display: block; }
+.copy.done .cp { display: none; }
+.copy .cp { opacity: 0; }
+.copy:hover .cp, .copy:focus-visible .cp, .copy.always .cp { opacity: 1; }
+.copy.plain { color: var(--fg); }
+
+/* B: number after the title */
+.b-title { display: flex; gap: .625rem; align-items: flex-start; margin-bottom: 1rem; }
+.b-title .ttl { margin: 0; }
+.b-title .ti { width: 1.5rem; height: 1.5rem; margin-top: .3rem; }
+.b-num { color: var(--muted-fg); font-weight: 400; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: pointer; border-radius: 6px; padding: 0 .25rem; }
+.b-num:hover { background: var(--muted); }
+
+/* C: ID in the corner */
+.idpill { display: inline-flex; align-items: center; gap: .4rem; height: 1.75rem; padding: 0 .5rem; border-radius: calc(var(--radius) * .8); color: var(--muted-fg); font-variant-numeric: tabular-nums; font-weight: 500; }
+.idpill:hover { background: var(--accent); color: var(--fg); }
+.idpill .ok { display: none; color: var(--primary); }
+.idpill.done .ok { display: block; }
+.idpill.done .cp { display: none; }
+
+/* D: meta line under the title */
+.ttl.big.d { margin-bottom: .5rem; }
+.meta { display: flex; align-items: center; gap: .5rem; color: var(--muted-fg); margin-bottom: 1.5rem; }
+.meta .dot { opacity: .6; }
+
+.questions { margin: .75rem 0 0; padding-left: 1.25rem; line-height: 1.6; max-width: 52rem; }
+.questions li { margin-bottom: .5rem; }
+.questions b { font-weight: 600; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <div>
+      <div class="eyebrow">SprintOps · design options</div>
+      <h1>Item dialog: title and ID</h1>
+    </div>
+    <div><span class="seg-label">Open in every option</span><span class="seg" id="sample"></span></div>
+    <nav>
+      <a href="#today">Today</a>
+      <a href="#A">A</a>
+      <a href="#B">B</a>
+      <a href="#C">C</a>
+      <a href="#D">D</a>
+      <a href="#questions">Open questions</a>
+    </nav>
+    <button id="theme" class="btn icon" aria-label="Toggle dark mode"></button>
+  </div>
+</header>
+
+<main>
+  <p class="lede">Every option drops the grey bar along the top, makes the title larger and gives it the top of the dialog. What changes is <b>where the type and the ID go</b>. Use the switch at the top to show a <b>short</b> title, a <b>long</b> one that wraps, or an <b>epic</b>. Hover the ID to copy it. The sidebar and text below the title are as they are now. <b>Pick a letter</b>, or mix parts, and I'll build it in the app.</p>
+
+  <div id="options"></div>
+
+  <section id="questions">
+    <h2 class="sec">Open questions</h2>
+    <p class="muted" style="margin:0 0 .5rem">Choices these demos made that are yours to decide.</p>
+    <ol class="questions">
+      <li><b>What clicking the ID does.</b> Here it copies the number. It could copy a link to the item in Azure DevOps instead, or open it there.</li>
+      <li><b>The type as a word.</b> B and C show the type only as its icon, with the name on hover. Is the icon enough, or should "Product Backlog Item" stay written out?</li>
+      <li><b>Title size.</b> The options use 1.75rem against 1.3rem today. Bigger, smaller, or about right?</li>
+    </ol>
+  </section>
+</main>
+
+<script>
+/* ---------- Icons (Lucide paths) ---------- */
+const ICONS = {
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+}
+const icon = (name, cls = '') =>
+  `<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+
+/* ---------- Work item icons, as in BacklogIcons.tsx ---------- */
+const T = 'translate(8 8) scale(.68) translate(-8 -8)'
+const TYPES = {
+  Epic: { color: 'var(--level-epic)', glyph: `<path d="M2.2 5.4 5.2 8 8 3.6 10.8 8l3-2.6-1 6.1a.9.9 0 0 1-.9.8H4.1a.9.9 0 0 1-.9-.8Z" fill="currentColor" stroke="currentColor" stroke-width=".8" stroke-linejoin="round" transform="${T}"/>` },
+  Feature: { color: 'var(--level-feature)', glyph: `<g transform="${T}" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 2.6h6.2v3.9a3.1 3.1 0 0 1-6.2 0Z" fill="currentColor" stroke-width=".8"/><path d="M4.9 3.7H3.1v.9a2.4 2.4 0 0 0 2.1 2.4M11.1 3.7h1.8v.9a2.4 2.4 0 0 1-2.1 2.4M8 9.6v2.6M5.3 13.2h5.4" fill="none" stroke-width="1.5"/></g>` },
+  'Product Backlog Item': { color: 'var(--level-item)', glyph: '<path d="M4.6 5.2h6.8M4.6 8h6.8M4.6 10.8h6.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>' },
+}
+const typeIcon = (t) =>
+  `<svg viewBox="0 0 16 16" class="ti" style="color:${TYPES[t].color}" role="img" aria-label="${t}"><title>${t}</title><rect width="16" height="16" rx="4.5" fill="currentColor" fill-opacity=".18"/>${TYPES[t].glyph}</svg>`
+const PROGRESS = { Approved: 0.25, Committed: 0.5, 'In Progress': 0.5, Done: 1 }
+function statusIcon(state) {
+  const p = PROGRESS[state] ?? 0
+  const color = p === 0 ? 'var(--muted-fg)' : p < 0.5 ? 'var(--primary)' : 'var(--status-active)'
+  const R = 2.5, C = 2 * Math.PI * R
+  return `<svg viewBox="0 0 14 14" class="si-state" style="color:${color}" aria-hidden="true"><circle cx="7" cy="7" r="5.75" fill="none" stroke="currentColor" stroke-width="1.5" ${p === 0 ? 'stroke-dasharray="2.2 2.3"' : ''}/>${p > 0 ? `<circle cx="7" cy="7" r="${R}" fill="none" stroke="currentColor" stroke-width="${R * 2}" stroke-dasharray="${p * C} ${C}" transform="rotate(-90 7 7)"/>` : ''}</svg>`
+}
+function initials(name) {
+  const [surname, given] = name.split(',', 2).map((p) => p.trim())
+  const words = given ? [given, surname] : name.trim().split(/\s+/)
+  const letters = words.length > 1 ? [words[0], words.at(-1)] : words
+  return letters.map((w) => w?.[0] ?? '').join('').toUpperCase()
+}
+const avatar = (name) => `<span class="av">${initials(name)}</span>`
+
+/* ---------- Sample items: the first is the one in your screenshot, the rest are made up ---------- */
+const ITEMS = {
+  short: { id: 476361, type: 'Product Backlog Item', title: 'Test backlog item 3', state: 'New', assigned: null, effort: null,
+    sprint: ['Sprint 10', '11 Mar – 7 Apr'], desc: '', comments: [] },
+  long: { id: 481207, type: 'Feature', title: 'Publish delay events to the message bus so platform screens and travel apps can show them', state: 'Committed', assigned: 'Bakker, Tom', effort: 8,
+    sprint: ['Sprint 10', '11 Mar – 7 Apr'],
+    desc: '<p>When the traffic control system reports a delay of two minutes or more, publish an event on the message bus so screens and apps can pick it up.</p><ul><li>An event is published within 10 seconds of the delay being reported.</li><li>A delay that is withdrawn publishes a cancel event.</li></ul>',
+    comments: [{ by: 'de Vries, Lotte', date: '29 Nov', text: '<p>Under two minutes changes too often; we would flood the topic. Let\'s revisit after the pilot.</p>' }] },
+  epic: { id: 452116, type: 'Epic', title: 'Travel information for passengers', state: 'In Progress', assigned: 'Jansen, Eva', effort: null,
+    sprint: null, desc: '<p>Passengers should know about delays and platform changes before they reach the platform.</p>', comments: [] },
+}
+const SAMPLES = [['Short', 'short'], ['Long', 'long'], ['Epic', 'epic']]
+
+/* ---------- Shared parts ---------- */
+const close = `<button class="btn icon" aria-label="Close">${icon('x')}</button>`
+const copyBtn = (it, cls = '') =>
+  `<button class="copy ${cls}" data-copy="${it.id}" title="Copy ID">${it.id}${icon('copy', 'sm cp')}${icon('check', 'sm ok')}</button>`
+const row = (l, v) => `<div class="row"><dt>${l}</dt><dd>${v}</dd></div>`
+const fields = (it) =>
+  row('State', `<span class="pv">${statusIcon(it.state)}<span class="nm">${esc(it.state)}</span></span>`) +
+  row('Assignee', it.assigned ? `<span class="pv">${avatar(it.assigned)}<span class="nm">${esc(it.assigned)}</span></span>` : '<span class="empty">Unassigned</span>') +
+  row('Effort', it.effort != null ? `<span class="num">${it.effort}</span>` : '<span class="empty">No effort</span>') +
+  row('Iteration', it.sprint ? `<span>${it.sprint[0]}</span><span class="muted">${it.sprint[1]}</span>` : '<span class="empty">No sprint</span>')
+function body(it) {
+  const desc = it.desc ? `<div class="rt">${it.desc}</div>` : '<span class="empty">No description</span>'
+  const list = it.comments.length
+    ? `<ol class="comments">${it.comments.map((c) => `<li>${avatar(c.by)}<div style="min-width:0;flex:1"><p class="who"><b>${esc(c.by)}</b> <span class="muted">${c.date}</span></p><div class="rt">${c.text}</div></div></li>`).join('')}</ol>`
+    : '<span class="empty">No comments</span>'
+  return `${desc}<h3 class="disc">Discussion</h3>${list}`
+}
+const title = (it, cls = 'big') => `<h2 class="ttl ${cls}"><span class="edit">${esc(it.title)}</span></h2>`
+const dialog = (inner, noBar = true) => `<div class="backdrop"></div><div class="dlg ${noBar ? 'no-bar' : ''}" role="dialog">${inner}</div>`
+
+/* ---------- Layouts ---------- */
+const LAYOUTS = {
+  today: (it) => dialog(
+    `<div class="dlg-head">${typeIcon(it.type)}<span class="muted">${it.type}</span><span class="muted num">#${it.id}</span><span class="sp"></span>${close}</div>
+     <div class="cols"><div class="main">${title(it, '')}${body(it)}</div><dl class="side">${fields(it)}</dl></div>`, false),
+
+  sidebar: (it) => dialog(
+    `<div class="corner">${close}</div>
+     <div class="cols"><div class="main">${title(it)}${body(it)}</div>
+     <dl class="side">${row('Type', `<span class="pv">${typeIcon(it.type)}<span class="nm">${it.type}</span></span>`)}${row('ID', `<span>${copyBtn(it, 'plain')}</span>`)}<hr>${fields(it)}</dl></div>`),
+
+  after: (it) => dialog(
+    `<div class="corner">${close}</div>
+     <div class="cols"><div class="main"><div class="b-title">${typeIcon(it.type)}<h2 class="ttl big"><span class="edit">${esc(it.title)}</span> <span class="b-num" data-copy="${it.id}" title="Copy ID">#${it.id}</span></h2></div>${body(it)}</div>
+     <dl class="side">${fields(it)}</dl></div>`),
+
+  corner: (it) => dialog(
+    `<div class="corner"><button class="idpill" data-copy="${it.id}" title="${it.type} · copy ID">${typeIcon(it.type)}${it.id}${icon('copy', 'sm cp')}${icon('check', 'sm ok')}</button>${close}</div>
+     <div class="cols"><div class="main">${title(it)}${body(it)}</div><dl class="side">${fields(it)}</dl></div>`),
+
+  under: (it) => dialog(
+    `<div class="corner">${close}</div>
+     <div class="cols"><div class="main">${title(it, 'big d')}<div class="meta">${typeIcon(it.type)}<span>${it.type}</span><span class="dot">·</span>${copyBtn(it)}</div>${body(it)}</div>
+     <dl class="side">${fields(it)}</dl></div>`),
+}
+
+/* ---------- Options ---------- */
+const OPTIONS = [
+  { id: 'today', letter: 'Today', ref: true, name: 'Current dialog', layout: 'today',
+    desc: 'For comparison. A bar along the top holds the type and the ID; the title sits below it at 1.3rem.',
+    trade: 'The bar is the first thing you see, so the ID competes with the title.' },
+  { id: 'A', letter: 'A', name: 'Type and ID in the sidebar', layout: 'sidebar',
+    desc: 'The title stands alone at the top left. Type and ID become the first two rows of the sidebar, above State, with a line between.',
+    trade: 'The cleanest title; the ID is where the other facts about the item already are. You look right to find the ID.' },
+  { id: 'B', letter: 'B', name: 'Number after the title', layout: 'after',
+    desc: 'The type icon sits in front of the title at title size, and the number follows the title in grey, as GitHub does with issues.',
+    trade: 'Title and ID read together, and the ID is still easy to find. A long title pushes the number to the end of its last line.' },
+  { id: 'C', letter: 'C', name: 'ID in the top-right corner', layout: 'corner',
+    desc: 'Type icon and ID move to a small button next to the close button. Clicking it copies the ID; hovering shows the type name.',
+    trade: 'Nothing but the title on the left. The ID is quiet and out of the way, which also makes it easiest to miss.' },
+  { id: 'D', letter: 'D', name: 'Meta line under the title', layout: 'under',
+    desc: 'The order is turned around: title first, then a small grey line with the type and the ID.',
+    trade: 'Closest to today, so nothing has to be learned, but the title comes first and the bar is gone.' },
+]
+
+const stages = []
+const host = document.getElementById('options')
+for (const opt of OPTIONS) {
+  host.insertAdjacentHTML('beforeend', `<section id="${opt.id}"><div class="option-head"><span class="letter ${opt.ref ? 'ref' : ''}">${opt.letter}</span><div><div class="option-name">${opt.name}</div><p>${opt.desc}</p><p class="tradeoff">${opt.trade}</p></div></div><div class="stage"></div></section>`)
+  stages.push({ opt, el: host.lastElementChild.querySelector('.stage') })
+}
+let sample = 'short'
+const renderAll = () => stages.forEach((s) => { s.el.innerHTML = LAYOUTS[s.opt.layout](ITEMS[sample]) })
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-copy]')
+  if (!b) return
+  navigator.clipboard?.writeText(b.dataset.copy).catch(() => {})
+  b.classList.add('done')
+  setTimeout(() => b.classList.remove('done'), 1200)
+})
+
+/* ---------- Sample switch ---------- */
+const sampleEl = document.getElementById('sample')
+const renderSample = () => { sampleEl.innerHTML = SAMPLES.map(([l, k]) => `<button class="${k === sample ? 'on' : ''}" data-k="${k}">${l}</button>`).join('') }
+sampleEl.addEventListener('click', (e) => {
+  const b = e.target.closest('button')
+  if (!b) return
+  sample = b.dataset.k
+  renderSample()
+  renderAll()
+})
+renderSample()
+renderAll()
+
+/* ---------- Theme ---------- */
+const themeBtn = document.getElementById('theme')
+const setTheme = (dark) => { document.documentElement.classList.toggle('dark', dark); themeBtn.innerHTML = icon(dark ? 'sun' : 'moon') }
+setTheme(matchMedia('(prefers-color-scheme: dark)').matches)
+themeBtn.addEventListener('click', () => setTheme(!document.documentElement.classList.contains('dark')))
+</script>
+</body>
+</html>

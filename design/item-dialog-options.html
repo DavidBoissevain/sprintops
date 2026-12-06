@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>SprintOps · Item dialog options</title>
+<link rel="stylesheet" href="../node_modules/@fontsource-variable/inter/index.css">
+<style>
+:root {
+  --bg: #ffffff; --fg: #1b1c21; --popover: #ffffff;
+  --primary: #5259d6; --primary-fg: #ffffff;
+  --muted: #eeeef1; --muted-fg: #6b6e78; --accent: #f1f1f4;
+  --border: rgb(27 28 33 / 9%); --input: rgb(27 28 33 / 14%);
+  --radius: 0.5rem; --sidebar: #f4f4f6;
+  --level-epic: #e06c00; --level-feature: #773b93; --level-item: #0098c7; --status-active: #c98a00;
+  --shadow: 0 6px 24px rgb(0 0 0 / 8%), 0 1px 3px rgb(0 0 0 / 6%);
+  --overlay: rgb(0 0 0 / 28%);
+}
+.dark {
+  --bg: #17181c; --fg: #e6e7eb; --popover: #1d1e23;
+  --primary: #6c72e8; --primary-fg: #ffffff;
+  --muted: #26272d; --muted-fg: #8e919b; --accent: #212228;
+  --border: rgb(255 255 255 / 7%); --input: rgb(255 255 255 / 12%);
+  --sidebar: #101114;
+  --level-epic: #f28a2e; --level-feature: #b07ad6; --level-item: #38b6de; --status-active: #e8b339;
+  --shadow: 0 6px 24px rgb(0 0 0 / 40%), 0 1px 3px rgb(0 0 0 / 30%);
+  --overlay: rgb(0 0 0 / 55%);
+}
+* { box-sizing: border-box; }
+html { font-size: 110%; font-family: 'Inter Variable', Inter, ui-sans-serif, system-ui, sans-serif; color-scheme: light; }
+html.dark { color-scheme: dark; }
+body { margin: 0; background: var(--sidebar); color: var(--fg); font-size: .8125rem; letter-spacing: -.006em; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+[role='button'] { cursor: pointer; }
+.i { width: 1rem; height: 1rem; flex-shrink: 0; }
+.i.sm { width: .875rem; height: .875rem; }
+.muted { color: var(--muted-fg); }
+
+/* Page */
+.top { position: sticky; top: 0; z-index: 40; background: color-mix(in srgb, var(--sidebar) 90%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+.top-inner { max-width: 1160px; margin: 0 auto; padding: .625rem 1.5rem; display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; }
+.top h1 { font-size: .9375rem; margin: 0; font-weight: 600; }
+.eyebrow { font-size: .6875rem; color: var(--muted-fg); }
+nav { display: flex; gap: .125rem; margin-left: auto; flex-wrap: wrap; }
+nav a { color: var(--muted-fg); text-decoration: none; padding: .25rem .5rem; border-radius: calc(var(--radius) * .8); }
+nav a:hover { background: var(--accent); color: var(--fg); }
+.seg { display: inline-flex; border: 1px solid var(--input); border-radius: calc(var(--radius) * .8); padding: 2px; gap: 2px; background: var(--bg); }
+.seg button { height: 1.5rem; padding: 0 .55rem; border-radius: calc(var(--radius) * .6); color: var(--muted-fg); font-weight: 500; font-size: .75rem; }
+.seg button:hover { color: var(--fg); }
+.seg button.on { background: var(--fg); color: var(--bg); }
+.seg-label { font-size: .75rem; color: var(--muted-fg); margin-right: .375rem; }
+main { max-width: 1160px; margin: 0 auto; padding: 1.5rem 1.5rem 8rem; }
+.lede { max-width: 50rem; line-height: 1.6; margin: .5rem 0 0; }
+.lede b { font-weight: 600; }
+section { margin-top: 3rem; scroll-margin-top: 4rem; }
+h2.sec { font-size: 1.0625rem; font-weight: 600; margin: 0 0 .375rem; }
+.option-head { display: flex; gap: .75rem; align-items: flex-start; margin-bottom: .625rem; }
+.letter { font-weight: 600; font-size: .75rem; background: var(--fg); color: var(--bg); border-radius: 6px; padding: .125rem .4rem; margin-top: .0625rem; white-space: nowrap; }
+.letter.ref { background: var(--muted); color: var(--muted-fg); }
+.option-name { font-weight: 600; }
+.option-head p { margin: .125rem 0 0; color: var(--muted-fg); line-height: 1.5; max-width: 52rem; }
+.option-head .tradeoff { color: var(--fg); }
+.built { font-size: .6875rem; }
+.btn { display: inline-flex; align-items: center; gap: .375rem; height: 1.75rem; padding: 0 .625rem; border-radius: calc(var(--radius) * .8); font-weight: 500; white-space: nowrap; }
+.btn.ghost:hover { background: var(--accent); }
+.btn.icon { width: 1.75rem; padding: 0; justify-content: center; }
+.btn.outline { border: 1px solid var(--input); background: var(--bg); }
+
+/* Stage: a slice of the backlog page with the item open on top */
+.stage { position: relative; height: 640px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.bk-bar { display: flex; align-items: center; gap: .5rem; height: 2.75rem; padding: 0 .75rem; border-bottom: 1px solid var(--border); }
+.bk-bar h3 { font-size: inherit; font-weight: 500; margin: 0; }
+.bk-bar .hint { margin-left: auto; color: var(--muted-fg); font-size: .75rem; }
+table.grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.grid th { height: 2rem; font-weight: 500; color: var(--muted-fg); text-align: left; padding: 0 .5rem; border-bottom: 1px solid var(--border); font-size: .75rem; }
+.grid th:first-child, .grid td:first-child { padding-left: .75rem; }
+.grid td { height: 2.125rem; padding: 0 .5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grid tbody tr { cursor: pointer; }
+.grid tbody tr:hover td { background: var(--accent); }
+.grid tbody tr.sel td { background: color-mix(in srgb, var(--primary) 9%, var(--bg)); }
+.grid .r { text-align: right; }
+.tt { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.tl { overflow: hidden; text-overflow: ellipsis; }
+.tl.strong { font-weight: 500; }
+.ti { width: 1rem; height: 1rem; flex-shrink: 0; }
+.si-state { width: .875rem; height: .875rem; flex-shrink: 0; }
+.pv { display: inline-flex; align-items: center; gap: .45rem; min-width: 0; max-width: 100%; }
+.pv > .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.av { width: 1.25rem; height: 1.25rem; border-radius: 99px; background: var(--muted); display: inline-grid; place-items: center; font-size: .5625rem; font-weight: 500; flex-shrink: 0; color: var(--fg); }
+.av.lg { width: 1.5rem; height: 1.5rem; font-size: .625rem; }
+.empty { color: var(--muted-fg); }
+
+.backdrop { position: absolute; inset: 0; background: var(--overlay); }
+.dlg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(var(--w, 720px), calc(100% - 2rem)); max-height: calc(100% - 2rem); display: flex; flex-direction: column; background: var(--popover); border-radius: calc(var(--radius) * 1.5); box-shadow: var(--shadow); overflow: hidden; }
+.dlg.fixed { height: min(776px, calc(100% - 2rem)); }
+.dlg-head { height: 3rem; flex-shrink: 0; display: flex; align-items: center; gap: .5rem; padding: 0 .625rem 0 1.5rem; border-bottom: 1px solid var(--border); }
+.dlg-head .sp { flex: 1; }
+.dlg-head .btn { color: var(--muted-fg); }
+.dlg-body { flex: 1; min-height: 0; overflow-y: auto; }
+.pad { padding: 1.5rem 2rem 2rem; }
+.ttl { font-size: 1.3rem; line-height: 1.25; font-weight: 600; letter-spacing: -.015em; margin: 0; }
+.rt p { margin: 0 0 .5rem; line-height: 1.6; }
+.rt ul { margin: 0 0 .5rem; padding-left: 1.25rem; line-height: 1.6; }
+.rt h4 { margin: .875rem 0 .25rem; font-size: inherit; font-weight: 600; }
+.rt > :last-child { margin-bottom: 0; }
+h3.disc { margin: 1.75rem 0 .75rem; font-size: inherit; font-weight: 600; display: flex; align-items: center; gap: .4rem; }
+.count { min-width: 1.125rem; height: 1.125rem; padding: 0 .3rem; border-radius: 99px; background: var(--muted); color: var(--muted-fg); font-size: .6875rem; display: inline-grid; place-items: center; font-weight: 500; }
+.comments { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .875rem; }
+.comments li { display: flex; gap: .625rem; }
+.comments .who { margin: 0 0 .125rem; }
+.comments .who b { font-weight: 500; }
+
+/* Today */
+.a-cols { display: flex; flex: 1; min-height: 0; }
+.a-main { flex: 1; min-width: 0; overflow-y: auto; padding: 1.5rem 2.25rem; }
+.a-main .ttl { margin-bottom: 1rem; }
+.a-side { width: 15.5rem; flex-shrink: 0; margin: 0; padding: 1.25rem 1rem; border-left: 1px solid var(--border); background: color-mix(in srgb, var(--sidebar) 40%, var(--popover)); display: flex; flex-direction: column; gap: .75rem; }
+.a-row { display: flex; gap: .625rem; align-items: flex-start; }
+.a-row dt { width: 4.25rem; flex-shrink: 0; color: var(--muted-fg); line-height: 1.5rem; }
+.a-row dd { margin: 0; min-height: 1.5rem; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+
+/* A: property strip */
+.pstrip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-block: 1px solid var(--border); margin: 1rem 0 1.375rem; }
+.pcell { padding: .625rem .875rem; border-left: 1px solid var(--border); min-width: 0; }
+.pcell:first-child { border-left: 0; padding-left: 0; }
+.plabel { font-size: .6875rem; color: var(--muted-fg); font-weight: 500; }
+.pval { margin-top: .3rem; min-height: 1.25rem; display: flex; align-items: center; min-width: 0; }
+.pval.stack { flex-direction: column; align-items: flex-start; }
+.sub { font-size: .75rem; color: var(--muted-fg); }
+
+/* B: chips */
+.chips { display: flex; flex-wrap: wrap; gap: .375rem; margin: .875rem 0 1.375rem; }
+.chip { display: inline-flex; align-items: center; gap: .4rem; height: 1.75rem; padding: 0 .625rem 0 .5rem; border: 1px solid var(--input); border-radius: 99px; max-width: 100%; white-space: nowrap; }
+.chip.blank { color: var(--muted-fg); border-style: dashed; }
+.chip .i { color: var(--muted-fg); width: .875rem; height: .875rem; }
+.chip .av { width: 1.125rem; height: 1.125rem; font-size: .5rem; margin-left: -.1875rem; }
+.chip .dim { color: var(--muted-fg); }
+
+/* C: side panel */
+.panel { position: absolute; top: 0; right: 0; bottom: 0; width: min(29rem, 100%); display: flex; flex-direction: column; background: var(--popover); border-left: 1px solid var(--border); box-shadow: -8px 0 24px rgb(0 0 0 / 6%); }
+.panel .dlg-head { padding-left: 1.25rem; }
+.panel .pad { padding: 1.25rem 1.25rem 1.75rem; }
+.panel .ttl { font-size: 1.125rem; }
+.kv { display: grid; grid-template-columns: 5rem 1fr; gap: .5rem .75rem; margin: 1rem 0 1.25rem; padding: .75rem .875rem; background: color-mix(in srgb, var(--sidebar) 60%, var(--popover)); border: 1px solid var(--border); border-radius: var(--radius); }
+.kv dt { color: var(--muted-fg); line-height: 1.375rem; }
+.kv dd { margin: 0; min-height: 1.375rem; display: flex; align-items: center; gap: .375rem; flex-wrap: wrap; min-width: 0; }
+.nav-btns { display: inline-flex; gap: 1px; }
+
+/* D: tiles and tabs */
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; margin: 1rem 0 0; }
+.tile { border: 1px solid var(--border); border-radius: var(--radius); padding: .5rem .75rem .625rem; min-width: 0; background: color-mix(in srgb, var(--sidebar) 50%, var(--popover)); }
+.tile .val { margin-top: .375rem; display: flex; align-items: center; gap: .45rem; min-height: 1.5rem; font-weight: 500; min-width: 0; }
+.tile .big { font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
+.tile .sub { font-weight: 400; margin-top: .125rem; }
+.tabs { display: flex; gap: 1.25rem; border-bottom: 1px solid var(--border); margin: 1.25rem 0 1rem; }
+.tab { padding: .5rem 0; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--muted-fg); font-weight: 500; display: inline-flex; align-items: center; gap: .375rem; }
+.tab:hover { color: var(--fg); }
+.tab.on { color: var(--fg); border-bottom-color: var(--fg); }
+.d-body { min-height: 7rem; }
+
+.questions { margin: .75rem 0 0; padding-left: 1.25rem; line-height: 1.6; max-width: 52rem; }
+.questions li { margin-bottom: .5rem; }
+.questions b { font-weight: 600; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <div>
+      <div class="eyebrow">SprintOps · design options</div>
+      <h1>Item dialog</h1>
+    </div>
+    <div><span class="seg-label">Open in every option</span><span class="seg" id="sample"></span></div>
+    <nav>
+      <a href="#today">Today</a>
+      <a href="#A">A</a>
+      <a href="#B">B</a>
+      <a href="#C">C</a>
+      <a href="#D">D</a>
+      <a href="#questions">Open questions</a>
+    </nav>
+    <button id="theme" class="btn ghost icon" aria-label="Toggle dark mode"></button>
+  </div>
+</header>
+
+<main>
+  <p class="lede">Each option shows the same fields the dialog shows now: type, ID, title, state, assignee, effort, sprint, description and discussion. Only the layout changes. Use the switch at the top to open a <b>short</b>, <b>long</b> or <b>empty</b> item in every option at once, or click any backlog row behind a dialog. The data is made up. <b>Pick a letter</b>, or mix parts (for example "B's chips with C's side panel"), and I'll build that in the app.</p>
+
+  <div id="options"></div>
+
+  <section id="questions">
+    <h2 class="sec">Open questions</h2>
+    <p class="muted" style="margin:0 0 .5rem">Choices these demos made that are yours to decide.</p>
+    <ol class="questions">
+      <li><b>Changing fields here.</b> The dialog is read-only today, and so are all options. Should state, assignee, effort and sprint be changeable from the dialog? The chips (B) and tiles (D) would become the click targets for that.</li>
+      <li><b>Size.</b> Today the dialog is always 960 × 776. A, B and D fit their height to the content, so a short item gives a small dialog. Is that what you want, or should the size stay fixed?</li>
+      <li><b>Moving between items.</b> The side panel (C) keeps the backlog clickable, and its arrows step to the previous or next row. Should that come along with whichever option you pick, or stay out?</li>
+      <li><b>More fields.</b> The options show only today's fields. Do you want any others in the dialog, such as tags, parent or acceptance criteria?</li>
+    </ol>
+  </section>
+</main>
+
+<script>
+/* ---------- Icons (Lucide paths) ---------- */
+const ICONS = {
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  arrowUpRight: '<path d="M7 7h10v10"/><path d="M7 17 17 7"/>',
+  chevronUp: '<path d="m18 15-6-6-6 6"/>',
+  chevronDown: '<path d="m6 9 6 6 6-6"/>',
+  gauge: '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
+  calendar: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+  user: '<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+}
+const icon = (name, cls = '') =>
+  `<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+
+/* ---------- Work item icons, as in BacklogIcons.tsx ---------- */
+const T = 'translate(8 8) scale(.68) translate(-8 -8)'
+const TYPES = {
+  Epic: { color: 'var(--level-epic)', glyph: `<path d="M2.2 5.4 5.2 8 8 3.6 10.8 8l3-2.6-1 6.1a.9.9 0 0 1-.9.8H4.1a.9.9 0 0 1-.9-.8Z" fill="currentColor" stroke="currentColor" stroke-width=".8" stroke-linejoin="round" transform="${T}"/>` },
+  Feature: { color: 'var(--level-feature)', glyph: `<g transform="${T}" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 2.6h6.2v3.9a3.1 3.1 0 0 1-6.2 0Z" fill="currentColor" stroke-width=".8"/><path d="M4.9 3.7H3.1v.9a2.4 2.4 0 0 0 2.1 2.4M11.1 3.7h1.8v.9a2.4 2.4 0 0 1-2.1 2.4M8 9.6v2.6M5.3 13.2h5.4" fill="none" stroke-width="1.5"/></g>` },
+  'Product Backlog Item': { color: 'var(--level-item)', glyph: '<path d="M4.6 5.2h6.8M4.6 8h6.8M4.6 10.8h6.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>' },
+}
+const typeIcon = (t) =>
+  `<svg viewBox="0 0 16 16" class="ti" style="color:${TYPES[t].color}" role="img" aria-label="${t}"><rect width="16" height="16" rx="4.5" fill="currentColor" fill-opacity=".18"/>${TYPES[t].glyph}</svg>`
+const PROGRESS = { Approved: 0.25, Committed: 0.5, 'In Progress': 0.5, Done: 1 }
+function statusIcon(state) {
+  const p = PROGRESS[state] ?? 0
+  const color = p === 0 ? 'var(--muted-fg)' : p < 0.5 ? 'var(--primary)' : 'var(--status-active)'
+  const R = 2.5, C = 2 * Math.PI * R
+  return `<svg viewBox="0 0 14 14" class="si-state" style="color:${color}" role="img" aria-label="${esc(state)}"><circle cx="7" cy="7" r="5.75" fill="none" stroke="currentColor" stroke-width="1.5" ${p === 0 ? 'stroke-dasharray="2.2 2.3"' : ''}/>${p > 0 ? `<circle cx="7" cy="7" r="${R}" fill="none" stroke="currentColor" stroke-width="${R * 2}" stroke-dasharray="${p * C} ${C}" transform="rotate(-90 7 7)"/>` : ''}</svg>`
+}
+function initials(name) {
+  const [surname, given] = name.split(',', 2).map((p) => p.trim())
+  const words = given ? [given, surname] : name.trim().split(/\s+/)
+  const letters = words.length > 1 ? [words[0], words.at(-1)] : words
+  return letters.map((w) => w?.[0] ?? '').join('').toUpperCase()
+}
+const avatar = (name, cls = '') => `<span class="av ${cls}">${initials(name)}</span>`
+
+/* ---------- Sample items (made up) ---------- */
+const SPRINTS = { 'Sprint 24': '25 Nov – 8 Dec', 'Sprint 25': '9 Dec – 22 Dec' }
+const c = (by, date, text) => ({ by, date, text })
+const ITEMS = [
+  { id: 4120, depth: 0, type: 'Epic', title: 'Travel information for passengers', state: 'In Progress', assigned: 'Jansen, Eva', effort: null, iteration: '',
+    desc: '<p>Passengers should know about delays and platform changes before they reach the platform.</p><p>This epic covers the delay feed and the announcements that build on it.</p>',
+    comments: [c('Bakker, Tom', '2 Dec', '<p>Split the announcements into their own feature, see 4190.</p>')] },
+  { id: 4188, depth: 1, type: 'Feature', title: 'Real-time delay feed', state: 'Committed', assigned: 'Bakker, Tom', effort: null, iteration: 'Sprint 24',
+    desc: '<p>A feed of delay events that other systems can subscribe to.</p>', comments: [] },
+  { id: 4301, depth: 2, type: 'Product Backlog Item', title: 'Publish delay events to the message bus', state: 'In Progress', assigned: 'de Vries, Lotte', effort: 5, iteration: 'Sprint 24',
+    desc: '<p>When the traffic control system reports a delay of two minutes or more, publish an event on the message bus so screens and apps can pick it up.</p><h4>Acceptance</h4><ul><li>An event is published within 10 seconds of the delay being reported.</li><li>The event holds the train number, the station, the expected delay and the reason code.</li><li>A delay that is withdrawn publishes a cancel event.</li><li>Events that fail to publish are retried three times and then logged.</li></ul><h4>Notes</h4><p>The reason codes come from the existing lookup table. We do not translate them here; that happens on the screens.</p><p>The bus topic is shared with the planning team, so agree the message format with them before the sprint review.</p>',
+    comments: [
+      c('Bakker, Tom', '28 Nov', '<p>Do we also publish delays under two minutes? The platform screens team asked about it.</p>'),
+      c('de Vries, Lotte', '29 Nov', '<p>Not for now. Under two minutes changes too often; we would flood the topic. Let\'s revisit after the pilot.</p>'),
+      c('Jansen, Eva', '3 Dec', '<p>Agreed. I added the retry rule to the acceptance criteria.</p>'),
+    ] },
+  { id: 4302, depth: 2, type: 'Product Backlog Item', title: 'Show the delay reason on platform screens', state: 'Approved', assigned: 'Bakker, Tom', effort: null, iteration: 'Sprint 24',
+    desc: '<p>Do passengers read the reason when it is shown next to the delay?<br>How many of the reasons on screen match what the announcement says?</p>', comments: [] },
+  { id: 4307, depth: 2, type: 'Product Backlog Item', title: 'Alert when the feed lags behind', state: 'New', assigned: null, effort: null, iteration: '', desc: '', comments: [] },
+  { id: 4125, depth: 0, type: 'Epic', title: 'Maintenance planning', state: 'New', assigned: 'Visser, Noor', effort: null, iteration: '',
+    desc: '<p>Plan maintenance possessions in one place instead of three spreadsheets.</p>', comments: [] },
+  { id: 4210, depth: 1, type: 'Feature', title: 'Possession calendar', state: 'Approved', assigned: 'Smit, Daan', effort: null, iteration: '',
+    desc: '<p>A calendar of planned possessions per route.</p>', comments: [] },
+  { id: 4330, depth: 2, type: 'Product Backlog Item', title: 'Import possessions from the planning system', state: 'Committed', assigned: 'Smit, Daan', effort: 13, iteration: 'Sprint 24',
+    desc: '<p>Import the possessions nightly. Changes made in the planning system after the import show up the next morning.</p><ul><li>Match routes on their code, not their name.</li><li>Skip possessions without an end date and report them.</li></ul>',
+    comments: [c('Visser, Noor', '1 Dec', '<p>The export from the planning system is ready on the test server.</p>')] },
+  { id: 4331, depth: 2, type: 'Product Backlog Item', title: 'Month view of possessions', state: 'New', assigned: null, effort: 5, iteration: 'Sprint 25',
+    desc: '<p>A month view, one row per route.</p>', comments: [] },
+]
+const byId = (id) => ITEMS.find((it) => it.id === id)
+const SAMPLES = [['Short', 4302], ['Long', 4301], ['Empty', 4307]]
+
+/* ---------- Field values ---------- */
+const stateV = (it) => `<span class="pv">${statusIcon(it.state)}<span class="nm">${esc(it.state)}</span></span>`
+const personV = (it, cls) => it.assigned ? `<span class="pv">${avatar(it.assigned, cls)}<span class="nm">${esc(it.assigned)}</span></span>` : '<span class="empty">Unassigned</span>'
+const effortV = (it) => it.effort != null ? `<span style="font-variant-numeric:tabular-nums">${it.effort}</span>` : '<span class="empty">No effort</span>'
+const sprintName = (it) => it.iteration || null
+const descV = (it) => it.desc ? `<div class="rt">${it.desc}</div>` : '<span class="empty">No description</span>'
+function discussion(it, heading = true) {
+  const list = it.comments.length
+    ? `<ol class="comments">${it.comments.map((cm) => `<li>${avatar(cm.by, 'lg')}<div style="min-width:0;flex:1"><p class="who"><b>${esc(cm.by)}</b> <span class="muted">${cm.date}</span></p><div class="rt">${cm.text}</div></div></li>`).join('')}</ol>`
+    : '<span class="empty">No comments</span>'
+  if (!heading) return list
+  return `<h3 class="disc">Discussion${it.comments.length ? `<span class="count">${it.comments.length}</span>` : ''}</h3>${list}`
+}
+const headBar = (it, extra = '') =>
+  `<div class="dlg-head">${typeIcon(it.type)}<span class="muted">${it.type}</span><span class="muted" style="font-variant-numeric:tabular-nums">#${it.id}</span><span class="sp"></span>${extra}<button class="btn ghost">Open in DevOps${icon('arrowUpRight', 'sm')}</button><button class="btn ghost icon" data-act="close" aria-label="Close">${icon('x')}</button></div>`
+
+/* ---------- Layouts ---------- */
+const LAYOUTS = {
+  today(it) {
+    const sprint = sprintName(it)
+    const row = (l, v) => `<div class="a-row"><dt>${l}</dt><dd>${v}</dd></div>`
+    return `<div class="backdrop" data-act="close"></div><div class="dlg fixed" role="dialog" style="--w:960px">${headBar(it)}
+      <div class="a-cols"><div class="a-main"><h2 class="ttl">${esc(it.title)}</h2>${descV(it)}${discussion(it)}</div>
+      <dl class="a-side">${row('State', stateV(it))}${row('Assignee', personV(it))}${row('Effort', effortV(it))}${row('Iteration', sprint ? `<span>${sprint}</span><span class="muted">${SPRINTS[sprint]}</span>` : '<span class="empty">No sprint</span>')}</dl></div></div>`
+  },
+
+  strip(it) {
+    const sprint = sprintName(it)
+    const cell = (l, v, stack) => `<div class="pcell"><div class="plabel">${l}</div><div class="pval ${stack ? 'stack' : ''}">${v}</div></div>`
+    return `<div class="backdrop" data-act="close"></div><div class="dlg" role="dialog" style="--w:760px">${headBar(it)}
+      <div class="dlg-body"><div class="pad"><h2 class="ttl">${esc(it.title)}</h2>
+      <div class="pstrip">${cell('State', stateV(it))}${cell('Assignee', personV(it))}${cell('Effort', effortV(it))}${cell('Sprint', sprint ? `<span>${sprint}</span><span class="sub">${SPRINTS[sprint]}</span>` : '<span class="empty">No sprint</span>', true)}</div>
+      ${descV(it)}${discussion(it)}</div></div></div>`
+  },
+
+  chips(it) {
+    const sprint = sprintName(it)
+    const chips = [
+      `<span class="chip" title="State">${statusIcon(it.state)}${esc(it.state)}</span>`,
+      it.assigned ? `<span class="chip" title="Assignee">${avatar(it.assigned)}${esc(it.assigned)}</span>` : `<span class="chip blank" title="Assignee">${icon('user')}Unassigned</span>`,
+      it.effort != null ? `<span class="chip" title="Effort">${icon('gauge')}${it.effort} <span class="dim">effort</span></span>` : `<span class="chip blank" title="Effort">${icon('gauge')}No effort</span>`,
+      sprint ? `<span class="chip" title="Sprint">${icon('calendar')}${sprint} <span class="dim">· ${SPRINTS[sprint]}</span></span>` : `<span class="chip blank" title="Sprint">${icon('calendar')}No sprint</span>`,
+    ].join('')
+    return `<div class="backdrop" data-act="close"></div><div class="dlg" role="dialog" style="--w:720px">${headBar(it)}
+      <div class="dlg-body"><div class="pad"><h2 class="ttl">${esc(it.title)}</h2><div class="chips">${chips}</div>${descV(it)}${discussion(it)}</div></div></div>`
+  },
+
+  panel(it) {
+    const sprint = sprintName(it)
+    const i = ITEMS.indexOf(it)
+    const nav = `<span class="nav-btns"><button class="btn ghost icon" data-act="step" data-arg="-1" aria-label="Previous item" ${i === 0 ? 'disabled style="opacity:.4"' : ''}>${icon('chevronUp')}</button><button class="btn ghost icon" data-act="step" data-arg="1" aria-label="Next item" ${i === ITEMS.length - 1 ? 'disabled style="opacity:.4"' : ''}>${icon('chevronDown')}</button></span>`
+    return `<aside class="panel" role="dialog">${headBar(it, nav)}
+      <div class="dlg-body"><div class="pad"><h2 class="ttl">${esc(it.title)}</h2>
+      <dl class="kv"><dt>State</dt><dd>${stateV(it)}</dd><dt>Assignee</dt><dd>${personV(it)}</dd><dt>Effort</dt><dd>${effortV(it)}</dd><dt>Sprint</dt><dd>${sprint ? `${sprint} <span class="muted">${SPRINTS[sprint]}</span>` : '<span class="empty">No sprint</span>'}</dd></dl>
+      ${descV(it)}${discussion(it)}</div></div></aside>`
+  },
+
+  tiles(it, s) {
+    const sprint = sprintName(it)
+    const tile = (l, v) => `<div class="tile"><div class="plabel">${l}</div>${v}</div>`
+    const tiles = [
+      tile('State', `<div class="val">${stateV(it)}</div>`),
+      tile('Assignee', `<div class="val">${personV(it)}</div>`),
+      tile('Effort', `<div class="val">${it.effort != null ? `<span class="big">${it.effort}</span>` : '<span class="empty" style="font-weight:400">No effort</span>'}</div>`),
+      tile('Sprint', sprint ? `<div class="val" style="flex-direction:column;align-items:flex-start;gap:0">${sprint}<span class="sub">${SPRINTS[sprint]}</span></div>` : '<div class="val"><span class="empty" style="font-weight:400">No sprint</span></div>'),
+    ].join('')
+    const tab = s.tab ?? 'desc'
+    const tabs = `<div class="tabs" role="tablist"><button class="tab ${tab === 'desc' ? 'on' : ''}" data-act="tab" data-arg="desc">Description</button><button class="tab ${tab === 'disc' ? 'on' : ''}" data-act="tab" data-arg="disc">Discussion${it.comments.length ? `<span class="count">${it.comments.length}</span>` : ''}</button></div>`
+    return `<div class="backdrop" data-act="close"></div><div class="dlg" role="dialog" style="--w:700px">${headBar(it)}
+      <div class="dlg-body"><div class="pad"><h2 class="ttl">${esc(it.title)}</h2><div class="tiles">${tiles}</div>${tabs}
+      <div class="d-body">${tab === 'desc' ? descV(it) : discussion(it, false)}</div></div></div></div>`
+  },
+}
+
+/* ---------- Options ---------- */
+const OPTIONS = [
+  { id: 'today', letter: 'Today', ref: true, name: 'Current dialog', layout: 'today',
+    desc: 'For comparison. A fixed 960 × 776 dialog with the text on the left and the fields in a column on the right.',
+    trade: 'A short item leaves most of the dialog empty, and the fields sit at the far edge, away from the title you read first.', built: 'Dialog' },
+  { id: 'A', letter: 'A', name: 'Field strip under the title', layout: 'strip',
+    desc: 'One column. The four fields sit in a row straight under the title, each with a small label above its value. The dialog is as tall as its content.',
+    trade: 'Title and fields read as one block, top left. Labels stay, so nothing needs guessing. Long names get cut off in their cell.', built: 'Dialog, Separator' },
+  { id: 'B', letter: 'B', name: 'Chips', layout: 'chips',
+    desc: 'The fields become a row of chips under the title, each with an icon instead of a label. Empty fields show as dashed chips.',
+    trade: 'The most compact, and it scans in one look. Without labels you rely on the icons, and a hover tooltip names each chip.', built: 'Dialog, Badge, Tooltip' },
+  { id: 'C', letter: 'C', name: 'Side panel', layout: 'panel', panel: true,
+    desc: 'The item opens in a panel on the right and the backlog stays visible. Click another row, or use the arrows, to switch items without closing.',
+    trade: 'Best for going through many items in a row. The panel is narrower, so wide descriptions with tables or images get less room.', built: 'Sheet, Button' },
+  { id: 'D', letter: 'D', name: 'Field tiles with tabs', layout: 'tiles',
+    desc: 'Four tiles under the title, with the values larger than the labels. Description and Discussion sit in tabs, with the comment count on the tab.',
+    trade: 'Fields stand out most, and the dialog stays short. The discussion is one click away instead of below the text.', built: 'Dialog, Card, Tabs' },
+]
+
+const stages = []
+function backlogHTML(s) {
+  const openId = s.openId
+  const rows = ITEMS.map((it) => `<tr data-act="open" data-arg="${it.id}" class="${s.opt.panel && it.id === openId ? 'sel' : ''}">
+    <td><div class="tt" style="padding-left:${it.depth * 1.25}rem">${typeIcon(it.type)}<span class="tl ${it.depth === 0 ? 'strong' : ''}">${esc(it.title)}</span></div></td>
+    <td>${stateV(it)}</td><td>${personV(it)}</td><td class="r">${it.effort ?? ''}</td></tr>`).join('')
+  return `<div class="bk-bar"><h3>Backlog</h3><span class="hint">${openId ? '' : 'Click a row to open it'}</span></div>
+    <table class="grid"><colgroup><col><col style="width:130px"><col style="width:170px"><col style="width:80px"></colgroup>
+    <thead><tr><th>Title</th><th>State</th><th>Assigned to</th><th class="r">Effort</th></tr></thead><tbody>${rows}</tbody></table>`
+}
+function render(s) {
+  const it = s.openId && byId(s.openId)
+  s.el.innerHTML = backlogHTML(s) + (it ? LAYOUTS[s.opt.layout](it, s) : '')
+}
+function act(s, a, arg) {
+  if (a === 'close') s.openId = null
+  if (a === 'open') { s.openId = Number(arg); s.tab = 'desc' }
+  if (a === 'tab') s.tab = arg
+  if (a === 'step') { const i = ITEMS.findIndex((it) => it.id === s.openId) + Number(arg); if (ITEMS[i]) s.openId = ITEMS[i].id }
+  render(s)
+}
+
+const host = document.getElementById('options')
+for (const opt of OPTIONS) {
+  host.insertAdjacentHTML('beforeend', `<section id="${opt.id}"><div class="option-head"><span class="letter ${opt.ref ? 'ref' : ''}">${opt.letter}</span><div><div class="option-name">${opt.name}</div><p>${opt.desc}</p><p class="tradeoff">${opt.trade}</p><p class="built">shadcn: ${opt.built}</p></div></div><div class="stage"></div></section>`)
+  const s = { opt, el: host.lastElementChild.querySelector('.stage'), openId: SAMPLES[0][1], tab: 'desc' }
+  s.el.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-act]')
+    if (!t || t.disabled) return
+    act(s, t.dataset.act, t.dataset.arg)
+  })
+  stages.push(s)
+  render(s)
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') stages.forEach((s) => { if (s.openId) { s.openId = null; render(s) } })
+})
+
+/* ---------- Sample switch ---------- */
+const sampleEl = document.getElementById('sample')
+let sample = SAMPLES[0][1]
+function renderSample() {
+  sampleEl.innerHTML = SAMPLES.map(([l, id]) => `<button class="${id === sample ? 'on' : ''}" data-id="${id}">${l}</button>`).join('')
+}
+sampleEl.addEventListener('click', (e) => {
+  const b = e.target.closest('button')
+  if (!b) return
+  sample = Number(b.dataset.id)
+  renderSample()
+  stages.forEach((s) => { s.openId = sample; s.tab = 'desc'; render(s) })
+})
+renderSample()
+
+/* ---------- Theme ---------- */
+const themeBtn = document.getElementById('theme')
+const setTheme = (dark) => { document.documentElement.classList.toggle('dark', dark); themeBtn.innerHTML = icon(dark ? 'sun' : 'moon') }
+setTheme(matchMedia('(prefers-color-scheme: dark)').matches)
+themeBtn.addEventListener('click', () => setTheme(!document.documentElement.classList.contains('dark')))
+</script>
+</body>
+</html>

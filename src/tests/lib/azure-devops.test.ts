@@ -28,6 +28,30 @@ describe('isAttachmentUrl', () => {
   })
 })
 
+describe('errors', () => {
+  const tokens = { getAuthorization: async () => 'Basic secret', clear: () => undefined }
+  const client = createClient(tokens, { organization, project: 'Project', team: 'Team' })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it("keeps the server's message as the detail", async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ message: 'TF401320: Rule Error for field Effort' }, { status: 400 })))
+
+    const error = await client.updateWorkItem(1, []).catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(AzureDevOpsError)
+    expect(error).toMatchObject({ status: 400, detail: 'TF401320: Rule Error for field Effort' })
+  })
+
+  it('has no detail when the body is not JSON', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('Bad gateway', { status: 502 })))
+
+    await expect(client.workItem(1)).rejects.toMatchObject({ status: 502, detail: undefined })
+  })
+})
+
 describe('attachment', () => {
   const tokens = { getAuthorization: async () => 'Basic secret', clear: () => undefined }
   const client = createClient(tokens, { organization, project: 'Project', team: 'Team' })
