@@ -107,6 +107,9 @@ export function createClient(tokens: TokenProvider, connection: Connection) {
       ),
     backlogConfiguration: () => get<BacklogConfiguration>(`${team}/_apis/work/backlogconfiguration`),
     teamFieldValues: () => get<TeamFieldValues>(`${team}/_apis/work/teamsettings/teamfieldvalues`),
+    // The fields a work item type has in this project's process.
+    typeFields: (type: string) =>
+      get<{ value: WorkItemTypeField[] }>(`${project}/_apis/wit/workitemtypes/${encodeURIComponent(type)}/fields`),
     queryLinks: (query: string) => post<LinkQueryResult>(`${team}/_apis/wit/wiql`, { query }),
     workItems: (ids: number[], fields: string[]) =>
       post<{ value: WorkItem[] }>(`${project}/_apis/wit/workitemsbatch`, { ids, fields }),
@@ -163,6 +166,11 @@ export interface TeamFieldValue {
 
 export interface TeamFieldValues {
   values: TeamFieldValue[]
+}
+
+export interface WorkItemTypeField {
+  referenceName: string
+  name: string
 }
 
 export interface LinkQueryResult {

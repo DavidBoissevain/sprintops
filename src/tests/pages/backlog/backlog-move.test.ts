@@ -52,15 +52,15 @@ describe('dropKind', () => {
 // Epic 2 is empty, and so is Feature 13. Feature 3 is an orphan under a closed parent.
 function sampleTree() {
   const items: BacklogItem[] = [
-    { id: 1, type: 'Epic', title: '', state: 'New', order: 1 },
-    { id: 2, type: 'Epic', title: '', state: 'New', order: 2 },
-    { id: 3, type: 'Feature', title: '', state: 'New', order: 3, parent: 99 },
-    { id: 11, type: 'Feature', title: '', state: 'New', order: 11, parent: 1 },
-    { id: 12, type: 'Feature', title: '', state: 'New', order: 12, parent: 1 },
-    { id: 13, type: 'Feature', title: '', state: 'New', order: 13, parent: 1 },
-    { id: 111, type: 'Product Backlog Item', title: '', state: 'New', order: 111, parent: 11 },
-    { id: 112, type: 'Product Backlog Item', title: '', state: 'New', order: 112, parent: 11 },
-    { id: 113, type: 'Product Backlog Item', title: '', state: 'New', order: 113, parent: 11 },
+    { id: 1, type: 'Epic', title: '', state: 'New', order: 1, fields: {} },
+    { id: 2, type: 'Epic', title: '', state: 'New', order: 2, fields: {} },
+    { id: 3, type: 'Feature', title: '', state: 'New', order: 3, parent: 99, fields: {} },
+    { id: 11, type: 'Feature', title: '', state: 'New', order: 11, parent: 1, fields: {} },
+    { id: 12, type: 'Feature', title: '', state: 'New', order: 12, parent: 1, fields: {} },
+    { id: 13, type: 'Feature', title: '', state: 'New', order: 13, parent: 1, fields: {} },
+    { id: 111, type: 'Product Backlog Item', title: '', state: 'New', order: 111, parent: 11, fields: {} },
+    { id: 112, type: 'Product Backlog Item', title: '', state: 'New', order: 112, parent: 11, fields: {} },
+    { id: 113, type: 'Product Backlog Item', title: '', state: 'New', order: 113, parent: 11, fields: {} },
   ]
   const links: BacklogLink[] = items.flatMap(({ id, parent }) => (parent && parent !== 99 ? [{ parent, child: id }] : []))
   return buildTree(items, links, types)

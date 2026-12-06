@@ -1,4 +1,6 @@
 import { retryOnReset, type AzureDevOpsClient, type BacklogConfiguration, type PatchOperation, type TeamFieldValue, type WorkItem } from '../../lib/azure-devops.ts'
+import { availableColumns, columnCatalogue } from './backlog-columns.ts'
+import { filterFields } from './backlog-filter.ts'
 import type { BacklogMove } from './backlog-move.ts'
 import { buildTree, type BacklogItem, type BacklogLink } from './backlog-tree.ts'
 
@@ -34,7 +36,9 @@ export function backlogQuery(types: string[], areas: TeamFieldValue[]) {
   return `SELECT [System.Id] FROM WorkItemLinks WHERE (${condition('Source')}) AND ([System.Links.LinkType] = '${parentChildLink}') AND (${condition('Target')}) MODE (MayContain)`
 }
 
-function toItem(workItem: WorkItem, orderField: string): BacklogItem {
+const baseFields = ['System.Title', 'System.WorkItemType', 'System.State', 'System.AssignedTo', 'System.Parent']
+
+export function toItem(workItem: WorkItem, orderField: string, extraFields: string[] = []): BacklogItem {
   const { fields } = workItem
   const assignedTo = fields['System.AssignedTo'] as { displayName: string } | undefined
   return {
@@ -45,7 +49,20 @@ function toItem(workItem: WorkItem, orderField: string): BacklogItem {
     assignedTo: assignedTo?.displayName,
     order: fields[orderField] as number | undefined,
     parent: fields['System.Parent'] as number | undefined,
+    fields: Object.fromEntries(extraFields.flatMap((field) => (field in fields ? [[field, fields[field]]] : []))),
   }
+}
+
+// Reference name to display name, for every field any backlog type has.
+export async function backlogFieldNames(client: Pick<AzureDevOpsClient, 'typeFields'>, types: string[]) {
+  const perType = await Promise.all(types.map((type) => retryOnReset(() => client.typeFields(type))))
+  return new Map(perType.flatMap(({ value }) => value.map((field) => [field.referenceName, field.name] as const)))
+}
+
+// `workitemsbatch` refuses the whole request with TF51535 if one field is unknown,
+// so only fields the team's process has are asked for.
+export function fieldsToRequest(wanted: string[], fieldNames: Map<string, string>, orderField: string) {
+  return [...new Set([...baseFields, orderField, ...wanted.filter((field) => fieldNames.has(field))])]
 }
 
 export type Backlog = Awaited<ReturnType<typeof loadBacklog>>
@@ -56,22 +73,27 @@ export async function loadBacklog(client: AzureDevOpsClient) {
   const orderField = configuration.backlogFields.typeFields.Order
   const effortField = configuration.backlogFields.typeFields.Effort
 
-  const { workItemRelations } = await client.queryLinks(backlogQuery(types, team.values))
+  const [fieldNames, { workItemRelations }] = await Promise.all([
+    backlogFieldNames(client, types),
+    client.queryLinks(backlogQuery(types, team.values)),
+  ])
 
   const ids = [...new Set(workItemRelations.map(({ target }) => target.id))]
   const links: BacklogLink[] = workItemRelations.flatMap(({ source, target }) =>
     source ? [{ parent: source.id, child: target.id }] : [],
   )
 
-  const fields = ['System.Title', 'System.WorkItemType', 'System.State', 'System.AssignedTo', 'System.Parent', orderField]
+  const columns = availableColumns(columnCatalogue(effortField), fieldNames)
+  const extraFields = [...new Set([...columns.map((column) => column.field), ...filterFields])].filter((field) => fieldNames.has(field))
+  const fields = fieldsToRequest(extraFields, fieldNames, orderField)
   const batches = []
   for (let start = 0; start < ids.length; start += batchSize) {
     batches.push(client.workItems(ids.slice(start, start + batchSize), fields))
   }
   const results = await Promise.all(batches)
-  const items = results.flatMap(({ value }) => value.map((workItem) => toItem(workItem, orderField)))
+  const items = results.flatMap(({ value }) => value.map((workItem) => toItem(workItem, orderField, extraFields)))
 
-  return { tree: buildTree(items, links, types), types, effortField }
+  return { tree: buildTree(items, links, types), types, effortField, columns }
 }
 
 // Link changes don't raise `rev`, so only reading the parent shows that someone

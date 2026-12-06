@@ -1,0 +1,144 @@
+import type { BacklogNode, BacklogRow } from './backlog-tree.ts'
+import { iterationLabel } from './item-details.ts'
+
+export const facets = ['type', 'state', 'assignedTo', 'iteration', 'tags', 'areaPath'] as const
+export type Facet = (typeof facets)[number]
+
+export interface BacklogFilter {
+  keyword: string
+  // Selected values per facet. An empty string stands for "none", such as Unassigned.
+  selected: Partial<Record<Facet, string[]>>
+}
+
+export const emptyFilter: BacklogFilter = { keyword: '', selected: {} }
+
+// Fields the filters need, whichever columns are shown.
+export const filterFields = ['System.IterationPath', 'System.AreaPath', 'System.Tags']
+
+export const facetLabels: Record<Facet, string> = {
+  type: 'Type',
+  state: 'State',
+  assignedTo: 'Assigned to',
+  iteration: 'Iteration',
+  tags: 'Tags',
+  areaPath: 'Area path',
+}
+
+const noneLabels: Record<Facet, string> = {
+  type: 'No type',
+  state: 'No state',
+  assignedTo: 'Unassigned',
+  iteration: 'No iteration',
+  tags: 'No tags',
+  areaPath: 'No area',
+}
+
+export const isFiltering = (filter: BacklogFilter) =>
+  filter.keyword.trim() !== '' || Object.values(filter.selected).some((values) => values.length > 0)
+
+export function splitTags(value: unknown) {
+  return typeof value === 'string'
+    ? value
+        .split(';')
+        .map((tag) => tag.trim())
+        .filter(Boolean)
+    : []
+}
+
+const text = (value: unknown) => (typeof value === 'string' ? value : '')
+
+// The values a node has for a facet. A root iteration path means "not in a sprint".
+export function facetValues(node: BacklogNode, facet: Facet): string[] {
+  switch (facet) {
+    case 'type':
+      return [node.type]
+    case 'state':
+      return [node.state]
+    case 'assignedTo':
+      return [node.assignedTo ?? '']
+    case 'iteration': {
+      const path = text(node.fields['System.IterationPath'])
+      return [iterationLabel(path) ? path : '']
+    }
+    case 'tags': {
+      const tags = splitTags(node.fields['System.Tags'])
+      return tags.length ? tags : ['']
+    }
+    case 'areaPath':
+      return [text(node.fields['System.AreaPath'])]
+  }
+}
+
+export function facetValueLabel(facet: Facet, value: string) {
+  if (!value) return noneLabels[facet]
+  if (facet === 'iteration') return iterationLabel(value)?.name ?? value
+  return value
+}
+
+function matches(node: BacklogNode, filter: BacklogFilter, keyword: string) {
+  if (keyword && !node.title.toLowerCase().includes(keyword) && !String(node.id).includes(keyword)) return false
+  return facets.every((facet) => {
+    const wanted = filter.selected[facet]
+    return !wanted?.length || facetValues(node, facet).some((value) => wanted.includes(value))
+  })
+}
+
+// Matching items with their ancestors, which come back as context (D50). Every
+// ancestor of a match is open, whatever was collapsed.
+export function filterRows(tree: BacklogNode[], filter: BacklogFilter): BacklogRow[] {
+  const keyword = filter.keyword.trim().toLowerCase()
+
+  function collect(nodes: BacklogNode[], depth: number): BacklogRow[] {
+    return nodes.flatMap((node) => {
+      const below = collect(node.children, depth + 1)
+      const hit = matches(node, filter, keyword)
+      return hit || below.length ? [{ node, depth, context: !hit }, ...below] : []
+    })
+  }
+
+  return collect(tree, 0)
+}
+
+export function countItems(tree: BacklogNode[]): number {
+  return tree.reduce((sum, node) => sum + 1 + countItems(node.children), 0)
+}
+
+export interface FacetOption {
+  value: string
+  label: string
+  count: number
+}
+
+// In the backlog's own order for type and state, by name otherwise, with "none" last.
+export function facetOptions(tree: BacklogNode[], facet: Facet, types: string[] = []): FacetOption[] {
+  const counts = new Map<string, number>()
+  const seen: string[] = []
+  const visit = (nodes: BacklogNode[]) => {
+    for (const node of nodes) {
+      for (const value of facetValues(node, facet)) {
+        if (!counts.has(value)) seen.push(value)
+        counts.set(value, (counts.get(value) ?? 0) + 1)
+      }
+      visit(node.children)
+    }
+  }
+  visit(tree)
+
+  const rank = facet === 'type' ? (value: string) => types.indexOf(value) : undefined
+  const options = seen.map((value) => ({ value, label: facetValueLabel(facet, value), count: counts.get(value) ?? 0 }))
+  return options.sort(
+    (a, b) =>
+      Number(!a.value) - Number(!b.value) ||
+      (rank ? rank(a.value) - rank(b.value) : facet === 'state' ? 0 : a.label.localeCompare(b.label, undefined, { sensitivity: 'base' })),
+  )
+}
+
+export function toggleValue(filter: BacklogFilter, facet: Facet, value: string): BacklogFilter {
+  const current = filter.selected[facet] ?? []
+  const next = current.includes(value) ? current.filter((other) => other !== value) : [...current, value]
+  return { ...filter, selected: { ...filter.selected, [facet]: next } }
+}
+
+export function clearFacet(filter: BacklogFilter, facet: Facet): BacklogFilter {
+  return { ...filter, selected: { ...filter.selected, [facet]: [] } }
+}

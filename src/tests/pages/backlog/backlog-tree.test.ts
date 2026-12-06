@@ -9,6 +9,7 @@ const item = (id: number, type: string, order?: number): BacklogItem => ({
   order,
   title: `Item ${id}`,
   state: 'New',
+  fields: {},
 })
 
 describe('buildTree', () => {

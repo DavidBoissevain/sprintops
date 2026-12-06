@@ -2,6 +2,7 @@ import { monitorForElements } from '@atlaskit/pragmatic-drag-and-drop/element/ad
 import type { Input } from '@atlaskit/pragmatic-drag-and-drop/types'
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { isItemDrag } from './backlog-move.ts'
 import { descendantIds, type BacklogNode } from './backlog-tree.ts'
 import { TypeIcon } from './BacklogIcons.tsx'
 
@@ -22,6 +23,7 @@ export function DragChip({ dragged }: { dragged?: DraggedItem }) {
   useEffect(
     () =>
       monitorForElements({
+        canMonitor: ({ source }) => isItemDrag(source.data),
         onDrag: ({ location }) => {
           if (element.current) element.current.style.transform = transformAt(location.current.input)
         },

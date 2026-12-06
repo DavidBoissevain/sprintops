@@ -1,6 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { BacklogConfiguration, WorkItem } from '../../../lib/azure-devops.ts'
-import { backlogQuery, backlogTypes, moveItem, MoveConflictError, type MoveClient } from '../../../pages/backlog/backlog-api.ts'
+import {
+  backlogFieldNames,
+  backlogQuery,
+  backlogTypes,
+  fieldsToRequest,
+  moveItem,
+  MoveConflictError,
+  toItem,
+  type MoveClient,
+} from '../../../pages/backlog/backlog-api.ts'
 
 describe('backlogTypes', () => {
   it('lists types from the highest rank down', () => {
@@ -28,6 +37,48 @@ describe('backlogQuery', () => {
     const query = backlogQuery(['Epic'], [{ value: 'Team', includeChildren: false }])
 
     expect(query).toContain("[Target].[System.AreaPath] = 'Team'")
+  })
+})
+
+describe('backlog fields', () => {
+  it('joins the fields of every backlog type', async () => {
+    const client = {
+      typeFields: vi.fn(async (type: string) => ({
+        value:
+          type === 'Epic'
+            ? [{ referenceName: 'Microsoft.VSTS.Scheduling.TargetDate', name: 'Target Date' }]
+            : [{ referenceName: 'System.Tags', name: 'Tags' }],
+      })),
+    }
+
+    const names = await backlogFieldNames(client, ['Epic', 'Product Backlog Item'])
+
+    expect([...names]).toEqual([
+      ['Microsoft.VSTS.Scheduling.TargetDate', 'Target Date'],
+      ['System.Tags', 'Tags'],
+    ])
+  })
+
+  it('only requests fields the process has', () => {
+    const names = new Map([['System.Tags', 'Tags']])
+
+    const fields = fieldsToRequest(['System.Tags', 'Microsoft.VSTS.Common.BusinessValue'], names, 'Microsoft.VSTS.Common.BacklogPriority')
+
+    expect(fields).toContain('System.Tags')
+    expect(fields).toContain('Microsoft.VSTS.Common.BacklogPriority')
+    expect(fields).not.toContain('Microsoft.VSTS.Common.BusinessValue')
+  })
+
+  it('keeps the column fields that came back', () => {
+    const workItem = {
+      id: 7,
+      rev: 1,
+      fields: { 'System.Title': 'A', 'System.WorkItemType': 'Epic', 'System.State': 'New', 'System.Tags': 'ui', Other: 1 },
+    }
+
+    const item = toItem(workItem, 'Order', ['System.Tags', 'System.AreaPath'])
+
+    expect(item.fields).toEqual({ 'System.Tags': 'ui' })
   })
 })
 
