@@ -9,8 +9,11 @@ import { loadSidebarWidth, saveSidebarWidth } from './lib/sidebar-width.ts'
 import { loadSelectedTeam, saveSelectedTeam, type TeamRef } from './lib/teams.ts'
 import { PatTokenProvider } from './lib/token-provider.ts'
 import { loadBacklog } from './pages/backlog/backlog-api.ts'
+import { loadColumnSettings, saveColumnSettings, type ColumnSettings } from './pages/backlog/backlog-columns.ts'
+import { emptyFilter } from './pages/backlog/backlog-filter.ts'
 import type { BacklogItem } from './pages/backlog/backlog-tree.ts'
 import { Backlog } from './pages/backlog/Backlog.tsx'
+import { BacklogFilterBar } from './pages/backlog/BacklogFilterBar.tsx'
 import { ItemDialog } from './pages/backlog/ItemDialog.tsx'
 import { useMoveItem } from './pages/backlog/use-move-item.ts'
 import { SignIn } from './pages/sign-in/SignIn.tsx'
@@ -24,6 +27,9 @@ export default function App() {
   const [team, setTeam] = useState(loadSelectedTeam)
   // A copy of the row, so the dialog stays open if a refresh drops the item from the tree.
   const [openItem, setOpenItem] = useState<BacklogItem>()
+  // Filters are per visit and per team; columns are kept in the browser for all teams (D51).
+  const [filter, setFilter] = useState(emptyFilter)
+  const [columnSettings, setColumnSettings] = useState(loadColumnSettings)
   const scrollContainer = useRef<HTMLDivElement>(null)
   const client = useMemo(() => createClient(tokens, { organization: connection.organization, ...team }), [team])
   const moveItem = useMoveItem(client)
@@ -51,8 +57,14 @@ export default function App() {
   function changeTeam(next: TeamRef) {
     saveSelectedTeam(next)
     setOpenItem(undefined)
+    setFilter(emptyFilter)
     setTeam(next)
     scrollContainer.current?.scrollTo({ top: 0 })
+  }
+
+  function changeColumns(next: ColumnSettings) {
+    setColumnSettings(next)
+    saveColumnSettings(next)
   }
 
   function changeSidebarWidth(width: number) {
@@ -81,7 +93,10 @@ export default function App() {
           <div className="flex h-11 shrink-0 items-center border-b border-border px-3">
             <h1 className="font-medium">Backlog</h1>
           </div>
-          <div ref={scrollContainer} className="min-h-0 flex-1 overflow-y-auto">
+          {backlog.data && (
+            <BacklogFilterBar tree={backlog.data.tree} types={backlog.data.types} filter={filter} onChange={setFilter} />
+          )}
+          <div ref={scrollContainer} className="min-h-0 flex-1 overflow-auto">
             {backlog.isPending && <p className="p-3 text-muted-foreground">Loading the backlog…</p>}
             {backlog.isError && (
               <p role="alert" className="p-3">
@@ -93,6 +108,11 @@ export default function App() {
                 key={client.teamKey.join('/')}
                 tree={backlog.data.tree}
                 types={backlog.data.types}
+                effortField={backlog.data.effortField}
+                columns={backlog.data.columns}
+                settings={columnSettings}
+                filter={filter}
+                onSettingsChange={changeColumns}
                 scrollContainer={scrollContainer}
                 onMove={moveItem.mutate}
                 onOpen={setOpenItem}

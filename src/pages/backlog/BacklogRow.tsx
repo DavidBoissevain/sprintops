@@ -4,16 +4,14 @@ import { disableNativeDragPreview } from '@atlaskit/pragmatic-drag-and-drop/elem
 import { attachClosestEdge, extractClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge'
 import { ChevronRight } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
-import { initials } from '../../lib/presentation.ts'
-import { dropKind, type DragRow, type DropPosition } from './backlog-move.ts'
+import { sidePadding, type Column, type Rollup } from './backlog-columns.ts'
+import { dropKind, isItemDrag, itemDragKind, type DragRow, type DropPosition } from './backlog-move.ts'
 import type { BacklogNode } from './backlog-tree.ts'
-import { StatusIcon, TypeIcon } from './BacklogIcons.tsx'
+import { BacklogCell } from './BacklogCell.tsx'
+import { TypeIcon } from './BacklogIcons.tsx'
 
 const indentPerLevel = 1.25
-const sidePadding = 0.75
 const openDelay = 600
 
 export interface RowDropData {
@@ -25,36 +23,59 @@ interface BacklogRowProps {
   node: BacklogNode
   depth: number
   types: string[]
+  columns: Column[]
+  rollup?: Rollup
   isExpanded: boolean
   isDimmed: boolean
+  // Shown only because a descendant matches the filter.
+  isContext: boolean
+  // While filtering, rows don't drag or toggle (D49), and `isExpanded` says
+  // whether the row has visible children.
+  isFiltering: boolean
   onToggle: (id: number) => void
   onExpand: (id: number) => void
   onOpen: (item: BacklogNode) => void
 }
 
-export function BacklogRow({ node, depth, types, isExpanded, isDimmed, onToggle, onExpand, onOpen }: BacklogRowProps) {
+export function BacklogRow({
+  node,
+  depth,
+  types,
+  columns,
+  rollup,
+  isExpanded,
+  isDimmed,
+  isContext,
+  isFiltering,
+  onToggle,
+  onExpand,
+  onOpen,
+}: BacklogRowProps) {
   const element = useRef<HTMLLIElement>(null)
   const [position, setPosition] = useState<DropPosition>()
 
-  const { id, type, parent, title, state, assignedTo } = node
-  const hasChildren = node.children.length > 0
+  const { id, type, parent, title } = node
+  const hasChildren = isFiltering ? isExpanded : node.children.length > 0
   const inset = `${sidePadding + depth * indentPerLevel}rem`
   const expandOnHover = useEffectEvent(() => onExpand(id))
 
   useEffect(() => {
     if (!element.current) return undefined
     const row: DragRow = { id, type, parent, depth }
+    const accepts = (data: Record<string | symbol, unknown>) =>
+      !isFiltering && isItemDrag(data) && dropKind(data as unknown as DragRow, row, types) !== undefined
     let openTimer: ReturnType<typeof setTimeout> | undefined
 
     return combine(
       draggable({
         element: element.current,
-        getInitialData: () => ({ ...row }),
+        canDrag: () => !isFiltering,
+        getInitialData: () => ({ kind: itemDragKind, ...row }),
         onGenerateDragPreview: ({ nativeSetDragImage }) => disableNativeDragPreview({ nativeSetDragImage }),
       }),
       dropTargetForElements({
         element: element.current,
-        canDrop: ({ source }) => dropKind(source.data as unknown as DragRow, row, types) !== undefined,
+        canDrop: ({ source }) => accepts(source.data),
         getData: ({ source, input, element }) => {
           if (dropKind(source.data as unknown as DragRow, row, types) === 'inside') return { id, position: 'inside' }
           // "Below" an open row would land between it and its own children.
@@ -79,20 +100,20 @@ export function BacklogRow({ node, depth, types, isExpanded, isDimmed, onToggle,
       }),
       () => clearTimeout(openTimer),
     )
-  }, [id, type, parent, depth, types, isExpanded, hasChildren])
+  }, [id, type, parent, depth, types, isExpanded, hasChildren, isFiltering])
 
   return (
     <li
       ref={element}
-      role="treeitem"
+      role="row"
       aria-level={depth + 1}
       aria-expanded={hasChildren ? isExpanded : undefined}
       className={cn(
-        'relative flex h-8.5 cursor-default items-center gap-2 hover:bg-accent',
+        'relative grid h-8.5 cursor-default grid-cols-(--backlog-grid) items-center hover:bg-accent',
         isDimmed && 'opacity-50',
+        isContext && 'text-muted-foreground [&_svg]:opacity-60',
         position === 'inside' && 'bg-accent ring-1 ring-primary ring-inset',
       )}
-      style={{ paddingLeft: inset, paddingRight: `${sidePadding}rem` }}
     >
       {(position === 'above' || position === 'below') && (
         <span
@@ -101,50 +122,41 @@ export function BacklogRow({ node, depth, types, isExpanded, isDimmed, onToggle,
           style={{ left: inset, right: `${sidePadding}rem` }}
         />
       )}
-      {hasChildren ? (
-        <button
-          type="button"
-          aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${title}`}
-          className="flex size-7 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-foreground/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          onClick={() => onToggle(id)}
-        >
-          <ChevronRight className={cn('size-4.5', isExpanded && 'rotate-90')} />
-        </button>
-      ) : (
-        <span className="size-7 shrink-0" />
-      )}
-      <TypeIcon type={type} />
-      {/* Only the text opens the item: the rest of the row stays a drag area. */}
-      <span className="flex min-w-0 flex-1">
-        <button
-          type="button"
-          className={cn(
-            'min-w-0 truncate rounded-sm text-left underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-            depth === 0 && 'font-medium',
-          )}
-          onClick={() => onOpen(node)}
-        >
-          {title}
-        </button>
-      </span>
-      <Tooltip>
-        <TooltipTrigger render={<span className="flex size-5 shrink-0 items-center justify-center" />}>
-          <StatusIcon state={state} />
-        </TooltipTrigger>
-        <TooltipContent>{state}</TooltipContent>
-      </Tooltip>
-      {assignedTo ? (
-        <Tooltip>
-          <TooltipTrigger render={<span className="shrink-0" />}>
-            <Avatar size="sm" className="data-[size=sm]:size-5">
-              <AvatarFallback className="text-[0.5625rem] font-medium">{initials(assignedTo)}</AvatarFallback>
-            </Avatar>
-          </TooltipTrigger>
-          <TooltipContent>{assignedTo}</TooltipContent>
-        </Tooltip>
-      ) : (
-        <span className="size-5 shrink-0" />
-      )}
+      <div role="gridcell" className="flex min-w-0 items-center gap-2 pr-2" style={{ paddingLeft: inset }}>
+        {hasChildren ? (
+          <button
+            type="button"
+            aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${title}`}
+            disabled={isFiltering}
+            className="flex size-7 shrink-0 items-center justify-center rounded text-muted-foreground not-disabled:hover:bg-foreground/10 not-disabled:hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            onClick={() => onToggle(id)}
+          >
+            <ChevronRight className={cn('size-4.5', isExpanded && 'rotate-90')} />
+          </button>
+        ) : (
+          <span className="size-7 shrink-0" />
+        )}
+        <TypeIcon type={type} />
+        {/* Only the text opens the item: the rest of the row stays a drag area. */}
+        <span className="flex min-w-0 flex-1">
+          <button
+            type="button"
+            className={cn(
+              'min-w-0 truncate rounded-sm text-left underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+              depth === 0 && 'font-medium',
+            )}
+            onClick={() => onOpen(node)}
+          >
+            {title}
+          </button>
+        </span>
+      </div>
+      {columns.map((column) => (
+        <div key={column.id} role="gridcell" className="min-w-0 px-2">
+          <BacklogCell node={node} column={column} rollup={rollup} />
+        </div>
+      ))}
+      <span aria-hidden />
     </li>
   )
 }

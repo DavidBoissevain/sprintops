@@ -7,6 +7,8 @@ export interface BacklogItem {
   order?: number
   // The real parent, which can be closed and so missing from the tree.
   parent?: number
+  // Raw values of the fields shown as columns or used by filters, by reference name.
+  fields: Record<string, unknown>
 }
 
 export interface BacklogNode extends BacklogItem {
@@ -21,6 +23,8 @@ export interface BacklogLink {
 export interface BacklogRow {
   node: BacklogNode
   depth: number
+  // Shown only because a descendant matches the filter.
+  context?: boolean
 }
 
 // Top level first. Items without an order sort last, as they do in Azure DevOps.

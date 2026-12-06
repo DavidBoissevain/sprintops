@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>SprintOps · Backlog table options</title>
+<link rel="stylesheet" href="../node_modules/@fontsource-variable/inter/index.css">
+<style>
+:root {
+  --bg: #ffffff; --fg: #1b1c21; --popover: #ffffff;
+  --primary: #5259d6; --primary-fg: #ffffff;
+  --muted: #eeeef1; --muted-fg: #6b6e78; --accent: #f1f1f4;
+  --border: rgb(27 28 33 / 9%); --input: rgb(27 28 33 / 14%);
+  --radius: 0.5rem; --sidebar: #f4f4f6;
+  --level-epic: #e06c00; --level-feature: #773b93; --level-item: #0098c7; --status-active: #c98a00;
+  --shadow: 0 6px 24px rgb(0 0 0 / 8%), 0 1px 3px rgb(0 0 0 / 6%);
+}
+.dark {
+  --bg: #17181c; --fg: #e6e7eb; --popover: #1d1e23;
+  --primary: #6c72e8; --primary-fg: #ffffff;
+  --muted: #26272d; --muted-fg: #8e919b; --accent: #212228;
+  --border: rgb(255 255 255 / 7%); --input: rgb(255 255 255 / 12%);
+  --sidebar: #101114;
+  --level-epic: #f28a2e; --level-feature: #b07ad6; --level-item: #38b6de; --status-active: #e8b339;
+  --shadow: 0 6px 24px rgb(0 0 0 / 40%), 0 1px 3px rgb(0 0 0 / 30%);
+}
+* { box-sizing: border-box; }
+html { font-size: 110%; font-family: 'Inter Variable', Inter, ui-sans-serif, system-ui, sans-serif; color-scheme: light; }
+html.dark { color-scheme: dark; }
+body { margin: 0; background: var(--sidebar); color: var(--fg); font-size: .8125rem; letter-spacing: -.006em; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+button:disabled { cursor: default; }
+[role='button'] { cursor: pointer; }
+input { font: inherit; color: inherit; }
+.i { width: 1rem; height: 1rem; flex-shrink: 0; }
+.i.sm { width: .875rem; height: .875rem; }
+.muted { color: var(--muted-fg); }
+.faint { color: var(--muted-fg); opacity: .6; }
+
+/* Page */
+.top { position: sticky; top: 0; z-index: 40; background: color-mix(in srgb, var(--sidebar) 90%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+.top-inner { max-width: 1160px; margin: 0 auto; padding: .625rem 1.5rem; display: flex; align-items: center; gap: 1.25rem; }
+.top h1 { font-size: .9375rem; margin: 0; font-weight: 600; }
+.eyebrow { font-size: .6875rem; color: var(--muted-fg); }
+nav { display: flex; gap: .125rem; margin-left: auto; flex-wrap: wrap; }
+nav a { color: var(--muted-fg); text-decoration: none; padding: .25rem .5rem; border-radius: calc(var(--radius) * .8); }
+nav a:hover { background: var(--accent); color: var(--fg); }
+main { max-width: 1160px; margin: 0 auto; padding: 1.5rem 1.5rem 8rem; }
+.lede { max-width: 50rem; line-height: 1.6; margin: .5rem 0 0; }
+.lede b { font-weight: 600; }
+section { margin-top: 3.25rem; scroll-margin-top: 4rem; }
+h2 { font-size: 1.0625rem; font-weight: 600; margin: 0 0 .375rem; display: flex; gap: .5rem; align-items: center; }
+.num { display: inline-grid; place-items: center; width: 1.375rem; height: 1.375rem; border-radius: 6px; background: var(--primary); color: var(--primary-fg); font-size: .75rem; }
+.intro { color: var(--muted-fg); max-width: 50rem; margin: 0 0 .5rem; line-height: 1.6; }
+.option { margin-top: 1.75rem; }
+.option-head { display: flex; gap: .75rem; align-items: flex-start; margin-bottom: .625rem; }
+.letter { font-weight: 600; font-size: .75rem; background: var(--fg); color: var(--bg); border-radius: 6px; padding: .125rem .4rem; margin-top: .0625rem; }
+.option-name { font-weight: 600; }
+.option-head p { margin: .125rem 0 0; color: var(--muted-fg); line-height: 1.5; max-width: 52rem; }
+.option-head .tradeoff { color: var(--fg); }
+.built { font-size: .6875rem; }
+
+/* Field table (section 1) */
+.fields { width: 100%; border-collapse: collapse; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-top: 1rem; }
+.fields th, .fields td { text-align: left; padding: .5rem .75rem; border-bottom: 1px solid var(--border); vertical-align: top; line-height: 1.45; }
+.fields thead th { font-weight: 500; color: var(--muted-fg); font-size: .75rem; }
+.fields .group td { background: var(--accent); font-weight: 600; padding-top: .4rem; padding-bottom: .4rem; }
+.fields .ref { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .6875rem; color: var(--muted-fg); }
+.dot { display: inline-block; width: .5rem; height: .5rem; border-radius: 99px; margin-right: .5rem; vertical-align: .05rem; }
+.dot.default { background: var(--primary); } .dot.optional { background: var(--muted-fg); } .dot.leave { background: transparent; border: 1.5px solid var(--muted-fg); }
+.fields tr:last-child td { border-bottom: 0; }
+
+/* Demo frame: the panel to the right of the sidebar */
+.frame { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); }
+.bar { display: flex; align-items: center; gap: .5rem; height: 2.75rem; padding: 0 .75rem; border-bottom: 1px solid var(--border); }
+.bar h3 { font-size: inherit; font-weight: 500; margin: 0; }
+.bar .note { color: var(--muted-fg); font-size: .75rem; }
+.tools { margin-left: auto; display: flex; gap: .25rem; align-items: center; }
+.btn { display: inline-flex; align-items: center; gap: .375rem; height: 1.75rem; padding: 0 .625rem; border-radius: calc(var(--radius) * .8); font-weight: 500; white-space: nowrap; }
+.btn.sm { height: 1.625rem; padding: 0 .5rem; font-size: .75rem; }
+.btn.ghost:hover:not(:disabled) { background: var(--accent); }
+.btn.outline { border: 1px solid var(--input); background: var(--bg); }
+.btn.outline:hover:not(:disabled) { background: var(--accent); }
+.btn.icon { width: 1.75rem; padding: 0; justify-content: center; }
+.btn.primary { background: var(--primary); color: var(--primary-fg); }
+.btn.on { background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--primary); border-color: color-mix(in srgb, var(--primary) 35%, transparent); }
+.btn:disabled { opacity: .45; }
+.badge { min-width: 1rem; height: 1rem; border-radius: 99px; background: var(--primary); color: var(--primary-fg); font-size: .625rem; display: inline-grid; place-items: center; padding: 0 .25rem; }
+.search { position: relative; display: inline-flex; align-items: center; }
+.search .i { position: absolute; left: .5rem; color: var(--muted-fg); pointer-events: none; width: .875rem; height: .875rem; }
+.input { height: 1.75rem; border: 1px solid var(--input); border-radius: calc(var(--radius) * .8); background: transparent; padding: 0 .5rem 0 1.75rem; width: 11.5rem; outline: none; }
+.input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 20%, transparent); }
+.input.plain { padding-left: .5rem; width: 100%; }
+.select { appearance: none; height: 1.75rem; border: 1px solid var(--input); border-radius: calc(var(--radius) * .8); background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e919b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right .4rem center / .875rem; padding: 0 1.6rem 0 .5rem; font: inherit; color: inherit; cursor: pointer; }
+.sortpill { display: inline-flex; align-items: center; gap: .25rem; height: 1.625rem; padding: 0 .25rem 0 .5rem; border-radius: 99px; background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--primary); font-weight: 500; font-size: .75rem; }
+.sortpill button { display: grid; place-items: center; width: 1.125rem; height: 1.125rem; border-radius: 99px; }
+.sortpill button:hover { background: color-mix(in srgb, var(--primary) 18%, transparent); }
+.filterrow { display: flex; align-items: center; gap: .375rem; padding: .5rem .75rem; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.facet-val { color: var(--primary); font-weight: 500; }
+.btn.facet-on { border-color: color-mix(in srgb, var(--primary) 40%, transparent); background: color-mix(in srgb, var(--primary) 7%, var(--bg)); }
+.strip { padding: .375rem .75rem; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--primary) 6%, var(--bg)); font-size: .75rem; display: grid; gap: .125rem; }
+.strip b { font-weight: 600; }
+.strip .i { width: .75rem; height: .75rem; vertical-align: -1px; }
+.link { color: var(--primary); font-weight: 500; }
+.link:hover { text-decoration: underline; }
+
+/* Table */
+.tablewrap { overflow-x: auto; }
+table.grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.grid th { height: 2rem; font-weight: 500; color: var(--muted-fg); text-align: left; padding: 0 .5rem; border-bottom: 1px solid var(--border); font-size: .75rem; white-space: nowrap; position: relative; }
+.grid th:first-child, .grid td:first-child { padding-left: .75rem; }
+.grid th.r, .grid td.r { text-align: right; }
+.grid th.sorted { color: var(--fg); }
+.grid th[draggable='true'] { cursor: grab; }
+.grid td { height: 2.125rem; padding: 0 .5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grid tbody tr:hover td { background: var(--accent); }
+.grid tbody tr:first-child td { padding-top: 0; }
+.grid tr.ctx td { color: var(--muted-fg); }
+.grid tr.ctx .ti, .grid tr.ctx .av, .grid tr.ctx .si-state { opacity: .55; }
+.grid td.empty { text-align: center; color: var(--muted-fg); height: 4rem; }
+.tt { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.chev { width: 1.25rem; display: grid; place-items: center; color: var(--muted-fg); flex-shrink: 0; }
+.chev .i { transform: rotate(90deg); width: 1rem; height: 1rem; }
+.tl { overflow: hidden; text-overflow: ellipsis; }
+.tl.strong { font-weight: 500; }
+.ti { width: 1rem; height: 1rem; flex-shrink: 0; }
+.si-state { width: .875rem; height: .875rem; flex-shrink: 0; }
+.st, .person { display: inline-flex; align-items: center; gap: .4rem; max-width: 100%; }
+.av { width: 1.25rem; height: 1.25rem; border-radius: 99px; background: var(--muted); display: inline-grid; place-items: center; font-size: .5625rem; font-weight: 500; flex-shrink: 0; color: var(--fg); }
+.tag { display: inline-block; padding: 0 .375rem; height: 1.125rem; line-height: 1.125rem; border-radius: 4px; background: var(--muted); font-size: .6875rem; margin-right: .25rem; }
+.prog { display: inline-flex; align-items: center; gap: .4rem; font-size: .75rem; color: var(--muted-fg); }
+.track { width: 3.25rem; height: .3rem; border-radius: 99px; background: var(--muted); overflow: hidden; }
+.track span { display: block; height: 100%; background: var(--primary); }
+
+/* Header variants */
+.th-btn { display: inline-flex; align-items: center; gap: .25rem; height: 1.5rem; padding: 0 .3rem; margin: 0 -.3rem; border-radius: calc(var(--radius) * .6); max-width: calc(100% + .6rem); }
+.th-btn:hover { background: var(--accent); color: var(--fg); }
+.r .th-btn { flex-direction: row-reverse; }
+.th-btn > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.sicon { display: inline-flex; align-items: center; color: var(--fg); }
+.sicon .i { width: .8125rem; height: .8125rem; }
+.sicon sub { font-size: .5625rem; font-weight: 600; margin-left: 1px; vertical-align: 0; }
+.sicon.hint { opacity: 0; color: var(--muted-fg); }
+th:hover .sicon.hint { opacity: 1; }
+.th-hv, .th-plain { display: flex; align-items: center; gap: .25rem; }
+.r .th-hv, .r .th-plain { flex-direction: row-reverse; }
+.th-hv > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.th-actions { margin-left: auto; display: inline-flex; gap: 1px; }
+.r .th-actions { margin-left: 0; margin-right: auto; }
+.hb { width: 1.25rem; height: 1.25rem; display: grid; place-items: center; border-radius: calc(var(--radius) * .6); color: var(--muted-fg); opacity: 0; }
+.hb .i { width: .8125rem; height: .8125rem; }
+th:hover .hb { opacity: 1; }
+.hb:hover { background: var(--accent); color: var(--fg); }
+.hb.on { opacity: 1; color: var(--primary); }
+th.corner { width: 2.25rem; padding: 0 .25rem; text-align: center; }
+th.corner .btn.icon { width: 1.5rem; height: 1.5rem; color: var(--muted-fg); }
+
+/* Drag feedback */
+.dragging { opacity: .4; }
+.drop-x-b { box-shadow: inset 2px 0 0 var(--primary); }
+.drop-x-a { box-shadow: inset -2px 0 0 var(--primary); }
+.drop-y-b { box-shadow: inset 0 2px 0 var(--primary); }
+.drop-y-a { box-shadow: inset 0 -2px 0 var(--primary); }
+
+/* Popover / menu (no open animation, on purpose) */
+.pop { position: fixed; z-index: 50; min-width: 14rem; max-height: 24rem; overflow: auto; background: var(--popover); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: .25rem; font-weight: 400; color: var(--fg); text-align: left; white-space: normal; font-size: .8125rem; }
+.pop.w-display { width: 23rem; padding: .625rem; }
+.pop.w-rules { width: 27rem; padding: .5rem; }
+.pop.w-cols2 { width: 19rem; }
+.menu-item { display: flex; align-items: center; gap: .5rem; width: 100%; min-height: 1.875rem; padding: 0 .5rem; border-radius: calc(var(--radius) * .6); text-align: left; user-select: none; }
+.menu-item:hover:not(:disabled):not(.locked) { background: var(--accent); }
+.menu-item:disabled { opacity: .45; }
+.menu-item .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-item .count { color: var(--muted-fg); font-size: .6875rem; margin-left: auto; }
+.menu-item .i { color: var(--muted-fg); }
+.menu-item.locked { color: var(--muted-fg); cursor: default; }
+.menu-item.tall { padding-top: .3rem; padding-bottom: .3rem; line-height: 1.35; }
+.menu-item[draggable='true'] { cursor: grab; }
+.menu-item .x { margin-left: auto; width: 1.25rem; height: 1.25rem; display: grid; place-items: center; border-radius: 4px; color: var(--muted-fg); }
+.menu-item .x:hover { background: var(--muted); color: var(--fg); }
+.menu-sep { height: 1px; background: var(--border); margin: .25rem -.25rem; }
+.menu-label { padding: .375rem .5rem .25rem; font-size: .6875rem; color: var(--muted-fg); font-weight: 500; }
+.menu-search { padding: .25rem; }
+.grip { color: var(--muted-fg); display: grid; place-items: center; cursor: grab; }
+.grip .i { width: .875rem; height: .875rem; }
+.check { width: .9375rem; height: .9375rem; border: 1px solid var(--input); border-radius: 4px; display: grid; place-items: center; flex-shrink: 0; }
+.check .i { width: .6875rem; height: .6875rem; color: var(--primary-fg) !important; stroke-width: 3; }
+.check.on { background: var(--primary); border-color: var(--primary); }
+.tick { width: 1rem; display: grid; place-items: center; flex-shrink: 0; }
+.tick .i { color: var(--fg) !important; width: .875rem; height: .875rem; }
+.pop-note { margin: .25rem .5rem .5rem; color: var(--muted-fg); font-size: .75rem; line-height: 1.45; }
+.ref { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .625rem; color: var(--muted-fg); }
+.disp-row { display: flex; align-items: center; gap: .375rem; }
+.disp-label { font-size: .75rem; color: var(--muted-fg); font-weight: 500; margin-right: auto; }
+.disp-row .select { min-width: 9rem; }
+.pills { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .5rem; }
+.pill { height: 1.5rem; padding: 0 .55rem; border-radius: 99px; border: 1px solid var(--input); font-size: .75rem; color: var(--muted-fg); }
+.pill:hover { background: var(--accent); }
+.pill.on { background: var(--fg); color: var(--bg); border-color: var(--fg); cursor: grab; }
+.disp-foot { display: flex; justify-content: space-between; align-items: center; margin-top: .25rem; }
+.rule { display: flex; align-items: center; gap: .375rem; padding: .25rem; border-radius: calc(var(--radius) * .6); }
+.rule .lbl { width: 3.5rem; color: var(--muted-fg); font-size: .75rem; }
+.rule .select { flex: 1; }
+.rules-foot { display: flex; justify-content: space-between; margin-top: .25rem; padding-top: .25rem; border-top: 1px solid var(--border); }
+.switch { width: 1.75rem; height: 1rem; border-radius: 99px; background: var(--input); position: relative; flex-shrink: 0; }
+.switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: .75rem; height: .75rem; border-radius: 99px; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 25%); }
+.switch.on { background: var(--primary); }
+.switch.on::after { left: calc(100% - .75rem - 2px); }
+
+/* Sheet */
+.sheet-layer { position: fixed; inset: 0; z-index: 60; }
+.sheet-backdrop { position: absolute; inset: 0; background: rgb(0 0 0 / 30%); }
+.sheet { position: absolute; top: 0; right: 0; bottom: 0; width: 23rem; background: var(--bg); border-left: 1px solid var(--border); display: flex; flex-direction: column; box-shadow: var(--shadow); }
+.sheet-head { padding: 1rem; display: flex; align-items: flex-start; gap: .5rem; border-bottom: 1px solid var(--border); }
+.sheet-title { font-weight: 600; font-size: .9375rem; }
+.sheet-body { flex: 1; overflow: auto; padding: .5rem 1rem 1rem; }
+.sheet-body .menu-label { padding-left: 0; margin-top: .75rem; }
+.sheet-foot { display: flex; justify-content: space-between; padding: .75rem 1rem; border-top: 1px solid var(--border); }
+.order-list { border: 1px solid var(--border); border-radius: var(--radius); padding: .25rem; }
+.sw-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .375rem .5rem; margin: 0 -.5rem; border-radius: calc(var(--radius) * .8); }
+.sw-row:hover { background: var(--accent); }
+
+/* Open questions */
+.questions { margin: .75rem 0 0; padding-left: 1.25rem; line-height: 1.6; max-width: 52rem; }
+.questions li { margin-bottom: .5rem; }
+.questions b { font-weight: 600; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <div>
+      <div class="eyebrow">SprintOps · design options</div>
+      <h1>Backlog columns, filters and sorting</h1>
+    </div>
+    <nav>
+      <a href="#columns">1 Columns</a>
+      <a href="#settings">2 Settings buttons</a>
+      <a href="#headers">3 Headers</a>
+      <a href="#sort">4 Sort</a>
+      <a href="#picker">5 Column switchers</a>
+      <a href="#questions">6 Open questions</a>
+    </nav>
+    <button id="theme" class="btn ghost icon" aria-label="Toggle dark mode"></button>
+  </div>
+</header>
+
+<main>
+  <p class="lede">Each table on this page works. Click headers, open the buttons, tick columns, and drag headers or list rows to change the order. The data is made up. <b>Pick one letter per section</b> (for example A2 · B1 · C3 · D2), or mix parts, and I'll build that in the app.</p>
+
+  <section id="columns">
+    <h2><span class="num">1</span> Columns I'd take from Azure DevOps</h2>
+    <p class="intro">Azure DevOps has well over a hundred fields. Most are internal or only matter on one work item type. I'd show six by default, keep about a dozen one click away, and leave the rest out. Any other field, including custom fields in your process, could still be found by searching in the column picker (option D2).</p>
+    <table class="fields" id="field-table"></table>
+  </section>
+
+  <section id="settings">
+    <h2><span class="num">2</span> Where the table settings live</h2>
+    <p class="intro">Where the filter, sort and column controls sit in the Backlog bar above the table. The headers here all use click to sort (B1), so you only compare the buttons.</p>
+    <div data-options="A"></div>
+  </section>
+
+  <section id="headers">
+    <h2><span class="num">3</span> Column headers</h2>
+    <p class="intro">What a header does when you click or hover it. In every option you can drag a header sideways to move the column. Title always stays first.</p>
+    <div data-options="B"></div>
+  </section>
+
+  <section id="sort">
+    <h2><span class="num">4</span> Sort</h2>
+    <p class="intro">The backlog has its own order, which you set by dragging. A sort temporarily replaces it, so each option shows clearly that a sort is on and gives a way back to backlog order. Sorting happens within each parent, so the tree stays intact.</p>
+    <div data-options="C"></div>
+  </section>
+
+  <section id="picker">
+    <h2><span class="num">5</span> Column switchers: add, hide and order</h2>
+    <p class="intro">How you choose which columns are shown and in what order.</p>
+    <div data-options="D"></div>
+  </section>
+
+  <section id="questions">
+    <h2><span class="num">6</span> Open questions</h2>
+    <p class="intro">Choices these demos made that are yours to decide.</p>
+    <ol class="questions">
+      <li><b>Sorting a tree.</b> The demos sort items within their parent, so Epics, Features and PBIs keep their nesting. The alternative is a flat list of all items while sorted.</li>
+      <li><b>Dragging while sorted or filtered.</b> The strip in the demos says drag to reorder is off while a sort is on. Should it be, and what about while a filter is on?</li>
+      <li><b>Parents of filter matches.</b> The demos keep the parents of matching items, greyed out, so you can see where a match sits. Or show only the matches?</li>
+      <li><b>Where settings are kept.</b> Per team or for all teams? In this browser only (like the sidebar width), or following you to other devices?</li>
+      <li><b>Column widths.</b> Fixed as here, or resizable by dragging the header edge?</li>
+    </ol>
+  </section>
+</main>
+
+<script>
+/* ---------- Icons (Lucide paths) ---------- */
+const ICONS = {
+  chevronDown: '<path d="m6 9 6 6 6-6"/>',
+  chevronRight: '<path d="m9 18 6-6-6-6"/>',
+  chevronLeft: '<path d="m15 18-6-6 6-6"/>',
+  arrowUp: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+  arrowDown: '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
+  arrowUpDown: '<path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/>',
+  arrowLeft: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+  arrowRight: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  funnel: '<path d="M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z"/>',
+  sliders: '<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
+  columns: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="M15 3v18"/>',
+  grip: '<circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  eyeOff: '<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/>',
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  settings: '<path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+}
+const icon = (name, cls = '') =>
+  `<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+
+/* ---------- Work item icons, as in BacklogIcons.tsx ---------- */
+const T = 'translate(8 8) scale(.68) translate(-8 -8)'
+const TYPES = {
+  Epic: { color: 'var(--level-epic)', glyph: `<path d="M2.2 5.4 5.2 8 8 3.6 10.8 8l3-2.6-1 6.1a.9.9 0 0 1-.9.8H4.1a.9.9 0 0 1-.9-.8Z" fill="currentColor" stroke="currentColor" stroke-width=".8" stroke-linejoin="round" transform="${T}"/>` },
+  Feature: { color: 'var(--level-feature)', glyph: `<g transform="${T}" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 2.6h6.2v3.9a3.1 3.1 0 0 1-6.2 0Z" fill="currentColor" stroke-width=".8"/><path d="M4.9 3.7H3.1v.9a2.4 2.4 0 0 0 2.1 2.4M11.1 3.7h1.8v.9a2.4 2.4 0 0 1-2.1 2.4M8 9.6v2.6M5.3 13.2h5.4" fill="none" stroke-width="1.5"/></g>` },
+  'Product Backlog Item': { color: 'var(--level-item)', glyph: '<path d="M4.6 5.2h6.8M4.6 8h6.8M4.6 10.8h6.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>' },
+}
+const typeIcon = (t) =>
+  `<svg viewBox="0 0 16 16" class="ti" style="color:${TYPES[t].color}" role="img" aria-label="${t}"><rect width="16" height="16" rx="4.5" fill="currentColor" fill-opacity=".18"/>${TYPES[t].glyph}</svg>`
+
+const STATE_ORDER = ['New', 'Approved', 'Committed', 'In Progress']
+const PROGRESS = { Approved: 0.25, Committed: 0.5, 'In Progress': 0.5, Done: 1 }
+function statusIcon(state) {
+  const p = PROGRESS[state] ?? 0
+  const color = p === 0 ? 'var(--muted-fg)' : p < 0.5 ? 'var(--primary)' : 'var(--status-active)'
+  const R = 2.5, C = 2 * Math.PI * R
+  return `<svg viewBox="0 0 14 14" class="si-state" style="color:${color}" role="img" aria-label="${esc(state)}"><circle cx="7" cy="7" r="5.75" fill="none" stroke="currentColor" stroke-width="1.5" ${p === 0 ? 'stroke-dasharray="2.2 2.3"' : ''}/>${p > 0 ? `<circle cx="7" cy="7" r="${R}" fill="none" stroke="currentColor" stroke-width="${R * 2}" stroke-dasharray="${p * C} ${C}" transform="rotate(-90 7 7)"/>` : ''}</svg>`
+}
+function initials(name) {
+  const [surname, given] = name.split(',', 2).map((p) => p.trim())
+  const words = given ? [given, surname] : name.trim().split(/\s+/)
+  const letters = words.length > 1 ? [words[0], words.at(-1)] : words
+  return letters.map((w) => w?.[0] ?? '').join('').toUpperCase()
+}
+const avatar = (name) => `<span class="av">${initials(name)}</span>`
+
+/* ---------- Sample backlog ---------- */
+const n = (type, id, title, state, assigned, extra = {}, children = []) => ({ type, id, title, state, assigned, ...extra, children })
+const E = (...a) => n('Epic', ...a), F = (...a) => n('Feature', ...a), P = (...a) => n('Product Backlog Item', ...a)
+const TREE = [
+  E(4120, 'Travel information for passengers', 'In Progress', 'Jansen, Eva', { tags: ['Q1'], area: 'Passengers\\Information', value: 80, target: '2027-03-31', created: '2026-06-12', changed: '2026-12-02' }, [
+    F(4188, 'Real-time delay feed', 'Committed', 'Bakker, Tom', { tags: ['Q1'], value: 60, target: '2027-01-29', created: '2026-08-03', changed: '2026-11-30' }, [
+      P(4301, 'Publish delay events to the message bus', 'In Progress', 'de Vries, Lotte', { effort: 5, iteration: 'Sprint 24', tags: ['backend'], created: '2026-10-01', changed: '2026-12-04' }),
+      P(4302, 'Show the delay reason on platform screens', 'Approved', 'Bakker, Tom', { effort: 3, iteration: 'Sprint 24', tags: ['ui'], created: '2026-10-06', changed: '2026-11-28' }),
+      P(4307, 'Alert when the feed lags behind', 'New', null, { effort: 2, iteration: 'Sprint 25', tags: ['monitoring'], created: '2026-10-20', changed: '2026-11-12' }),
+    ]),
+    F(4190, 'Platform change announcements', 'New', 'Jansen, Eva', { value: 40, target: '2027-03-12', created: '2026-08-10', changed: '2026-11-21' }, [
+      P(4315, 'Draft announcement templates', 'New', 'Visser, Noor', { effort: 8, iteration: 'Sprint 25', tags: ['content'], created: '2026-10-22', changed: '2026-11-21' }),
+      P(4316, 'Trigger an announcement on a track change', 'Approved', 'de Vries, Lotte', { effort: 5, iteration: 'Sprint 25', tags: ['backend'], created: '2026-10-23', changed: '2026-11-25' }),
+    ]),
+  ]),
+  E(4125, 'Maintenance planning', 'New', 'Visser, Noor', { tags: ['Q2'], area: 'Infra\\Planning', value: 50, valueArea: 'Architectural', target: '2027-06-30', created: '2026-07-01', changed: '2026-11-18' }, [
+    F(4210, 'Possession calendar', 'Approved', 'Smit, Daan', { value: 30, target: '2027-04-16', created: '2026-09-02', changed: '2026-11-26' }, [
+      P(4330, 'Import possessions from the planning system', 'Committed', 'Smit, Daan', { effort: 13, iteration: 'Sprint 24', tags: ['backend', 'import'], created: '2026-10-12', changed: '2026-12-03' }),
+      P(4331, 'Month view of possessions', 'New', null, { effort: 5, tags: ['ui'], created: '2026-11-02', changed: '2026-11-02' }),
+      P(4334, 'Export the calendar to iCal', 'New', 'Visser, Noor', { effort: 3, created: '2026-11-14', changed: '2026-11-14' }),
+    ]),
+  ]),
+]
+const REASON = { New: 'New backlog item', Approved: 'Approved by the Product Owner', Committed: 'Commitment made by the team', 'In Progress': 'Work started' }
+const BOARD = { New: 'New', Approved: 'Ready', Committed: 'Committed', 'In Progress': 'Doing' }
+const ALL = []
+;(function normalize(list, parent) {
+  for (const it of list) {
+    it.parentItem = parent
+    it.tags ??= []
+    it.iteration ??= ''
+    it.effort ??= null
+    it.value ??= null
+    it.target ??= null
+    it.area ??= parent?.area
+    it.valueArea ??= parent?.valueArea ?? 'Business'
+    it.reason = REASON[it.state]
+    it.boardColumn = BOARD[it.state]
+    it.createdBy = parent?.assigned ?? it.assigned ?? 'Jansen, Eva'
+    it.changedBy = it.assigned ?? it.createdBy
+    it.comments = it.id % 7
+    it.stateChange = it.changed
+    it.activated = it.state === 'New' ? null : it.created
+    ALL.push(it)
+    normalize(it.children, it)
+  }
+})(TREE)
+const leaves = (it) => (it.children.length ? it.children.flatMap(leaves) : [it])
+const rollupProgress = (it) => { const l = leaves(it); return l.reduce((s, x) => s + (PROGRESS[x.state] ?? 0), 0) / l.length }
+const sumEffort = (it) => (it.children.length ? leaves(it).reduce((s, x) => s + (x.effort ?? 0), 0) : it.effort)
+
+/* ---------- Columns ---------- */
+const COLS = {
+  title: { label: 'Title', type: 'text', fixed: true },
+  state: { label: 'State', w: 118, type: 'state', filter: true, ref: 'System.State' },
+  assigned: { label: 'Assigned to', w: 150, type: 'text', filter: true, ref: 'System.AssignedTo' },
+  effort: { label: 'Effort', w: 84, type: 'num', align: 'right', ref: 'Microsoft.VSTS.Scheduling.Effort' },
+  iteration: { label: 'Iteration', w: 116, type: 'text', filter: true, ref: 'System.IterationPath' },
+  tags: { label: 'Tags', w: 150, type: 'list', filter: true, ref: 'System.Tags' },
+  id: { label: 'ID', w: 62, type: 'num', align: 'right', ref: 'System.Id' },
+  area: { label: 'Area path', w: 160, type: 'text', filter: true, ref: 'System.AreaPath' },
+  value: { label: 'Business value', w: 112, type: 'num', align: 'right', ref: 'Microsoft.VSTS.Common.BusinessValue' },
+  valueArea: { label: 'Value area', w: 104, type: 'text', ref: 'Microsoft.VSTS.Common.ValueArea' },
+  target: { label: 'Target date', w: 100, type: 'date', ref: 'Microsoft.VSTS.Scheduling.TargetDate' },
+  progress: { label: 'Progress', w: 112, type: 'num', ref: 'Rollup of child items' },
+  sumEffort: { label: 'Sum of effort', w: 104, type: 'num', align: 'right', ref: 'Rollup of child items' },
+  boardColumn: { label: 'Board column', w: 108, type: 'text', ref: 'System.BoardColumn' },
+  reason: { label: 'Reason', w: 190, type: 'text', ref: 'System.Reason' },
+  created: { label: 'Created', w: 90, type: 'date', ref: 'System.CreatedDate' },
+  createdBy: { label: 'Created by', w: 140, type: 'text', ref: 'System.CreatedBy' },
+  changed: { label: 'Changed', w: 90, type: 'date', ref: 'System.ChangedDate' },
+  // Further fields only offered through search (D2).
+  changedBy: { label: 'Changed by', w: 140, type: 'text', ref: 'System.ChangedBy', extra: true },
+  activated: { label: 'Activated date', w: 110, type: 'date', ref: 'Microsoft.VSTS.Common.ActivatedDate', extra: true },
+  stateChange: { label: 'State change date', w: 130, type: 'date', ref: 'Microsoft.VSTS.Common.StateChangeDate', extra: true },
+  startDate: { label: 'Start date', w: 96, type: 'date', ref: 'Microsoft.VSTS.Scheduling.StartDate', extra: true },
+  timeCrit: { label: 'Time criticality', w: 116, type: 'num', align: 'right', ref: 'Microsoft.VSTS.Common.TimeCriticality', extra: true },
+  comments: { label: 'Comment count', w: 112, type: 'num', align: 'right', ref: 'System.CommentCount', extra: true },
+}
+const DEFAULT_SHOWN = ['title', 'state', 'assigned', 'effort', 'iteration', 'tags']
+const DEFAULT_ORDER = [...DEFAULT_SHOWN, ...Object.keys(COLS).filter((c) => !DEFAULT_SHOWN.includes(c))]
+const MAIN_COLS = DEFAULT_ORDER.filter((c) => !COLS[c].extra)
+const FILTER_FIELDS = ['type', 'state', 'assigned', 'iteration', 'tags', 'area']
+const labelOf = (c) => (c === 'type' ? 'Type' : COLS[c].label)
+const GROUPS = [
+  ['Status', ['state', 'reason', 'boardColumn', 'progress']],
+  ['People', ['assigned', 'createdBy', 'changedBy']],
+  ['Planning', ['iteration', 'effort', 'sumEffort', 'value', 'timeCrit', 'startDate', 'target']],
+  ['Classification', ['tags', 'area', 'valueArea', 'id']],
+  ['Dates and activity', ['created', 'changed', 'activated', 'stateChange', 'comments']],
+]
+
+function raw(it, c) {
+  if (c === 'progress') return rollupProgress(it)
+  if (c === 'sumEffort') return sumEffort(it)
+  return it[c] ?? null
+}
+function facet(it, c) {
+  if (c === 'tags') return it.tags.length ? it.tags : ['No tags']
+  if (c === 'assigned') return [it.assigned || 'Unassigned']
+  if (c === 'iteration') return [it.iteration || 'No iteration']
+  return [String(it[c])]
+}
+function fmtDate(iso) {
+  const d = new Date(iso + 'T00:00:00')
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: d.getFullYear() === 2026 ? undefined : 'numeric' })
+}
+function cell(it, c) {
+  const v = raw(it, c)
+  switch (c) {
+    case 'state': return `<span class="st">${statusIcon(v)}${esc(v)}</span>`
+    case 'assigned': return v ? `<span class="person">${avatar(v)}${esc(v)}</span>` : '<span class="faint">Unassigned</span>'
+    case 'createdBy': case 'changedBy': return v ? `<span class="person">${avatar(v)}${esc(v)}</span>` : ''
+    case 'tags': return v.map((t) => `<span class="tag">${esc(t)}</span>`).join('')
+    case 'progress': return `<span class="prog"><span class="track"><span style="width:${v * 100}%"></span></span>${Math.round(v * 100)}%</span>`
+    case 'id': return `<span class="muted">${v}</span>`
+  }
+  if (v == null || v === '') return '<span class="faint">—</span>'
+  return COLS[c].type === 'date' ? fmtDate(v) : esc(v)
+}
+
+/* ---------- Rows: filter keeps parents as context; sort within siblings ---------- */
+const isEmpty = (v) => v == null || v === '' || (Array.isArray(v) && !v.length)
+function compare(a, b, c) {
+  const t = COLS[c].type
+  if (t === 'state') return STATE_ORDER.indexOf(a) - STATE_ORDER.indexOf(b)
+  if (t === 'num') return a - b
+  if (t === 'list') return a.join(',').localeCompare(b.join(','))
+  return String(a).localeCompare(String(b))
+}
+function sortList(list, rules) {
+  if (!rules.length) return list
+  return [...list].sort((x, y) => {
+    for (const { col, dir } of rules) {
+      const a = raw(x, col), b = raw(y, col)
+      if (isEmpty(a) && isEmpty(b)) continue
+      if (isEmpty(a)) return 1
+      if (isEmpty(b)) return -1
+      const r = compare(a, b, col)
+      if (r) return dir === 'asc' ? r : -r
+    }
+    return 0
+  })
+}
+const activeFilters = (d) => Object.entries(d.filters).filter(([, s]) => s.size)
+const isFiltering = (d) => d.keyword.trim() !== '' || activeFilters(d).length > 0
+function rows(d) {
+  const kw = d.keyword.trim().toLowerCase()
+  const active = activeFilters(d)
+  const filtering = isFiltering(d)
+  const keep = new Map()
+  if (filtering) {
+    for (const it of ALL) {
+      const hit = (!kw || it.title.toLowerCase().includes(kw) || String(it.id).includes(kw)) && active.every(([c, s]) => facet(it, c).some((v) => s.has(v)))
+      if (!hit) continue
+      keep.set(it.id, 'match')
+      for (let p = it.parentItem; p && !keep.has(p.id); p = p.parentItem) keep.set(p.id, 'context')
+    }
+  }
+  const out = []
+  const walk = (list, depth) => {
+    for (const it of sortList(list, d.sort)) {
+      if (filtering && !keep.has(it.id)) continue
+      out.push({ it, depth, context: filtering && keep.get(it.id) === 'context' })
+      walk(it.children, depth + 1)
+    }
+  }
+  walk(TREE, 0)
+  return { list: out, matches: [...keep.values()].filter((v) => v === 'match').length }
+}
+
+/* ---------- Small builders ---------- */
+const cols = (d) => d.order.filter((c) => d.shown.has(c))
+const sortOf = (d, c) => { const i = d.sort.findIndex((r) => r.col === c); return i < 0 ? null : { ...d.sort[i], i } }
+const arrow = (dir) => icon(dir === 'asc' ? 'arrowUp' : 'arrowDown')
+const sortMark = (d, s) => (s ? `<span class="sicon">${arrow(s.dir)}${d.sort.length > 1 ? `<sub>${s.i + 1}</sub>` : ''}</span>` : '')
+const mi = (act, arg, content, { disabled = false, cls = '' } = {}) =>
+  `<button class="menu-item ${cls}" data-act="${act}" data-arg="${esc(arg)}" ${disabled ? 'disabled' : ''}>${content}</button>`
+const checkBox = (on) => `<span class="check ${on ? 'on' : ''}">${on ? icon('check') : ''}</span>`
+const tick = (on) => `<span class="tick">${on ? icon('check') : ''}</span>`
+const sep = '<div class="menu-sep"></div>'
+const label = (t) => `<div class="menu-label">${t}</div>`
+const pop = (d, key, inner, align = 'start', cls = '') =>
+  d.open === key ? `<div class="pop ${cls}" data-align="${align}" role="dialog">${inner}</div>` : ''
+const dragAttrs = (kind, key, axis) => `draggable="true" data-drag="${kind}" data-key="${key}" data-axis="${axis}"`
+const kwInput = (d) =>
+  `<label class="search">${icon('search')}<input class="input" data-input="kw" data-focus="kw" placeholder="Filter by keyword" value="${esc(d.keyword)}"></label>`
+
+function facetValues(c) {
+  const m = new Map()
+  for (const it of ALL) for (const v of facet(it, c)) m.set(v, (m.get(v) || 0) + 1)
+  const last = (v) => /^(Unassigned|No )/.test(v)
+  const rank = c === 'state' ? (v) => STATE_ORDER.indexOf(v) : c === 'type' ? (v) => Object.keys(TYPES).indexOf(v) : null
+  return [...m].sort(([a], [b]) => last(a) - last(b) || (rank ? rank(a) - rank(b) : a.localeCompare(b)))
+}
+function valuePicker(d, c, withBack) {
+  const sel = d.filters[c] ?? new Set()
+  const head = withBack
+    ? mi('step', '', `${icon('chevronLeft')}<span class="grow">${labelOf(c)}</span>`) + sep
+    : label(labelOf(c))
+  const items = facetValues(c).map(([v, count]) => {
+    const deco = c === 'state' ? statusIcon(v) : c === 'type' ? typeIcon(v) : c === 'assigned' && v !== 'Unassigned' ? avatar(v) : ''
+    return mi('fv', `${c}|${v}`, `${checkBox(sel.has(v))}${deco}<span class="grow">${esc(v)}</span><span class="count">${count}</span>`)
+  }).join('')
+  return head + items + (sel.size ? sep + mi('fclear', c, `${icon('x')}<span class="grow">Clear</span>`) : '')
+}
+function filterMenu(d) {
+  if (d.step) return valuePicker(d, d.step, true)
+  const items = FILTER_FIELDS.map((f) => {
+    const nSel = d.filters[f]?.size || 0
+    return mi('step', f, `<span class="grow">${labelOf(f)}</span>${nSel ? `<span class="badge">${nSel}</span>` : ''}${icon('chevronRight', 'sm')}`)
+  }).join('')
+  return label('Filter by') + items + (activeFilters(d).length ? sep + mi('fclear', '', `${icon('x')}<span class="grow">Clear all filters</span>`) : '')
+}
+function orderMenu(d, withDir) {
+  const cur = d.sort[0]
+  let html = mi('orderby', 'backlog', `${tick(!cur)}<span class="grow">Backlog order</span><span class="count">as dragged</span>`) + sep + label('Columns shown')
+  html += cols(d).map((c) => mi('orderby', c, `${tick(cur?.col === c)}<span class="grow">${COLS[c].label}</span>`)).join('')
+  if (withDir && cur) {
+    html += sep + mi('sort', `${cur.col}|asc`, `${tick(cur.dir === 'asc')}${icon('arrowUp')}<span class="grow">Ascending</span>`)
+    html += mi('sort', `${cur.col}|desc`, `${tick(cur.dir === 'desc')}${icon('arrowDown')}<span class="grow">Descending</span>`)
+  }
+  return html
+}
+function columnsChecklist(d) {
+  const rowsHtml = d.order.filter((c) => c !== 'title' && !COLS[c].extra).map((c) =>
+    `<div class="menu-item" role="button" data-act="togglecol" data-arg="${c}" ${dragAttrs('col', c, 'y')}><span class="grip">${icon('grip')}</span>${checkBox(d.shown.has(c))}<span class="grow">${COLS[c].label}</span></div>`,
+  ).join('')
+  return label('Columns · drag to reorder') +
+    `<div class="menu-item locked"><span class="grip" style="visibility:hidden">${icon('grip')}</span>${checkBox(true)}<span class="grow">Title</span><span class="count">always shown</span></div>` +
+    rowsHtml + sep + mi('reset', '', `${icon('arrowUpDown')}<span class="grow">Reset to default</span>`)
+}
+function columnsShownAdd(d) {
+  const shown = cols(d).filter((c) => c !== 'title')
+  const q = d.colq.trim().toLowerCase()
+  const hidden = DEFAULT_ORDER.filter((c) => !d.shown.has(c) && (!q || COLS[c].label.toLowerCase().includes(q) || COLS[c].ref.toLowerCase().includes(q)))
+  const addRow = (c) => mi('addcol', c, `${icon('plus')}<span class="grow">${COLS[c].label}<br><span class="ref">${COLS[c].ref}</span></span>`, { cls: 'tall' })
+  const suggested = hidden.filter((c) => !COLS[c].extra), more = hidden.filter((c) => COLS[c].extra)
+  return label('Shown · drag to reorder') +
+    `<div class="menu-item locked"><span class="grip" style="visibility:hidden">${icon('grip')}</span><span class="grow">Title</span><span class="count">always shown</span></div>` +
+    shown.map((c) => `<div class="menu-item" ${dragAttrs('col', c, 'y')}><span class="grip">${icon('grip')}</span><span class="grow">${COLS[c].label}</span><button class="x" data-act="togglecol" data-arg="${c}" aria-label="Remove ${COLS[c].label}">${icon('x', 'sm')}</button></div>`).join('') +
+    sep + `<div class="menu-search"><input class="input plain" data-input="colq" data-focus="colq" placeholder="Add a column: search fields…" value="${esc(d.colq)}"></div>` +
+    (suggested.length ? label('Suggested') + suggested.map(addRow).join('') : '') +
+    (more.length ? label('More Azure DevOps fields') + more.map(addRow).join('') : '') +
+    (!hidden.length ? '<p class="pop-note">No fields match.</p>' : '')
+}
+function displayPanel(d) {
+  const cur = d.sort[0]
+  const opts = `<option value="backlog" ${!cur ? 'selected' : ''}>Backlog order</option>` + cols(d).map((c) => `<option value="${c}" ${cur?.col === c ? 'selected' : ''}>${COLS[c].label}</option>`).join('')
+  const pills = d.order.filter((c) => c !== 'title' && !COLS[c].extra).map((c) => {
+    const on = d.shown.has(c)
+    return `<button class="pill ${on ? 'on' : ''}" data-act="togglecol" data-arg="${c}" ${on ? dragAttrs('col', c, 'x') : ''}>${COLS[c].label}</button>`
+  }).join('')
+  return `<div class="disp-row"><span class="disp-label">Ordering</span><select class="select" data-change="orderby">${opts}</select><button class="btn outline icon" data-act="dir" ${cur ? '' : 'disabled'} aria-label="Change direction">${arrow(cur?.dir ?? 'asc')}</button></div>` +
+    `<div class="menu-sep" style="margin:.625rem -.625rem"></div><div class="disp-label">Columns <span style="font-weight:400">· click to show or hide, drag the dark ones to reorder</span></div><div class="pills">${pills}</div>` +
+    `<div class="menu-sep" style="margin:.625rem -.625rem .375rem"></div><div class="disp-foot"><button class="btn ghost sm" data-act="reset">Reset to default</button></div>`
+}
+function rulesPanel(d) {
+  const visible = cols(d)
+  const rules = d.sort.map((r, i) =>
+    `<div class="rule" ${dragAttrs('rule', i, 'y')}><span class="grip">${icon('grip')}</span><span class="lbl">${i ? 'then by' : 'Sort by'}</span><select class="select" data-change="rulecol" data-arg="${i}">${visible.map((c) => `<option value="${c}" ${r.col === c ? 'selected' : ''}>${COLS[c].label}</option>`).join('')}</select><button class="btn outline sm" data-act="ruledir" data-arg="${i}">${arrow(r.dir)}${r.dir === 'asc' ? 'Ascending' : 'Descending'}</button><button class="btn ghost icon" data-act="delrule" data-arg="${i}" aria-label="Remove">${icon('x', 'sm')}</button></div>`,
+  ).join('')
+  return (rules || '<p class="pop-note">Rows follow the backlog order. Add a sort to order by a column instead.</p>') +
+    `<div class="rules-foot"><button class="btn ghost sm" data-act="addrule" ${d.sort.length >= visible.length ? 'disabled' : ''}>${icon('plus', 'sm')}Add sort</button>${d.sort.length ? '<button class="btn ghost sm" data-act="sortclear">Back to backlog order</button>' : ''}</div>`
+}
+function headMenu(d, c) {
+  if (d.step === c) return valuePicker(d, c, true)
+  const s = sortOf(d, c), v = cols(d), i = v.indexOf(c)
+  let html = mi('sort', `${c}|asc`, `${icon('arrowUp')}<span class="grow">Sort ascending</span>${s?.dir === 'asc' ? tick(true) : ''}`)
+  html += mi('sort', `${c}|desc`, `${icon('arrowDown')}<span class="grow">Sort descending</span>${s?.dir === 'desc' ? tick(true) : ''}`)
+  if (s) html += mi('sortclear', '', `${icon('x')}<span class="grow">Back to backlog order</span>`)
+  if (c === 'title') return html
+  html += sep
+  if (COLS[c].filter) html += mi('step', c, `${icon('funnel')}<span class="grow">Filter</span>${d.filters[c]?.size ? `<span class="badge">${d.filters[c].size}</span>` : icon('chevronRight', 'sm')}`)
+  html += mi('move', `${c}|-1`, `${icon('arrowLeft')}<span class="grow">Move left</span>`, { disabled: i <= 1 })
+  html += mi('move', `${c}|1`, `${icon('arrowRight')}<span class="grow">Move right</span>`, { disabled: i === v.length - 1 })
+  html += mi('hide', c, `${icon('eyeOff')}<span class="grow">Hide column</span>`)
+  return html
+}
+
+/* ---------- Table ---------- */
+function headCell(d, c, i, total) {
+  const L = COLS[c].label, s = sortOf(d, c), right = COLS[c].align === 'right'
+  const cls = `${right ? 'r' : ''} ${s ? 'sorted' : ''}`
+  const drag = c === 'title' ? '' : dragAttrs('col', c, 'x')
+  const align = right || i >= total - 2 ? 'end' : 'start'
+  switch (d.opts.header) {
+    case 'click':
+      return `<th class="${cls}" ${drag}><button class="th-btn" data-act="sortcycle" data-arg="${c}" title="Sort by ${L}"><span>${L}</span>${s ? sortMark(d, s) : `<span class="sicon hint">${icon('arrowUpDown')}</span>`}</button></th>`
+    case 'menu':
+      return `<th class="${cls}" ${drag}><button class="th-btn" data-act="pop" data-arg="h:${c}"><span>${L}</span>${sortMark(d, s)}<span class="sicon hint">${icon('chevronDown')}</span></button>${pop(d, 'h:' + c, headMenu(d, c), align)}</th>`
+    case 'hover': {
+      const nf = d.filters[c]?.size
+      const sortBtn = `<button class="hb ${s ? 'on' : ''}" data-act="sortcycle" data-arg="${c}" title="Sort">${s ? arrow(s.dir) : icon('arrowUpDown')}</button>`
+      const funnel = COLS[c].filter ? `<button class="hb ${nf ? 'on' : ''}" data-act="pop" data-arg="f:${c}" title="Filter">${icon('funnel')}</button>${pop(d, 'f:' + c, valuePicker(d, c, false), align)}` : ''
+      return `<th class="${cls}" ${drag}><div class="th-hv"><span>${L}</span><span class="th-actions">${sortBtn}${funnel}</span></div></th>`
+    }
+    default:
+      return `<th class="${cls}" ${drag}><div class="th-plain"><span>${L}</span>${sortMark(d, s)}</div></th>`
+  }
+}
+function tableHTML(d, R) {
+  const v = cols(d)
+  const corner = d.opts.cornerGear
+  const minW = 300 + v.reduce((s, c) => s + (COLS[c].w || 0), 0) + (corner ? 36 : 0)
+  const colgroup = v.map((c) => (c === 'title' ? '<col>' : `<col style="width:${COLS[c].w}px">`)).join('') + (corner ? '<col style="width:36px">' : '')
+  const head = v.map((c, i) => headCell(d, c, i, v.length)).join('') +
+    (corner ? `<th class="corner"><button class="btn ghost icon" data-act="pop" data-arg="gear" aria-label="Columns">${icon('settings')}</button>${pop(d, 'gear', columnsChecklist(d), 'end')}</th>` : '')
+  const body = R.list.length
+    ? R.list.map(({ it, depth, context }) => {
+        const tds = v.map((c) => c === 'title'
+          ? `<td><div class="tt" style="padding-left:${depth * 1.25}rem"><span class="chev">${it.children.length ? icon('chevronRight') : ''}</span>${typeIcon(it.type)}<span class="tl ${depth === 0 ? 'strong' : ''}">${esc(it.title)}</span></div></td>`
+          : `<td class="${COLS[c].align === 'right' ? 'r' : ''}">${cell(it, c)}</td>`).join('')
+        return `<tr class="${context ? 'ctx' : ''}">${tds}${corner ? '<td></td>' : ''}</tr>`
+      }).join('')
+    : `<tr><td class="empty" colspan="${v.length + (corner ? 1 : 0)}">No items match these filters</td></tr>`
+  return `<table class="grid" style="min-width:${minW}px"><colgroup>${colgroup}</colgroup><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`
+}
+
+/* ---------- Toolbars ---------- */
+function filterButton(d) {
+  const nF = activeFilters(d).length
+  return `<button class="btn ghost ${nF ? 'on' : ''}" data-act="pop" data-arg="filter">${icon('funnel')}Filter${nF ? `<span class="badge">${nF}</span>` : ''}</button>${pop(d, 'filter', filterMenu(d), 'end')}`
+}
+function toolbarHTML(d) {
+  const cur = d.sort[0]
+  switch (d.opts.toolbar) {
+    case 'inline':
+      return kwInput(d) + filterButton(d) +
+        `<button class="btn ghost ${cur ? 'on' : ''}" data-act="pop" data-arg="sortmenu">${icon('arrowUpDown')}Sort</button>${pop(d, 'sortmenu', orderMenu(d, true), 'end')}` +
+        `<button class="btn ghost" data-act="pop" data-arg="cols">${icon('columns')}Columns</button>${pop(d, 'cols', columnsChecklist(d), 'end')}`
+    case 'display':
+      return kwInput(d) + filterButton(d) +
+        `<button class="btn outline" data-act="pop" data-arg="display">${icon('sliders')}Display</button>${pop(d, 'display', displayPanel(d), 'end', 'w-display')}`
+    case 'reset':
+      return `<button class="btn ghost sm" data-act="reset">Reset columns</button>`
+    case 'sortpill':
+      return cur
+        ? `<span class="sortpill">${arrow(cur.dir)}Sorted by ${COLS[cur.col].label}<button data-act="sortclear" aria-label="Back to backlog order" title="Back to backlog order">${icon('x', 'sm')}</button></span>`
+        : '<span class="note">Backlog order</span>'
+    case 'sortrules':
+      return `<button class="btn ghost ${d.sort.length ? 'on' : ''}" data-act="pop" data-arg="rules">${icon('arrowUpDown')}Sort${d.sort.length ? `<span class="badge">${d.sort.length}</span>` : ''}</button>${pop(d, 'rules', rulesPanel(d), 'end', 'w-rules')}`
+    case 'orderby':
+      return `<span class="note">Order by</span><button class="btn outline ${cur ? 'on' : ''}" data-act="pop" data-arg="ob">${cur ? COLS[cur.col].label : 'Backlog order'}${icon('chevronDown', 'sm')}</button>${pop(d, 'ob', orderMenu(d, false), 'end')}` +
+        `<button class="btn outline icon" data-act="dir" ${cur ? '' : 'disabled'} aria-label="Change direction" title="${cur ? (cur.dir === 'asc' ? 'Ascending' : 'Descending') : 'Pick a column first'}">${arrow(cur?.dir ?? 'asc')}</button>`
+    case 'cols1':
+      return `<button class="btn ghost" data-act="pop" data-arg="cols">${icon('columns')}Columns</button>${pop(d, 'cols', columnsChecklist(d), 'end')}`
+    case 'cols2':
+      return `<button class="btn ghost" data-act="pop" data-arg="cols2">${icon('columns')}Columns</button>${pop(d, 'cols2', columnsShownAdd(d), 'end', 'w-cols2')}`
+    case 'sheet':
+      return `<button class="btn ghost" data-act="sheet">${icon('columns')}Columns</button>`
+    default:
+      return ''
+  }
+}
+function filterRow(d) {
+  const facets = FILTER_FIELDS.map((f) => {
+    const s = d.filters[f], nSel = s?.size || 0, first = nSel ? [...s][0] : ''
+    return `<button class="btn outline sm ${nSel ? 'facet-on' : ''}" data-act="pop" data-arg="f:${f}">${labelOf(f)}${nSel ? `<span class="facet-val">${esc(first)}${nSel > 1 ? ` +${nSel - 1}` : ''}</span>` : ''}${icon('chevronDown', 'sm')}</button>${pop(d, 'f:' + f, valuePicker(d, f, false), 'start')}`
+  }).join('')
+  return `<div class="filterrow">${kwInput(d)}${facets}${isFiltering(d) ? '<button class="btn ghost sm" data-act="fclear" data-arg="">Clear</button>' : ''}</div>`
+}
+function stripHTML(d, R) {
+  if (!d.opts.strip) return ''
+  const parts = []
+  if (d.sort.length) parts.push(`Sorted by <b>${d.sort.map((r) => `${COLS[r.col].label} ${icon(r.dir === 'asc' ? 'arrowUp' : 'arrowDown', 'sm')}`).join(', then ')}</b>, within each parent. Drag to reorder is off. <button class="link" data-act="sortclear">Back to backlog order</button>`)
+  if (isFiltering(d)) parts.push(`${R.matches} of ${ALL.length} items match. Parents in grey show where they sit. <button class="link" data-act="fclear" data-arg="">Clear filters</button>`)
+  return parts.length ? `<div class="strip">${parts.map((p) => `<div>${p}</div>`).join('')}</div>` : ''
+}
+function sheetHTML(d) {
+  const order = cols(d).filter((c) => c !== 'title').map((c) =>
+    `<div class="menu-item" ${dragAttrs('col', c, 'y')}><span class="grip">${icon('grip')}</span><span class="grow">${COLS[c].label}</span><button class="x" data-act="togglecol" data-arg="${c}" aria-label="Hide ${COLS[c].label}">${icon('x', 'sm')}</button></div>`).join('')
+  const groups = GROUPS.map(([g, list]) => label(g) + list.map((c) =>
+    `<div class="sw-row" role="button" data-act="togglecol" data-arg="${c}"><div><div>${COLS[c].label}</div><div class="ref">${COLS[c].ref}</div></div><span class="switch ${d.shown.has(c) ? 'on' : ''}"></span></div>`).join('')).join('')
+  return `<div class="sheet-layer"><div class="sheet-backdrop" data-act="sheetclose"></div><aside class="sheet" role="dialog" aria-label="Columns">
+    <div class="sheet-head"><div style="flex:1"><div class="sheet-title">Columns</div><div class="muted" style="margin-top:.125rem">Switch columns on or off. Drag in the list to set the order.</div></div><button class="btn ghost icon" data-act="sheetclose" aria-label="Close">${icon('x')}</button></div>
+    <div class="sheet-body">${label('Shown, in this order')}<div class="order-list"><div class="menu-item locked"><span class="grip" style="visibility:hidden">${icon('grip')}</span><span class="grow">Title</span><span class="count">always first</span></div>${order}</div>${groups}</div>
+    <div class="sheet-foot"><button class="btn ghost" data-act="reset">Reset to default</button><button class="btn primary" data-act="sheetclose">Done</button></div>
+  </aside></div>`
+}
+function frameHTML(d) {
+  const R = rows(d)
+  return `<div class="bar"><h3>Backlog</h3>${d.opts.note ? `<span class="note">${d.opts.note}</span>` : ''}<div class="tools">${toolbarHTML(d)}</div></div>` +
+    (d.opts.toolbar === 'filterbar' ? filterRow(d) : '') + stripHTML(d, R) +
+    `<div class="tablewrap">${tableHTML(d, R)}</div>` + (d.sheet ? sheetHTML(d) : '')
+}
+
+/* ---------- State, rendering and events ---------- */
+const demos = []
+const reorder = (arr, from, to, before) => { const a = arr.filter((x) => x !== from); let i = a.indexOf(to); if (!before) i++; a.splice(i, 0, from); return a }
+
+function render(d) {
+  d.sort = d.sort.filter((r) => d.shown.has(r.col))
+  const a = document.activeElement
+  const fk = a && d.el.contains(a) ? a.dataset.focus : null
+  const pos = fk ? a.selectionStart : null
+  d.el.innerHTML = frameHTML(d)
+  if (fk) {
+    const node = d.el.querySelector(`[data-focus="${fk}"]`)
+    if (node) { node.focus(); try { node.setSelectionRange(pos, pos) } catch {} }
+  }
+  place(d)
+}
+function place(d) {
+  const p = d.el.querySelector('.pop')
+  if (!p) return
+  const trig = d.el.querySelector(`[data-act="pop"][data-arg="${d.open}"]`)
+  if (!trig) return
+  const r = trig.getBoundingClientRect()
+  p.style.maxHeight = ''
+  const w = p.offsetWidth, h = p.offsetHeight
+  let left = p.dataset.align === 'end' ? r.right - w : r.left
+  left = Math.max(8, Math.min(left, innerWidth - w - 8))
+  let top = r.bottom + 4
+  if (top + h > innerHeight - 8 && r.top - 4 - h > 8) top = r.top - 4 - h
+  else if (top + h > innerHeight - 8) p.style.maxHeight = `${innerHeight - top - 8}px`
+  p.style.left = `${left}px`
+  p.style.top = `${top}px`
+}
+
+function act(d, a, arg) {
+  const [x, y] = (arg ?? '').split('|')
+  switch (a) {
+    case 'pop': d.open = d.open === arg ? null : arg; d.step = null; d.colq = ''; break
+    case 'step': d.step = x || null; break
+    case 'sortcycle': {
+      const cur = d.sort.find((r) => r.col === x)
+      d.sort = !cur ? [{ col: x, dir: 'asc' }] : cur.dir === 'asc' ? [{ col: x, dir: 'desc' }] : []
+      break
+    }
+    case 'sort': d.sort = [{ col: x, dir: y }]; d.open = null; break
+    case 'sortclear': d.sort = []; if (d.open?.startsWith('h:')) d.open = null; break
+    case 'orderby': d.sort = x === 'backlog' ? [] : [{ col: x, dir: d.sort[0]?.dir ?? 'asc' }]; d.open = null; break
+    case 'dir': if (d.sort[0]) d.sort[0].dir = d.sort[0].dir === 'asc' ? 'desc' : 'asc'; break
+    case 'togglecol': d.shown.has(x) ? d.shown.delete(x) : d.shown.add(x); break
+    case 'addcol': { const v = cols(d); d.shown.add(x); d.order = reorder(d.order, x, v.at(-1), false); break }
+    case 'hide': d.shown.delete(x); d.open = null; break
+    case 'move': {
+      const v = cols(d), i = v.indexOf(x), j = i + Number(y)
+      if (j >= 1 && j < v.length) d.order = reorder(d.order, x, v[j], Number(y) < 0)
+      break
+    }
+    case 'fv': { const s = (d.filters[x] ??= new Set()); s.has(y) ? s.delete(y) : s.add(y); break }
+    case 'fclear': if (x) delete d.filters[x]; else { d.filters = {}; d.keyword = '' } break
+    case 'reset': d.order = [...DEFAULT_ORDER]; d.shown = new Set(DEFAULT_SHOWN); d.sort = []; break
+    case 'addrule': { const used = new Set(d.sort.map((r) => r.col)); const c = cols(d).find((c) => !used.has(c)); if (c) d.sort.push({ col: c, dir: 'asc' }); break }
+    case 'delrule': d.sort.splice(Number(x), 1); break
+    case 'ruledir': d.sort[x].dir = d.sort[x].dir === 'asc' ? 'desc' : 'asc'; break
+    case 'sheet': d.sheet = true; d.open = null; break
+    case 'sheetclose': d.sheet = false; break
+  }
+  render(d)
+}
+
+function mount(el, opts) {
+  const d = { el, opts, order: [...DEFAULT_ORDER], shown: new Set(DEFAULT_SHOWN), sort: [], filters: {}, keyword: '', colq: '', open: null, step: null, sheet: false, drag: null, drop: null }
+  demos.push(d)
+  el.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-act]')
+    if (!t || t.disabled) return
+    e.stopPropagation()
+    act(d, t.dataset.act, t.dataset.arg)
+  })
+  el.addEventListener('input', (e) => {
+    const k = e.target.dataset.input
+    if (k === 'kw') d.keyword = e.target.value
+    else if (k === 'colq') d.colq = e.target.value
+    else return
+    render(d)
+  })
+  el.addEventListener('change', (e) => {
+    const t = e.target, k = t.dataset.change
+    if (k === 'orderby') d.sort = t.value === 'backlog' ? [] : [{ col: t.value, dir: d.sort[0]?.dir ?? 'asc' }]
+    else if (k === 'rulecol') d.sort[t.dataset.arg].col = t.value
+    else return
+    render(d)
+  })
+  const clearMarks = () => el.querySelectorAll('[class*="drop-"]').forEach((n) => n.classList.remove('drop-x-b', 'drop-x-a', 'drop-y-b', 'drop-y-a'))
+  el.addEventListener('dragstart', (e) => {
+    const t = e.target.closest?.('[data-drag]')
+    if (!t) return
+    d.drag = { kind: t.dataset.drag, key: t.dataset.key }
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', t.dataset.key)
+    requestAnimationFrame(() => t.classList.add('dragging'))
+  })
+  el.addEventListener('dragover', (e) => {
+    const t = e.target.closest?.('[data-drag]')
+    if (!d.drag || !t || t.dataset.drag !== d.drag.kind || t.dataset.key === d.drag.key) return
+    e.preventDefault()
+    clearMarks()
+    const r = t.getBoundingClientRect(), ax = t.dataset.axis
+    const before = ax === 'x' ? e.clientX < r.left + r.width / 2 : e.clientY < r.top + r.height / 2
+    t.classList.add(`drop-${ax}-${before ? 'b' : 'a'}`)
+    d.drop = { key: t.dataset.key, before }
+  })
+  el.addEventListener('drop', (e) => {
+    e.preventDefault()
+    if (!d.drag || !d.drop) return
+    if (d.drag.kind === 'col') d.order = reorder(d.order, d.drag.key, d.drop.key, d.drop.before)
+    if (d.drag.kind === 'rule') {
+      const arr = [...d.sort], item = arr[d.drag.key], target = arr[d.drop.key]
+      arr.splice(Number(d.drag.key), 1)
+      let i = arr.indexOf(target); if (!d.drop.before) i++
+      arr.splice(i, 0, item)
+      d.sort = arr
+    }
+  })
+  el.addEventListener('dragend', () => { d.drag = null; d.drop = null; render(d) })
+  render(d)
+}
+
+// Close popovers on a click elsewhere. Capture phase, so it runs while the target is still in the page.
+document.addEventListener('click', (e) => {
+  for (const d of demos) {
+    if (!d.open) continue
+    const inPop = e.target.closest('.pop'), trig = e.target.closest('[data-act="pop"]')
+    if ((inPop && d.el.contains(inPop)) || (trig && d.el.contains(trig))) continue
+    d.open = null; d.step = null; render(d)
+  }
+}, true)
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return
+  for (const d of demos) if (d.open || d.sheet) { d.open = null; d.step = null; d.sheet = false; render(d) }
+})
+addEventListener('scroll', () => demos.forEach(place), { passive: true, capture: true })
+addEventListener('resize', () => demos.forEach(place))
+
+/* ---------- Options ---------- */
+const OPTIONS = [
+  { sec: 'A', id: 'A1', name: 'Inline buttons', desc: 'A keyword box and three buttons, Filter, Sort and Columns, in the existing Backlog bar. Each button opens its own menu.', trade: 'Everything is one click away and easy to find. It uses the most room in the bar.', built: 'Input, Button, Popover, Command, Checkbox', o: { toolbar: 'inline', header: 'click', strip: true } },
+  { sec: 'A', id: 'A2', name: 'Filter + Display', desc: 'Two buttons. Display holds the ordering and the columns in one panel, with columns as pills you click to show and drag to order.', trade: 'A tidy bar. Columns and sort sit one click deeper, together in one panel.', built: 'Input, Button, Popover, Select, Toggle', o: { toolbar: 'display', header: 'click', strip: true } },
+  { sec: 'A', id: 'A3', name: 'Filter bar + header gear', desc: 'A second row with a button per field, much like the filter bar in Azure DevOps. Active filters show their value on the button. Columns sit behind the gear at the end of the header row.', trade: 'Active filters are always visible. The extra row costs height, and the gear is easy to miss.', built: 'Input, Button, Popover, Command, Checkbox', o: { toolbar: 'filterbar', header: 'click', strip: true, cornerGear: true } },
+
+  { sec: 'B', id: 'B1', name: 'Click to sort', desc: 'Click a header to sort ascending, again for descending, a third time to go back to backlog order. An arrow appears on hover.', trade: 'Fastest to sort. A header can do nothing else, so filtering and hiding need the bar buttons.', built: 'Button', o: { toolbar: 'reset', header: 'click', strip: true, note: 'Click a header' } },
+  { sec: 'B', id: 'B2', name: 'Header menu', desc: 'Click a header for a menu: sort either way, filter that column, move it left or right, or hide it.', trade: 'Everything about a column in one place. Sorting takes two clicks instead of one.', built: 'DropdownMenu, Command, Checkbox', o: { toolbar: 'reset', header: 'menu', strip: true, note: 'Click a header' } },
+  { sec: 'B', id: 'B3', name: 'Hover icons', desc: 'Sort and filter icons appear when you hover a header, and stay visible, in colour, while they are active.', trade: 'You can see which columns are filtered or sorted at a glance. The icons are small targets.', built: 'Button, Popover, Command, Checkbox', o: { toolbar: 'reset', header: 'hover', strip: true, note: 'Hover a header' } },
+
+  { sec: 'C', id: 'C1', name: 'Headers + sort pill', desc: 'Sort by clicking headers. A pill in the bar names the sort, and its × goes back to backlog order.', trade: 'Simple, one column at a time. The way back is always in the same place.', built: 'Button, Badge', o: { toolbar: 'sortpill', header: 'click', strip: false } },
+  { sec: 'C', id: 'C2', name: 'Sort rules', desc: 'A Sort button with levels: sort by State, then by Effort. Drag the rules to change their priority. Headers show the level number.', trade: 'The most powerful option. Probably more than a backlog needs.', built: 'Popover, Select, Button', o: { toolbar: 'sortrules', header: 'plain', strip: false } },
+  { sec: 'C', id: 'C3', name: 'Order by dropdown', desc: 'One "Order by" control with Backlog order as its default, plus a button to flip the direction.', trade: 'Says plainly that backlog order is itself an ordering. Headers stay passive.', built: 'DropdownMenu, Button', o: { toolbar: 'orderby', header: 'plain', strip: false } },
+
+  { sec: 'D', id: 'D1', name: 'Checklist', desc: 'One list of every column. Tick to show, untick to hide, drag a row to change the order.', trade: 'Simple and complete in one place. Gets long if many fields are offered.', built: 'Popover, Checkbox, drag via pragmatic-drag-and-drop', o: { toolbar: 'cols1', header: 'click', strip: true } },
+  { sec: 'D', id: 'D2', name: 'Shown + add a column', desc: 'The shown columns at the top, to drag or remove. Below, search any Azure DevOps field to add it as a column.', trade: 'Scales to every field in your process, custom fields included. Hidden columns are out of sight.', built: 'Popover, Command (search), Button', o: { toolbar: 'cols2', header: 'click', strip: true } },
+  { sec: 'D', id: 'D3', name: 'Side sheet with switches', desc: 'A sheet slides over the page with a switch per field, grouped by kind and showing the Azure DevOps field name. The order is a list at the top.', trade: 'Roomy and well explained. It covers the backlog while you change things.', built: 'Sheet, Switch', o: { toolbar: 'sheet', header: 'click', strip: true } },
+]
+for (const opt of OPTIONS) {
+  const host = document.querySelector(`[data-options="${opt.sec}"]`)
+  host.insertAdjacentHTML('beforeend', `<div class="option"><div class="option-head"><span class="letter">${opt.id}</span><div><div class="option-name">${opt.name}</div><p>${opt.desc}</p><p class="tradeoff">${opt.trade}</p><p class="built">shadcn: ${opt.built}</p></div></div><div class="frame"></div></div>`)
+  mount(host.lastElementChild.querySelector('.frame'), opt.o)
+}
+
+/* ---------- Section 1: field recommendations ---------- */
+const FIELD_ROWS = [
+  ['Shown by default', 'default', [
+    ['Title, with type icon', 'System.Title · System.WorkItemType', 'Always first; cannot be hidden.'],
+    ['State', 'System.State', 'Already on every row as an icon. A column adds the word.'],
+    ['Assigned to', 'System.AssignedTo', 'Already on every row as an avatar.'],
+    ['Effort', 'Microsoft.VSTS.Scheduling.Effort', 'SprintOps already reads which field this is from the backlog settings.'],
+    ['Iteration', 'System.IterationPath', 'The sprint an item is planned in.'],
+    ['Tags', 'System.Tags', 'Free grouping the team already uses in Azure DevOps.'],
+  ]],
+  ['Available in the picker', 'optional', [
+    ['ID', 'System.Id', ''],
+    ['Area path', 'System.AreaPath', 'Useful when the team covers sub-areas.'],
+    ['Business value', 'Microsoft.VSTS.Common.BusinessValue', ''],
+    ['Value area', 'Microsoft.VSTS.Common.ValueArea', 'Business or Architectural.'],
+    ['Target date', 'Microsoft.VSTS.Scheduling.TargetDate', 'Mostly set on Epics and Features.'],
+    ['Progress', 'Rollup of child items', 'Azure DevOps offers this as a rollup column; SprintOps would work it out from the tree.'],
+    ['Sum of effort', 'Rollup of child items', 'The same, for effort.'],
+    ['Board column', 'System.BoardColumn', ''],
+    ['Reason', 'System.Reason', ''],
+    ['Created, Changed (date and by)', 'System.CreatedDate · System.CreatedBy · System.ChangedDate · System.ChangedBy', ''],
+  ]],
+  ['Left out', 'leave', [
+    ['Description, Acceptance criteria', 'System.Description · Microsoft.VSTS.Common.AcceptanceCriteria', 'Long rich text. The item dialog already shows it.'],
+    ['Backlog priority', 'The order field from the backlog settings', 'This is the order itself; the row order already shows it.'],
+    ['Parent', 'System.Parent', 'The tree already shows it.'],
+    ['Rev, Watermark, Team project, History, Authorized as', 'System.*', 'Internal, or not useful in a table.'],
+  ]],
+]
+document.getElementById('field-table').innerHTML =
+  '<thead><tr><th style="width:28%">Column</th><th style="width:36%">Azure DevOps field</th><th>Why</th></tr></thead><tbody>' +
+  FIELD_ROWS.map(([g, k, list]) => `<tr class="group"><td colspan="3"><span class="dot ${k}"></span>${g}</td></tr>` +
+    list.map(([name, ref, why]) => `<tr><td>${name}</td><td class="ref">${ref}</td><td class="muted">${why}</td></tr>`).join('')).join('') +
+  '</tbody>'
+
+/* ---------- Theme ---------- */
+const themeBtn = document.getElementById('theme')
+const setTheme = (dark) => { document.documentElement.classList.toggle('dark', dark); themeBtn.innerHTML = icon(dark ? 'sun' : 'moon') }
+setTheme(matchMedia('(prefers-color-scheme: dark)').matches)
+themeBtn.addEventListener('click', () => setTheme(!document.documentElement.classList.contains('dark')))
+</script>
+</body>
+</html>

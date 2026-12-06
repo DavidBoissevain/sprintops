@@ -101,3 +101,7 @@ export function applyMove(tree: BacklogNode[], move: BacklogMove) {
   }
   return insert(remaining)
 }
+
+// Tags backlog item drags, so other drags (such as the columns menu) pass by.
+export const itemDragKind = 'backlog-item'
+export const isItemDrag = (data: Record<string | symbol, unknown>) => data.kind === itemDragKind
