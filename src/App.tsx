@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState, type CSSProperties } from 'react'
+import { useMemo, useRef, useState, type CSSProperties } from 'react'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { AppSidebar } from './components/layout/AppSidebar.tsx'
 import { SiteHeader } from './components/layout/SiteHeader.tsx'
 import { connection } from './config.ts'
 import { AzureDevOpsError, createClient } from './lib/azure-devops.ts'
 import { loadSidebarWidth, saveSidebarWidth } from './lib/sidebar-width.ts'
+import { loadSelectedTeam, saveSelectedTeam, type TeamRef } from './lib/teams.ts'
 import { PatTokenProvider } from './lib/token-provider.ts'
 import { loadBacklog } from './pages/backlog/backlog-api.ts'
 import type { BacklogItem } from './pages/backlog/backlog-tree.ts'
@@ -15,19 +16,20 @@ import { useMoveItem } from './pages/backlog/use-move-item.ts'
 import { SignIn } from './pages/sign-in/SignIn.tsx'
 
 const tokens = new PatTokenProvider()
-const client = createClient(tokens, connection)
 
 export default function App() {
   const queryClient = useQueryClient()
   const [signedIn, setSignedIn] = useState(() => tokens.hasToken())
   const [sidebarWidth, setSidebarWidth] = useState(loadSidebarWidth)
+  const [team, setTeam] = useState(loadSelectedTeam)
   // A copy of the row, so the dialog stays open if a refresh drops the item from the tree.
   const [openItem, setOpenItem] = useState<BacklogItem>()
   const scrollContainer = useRef<HTMLDivElement>(null)
+  const client = useMemo(() => createClient(tokens, { organization: connection.organization, ...team }), [team])
   const moveItem = useMoveItem(client)
 
   const backlog = useQuery({
-    queryKey: ['backlog'],
+    queryKey: ['backlog', ...client.teamKey],
     queryFn: () => loadBacklog(client),
     enabled: signedIn,
   })
@@ -46,6 +48,13 @@ export default function App() {
     setSignedIn(false)
   }
 
+  function changeTeam(next: TeamRef) {
+    saveSelectedTeam(next)
+    setOpenItem(undefined)
+    setTeam(next)
+    scrollContainer.current?.scrollTo({ top: 0 })
+  }
+
   function changeSidebarWidth(width: number) {
     setSidebarWidth(width)
     saveSidebarWidth(width)
@@ -58,9 +67,16 @@ export default function App() {
       className="h-svh flex-col [--header-height:3rem]"
       style={{ '--sidebar-width': `${sidebarWidth}px` } as CSSProperties}
     >
-      <SiteHeader team={connection.team} refreshing={backlog.isFetching} onRefresh={() => backlog.refetch()} />
+      <SiteHeader refreshing={backlog.isFetching} onRefresh={() => backlog.refetch()} />
       <div className="flex min-h-0 flex-1">
-        <AppSidebar width={sidebarWidth} onWidthChange={changeSidebarWidth} onSignOut={signOut} />
+        <AppSidebar
+          client={client}
+          team={team}
+          onTeamChange={changeTeam}
+          width={sidebarWidth}
+          onWidthChange={changeSidebarWidth}
+          onSignOut={signOut}
+        />
         <SidebarInset className="min-h-0 min-w-0 overflow-hidden border-t md:peer-data-[variant=inset]:mt-0 md:peer-data-[variant=inset]:rounded-lg md:peer-data-[variant=inset]:border">
           <div className="flex h-11 shrink-0 items-center border-b border-border px-3">
             <h1 className="font-medium">Backlog</h1>
@@ -74,6 +90,7 @@ export default function App() {
             )}
             {backlog.data && (
               <Backlog
+                key={client.teamKey.join('/')}
                 tree={backlog.data.tree}
                 types={backlog.data.types}
                 scrollContainer={scrollContainer}

@@ -1,0 +1,112 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  groupByProject,
+  loadSelectedTeam,
+  loadTeams,
+  saveSelectedTeam,
+  teamInitials,
+  type TeamsClient,
+} from '../../lib/teams.ts'
+
+vi.mock('../../config.ts', () => ({
+  connection: { organization: 'contoso', project: 'Default project', team: 'Default team' },
+}))
+
+describe('teamInitials', () => {
+  it.each([
+    ['Team Asset Degeneratie', 'AD'],
+    ['team asset degeneratie', 'AD'],
+    ['Asset Degeneratie', 'AD'],
+    ['Platform Data Services', 'PD'],
+    ['Team', 'T'],
+    ['Operations', 'O'],
+    ['data-platform_team', 'DP'],
+    ['Geinteresseerden (Reader)', 'GR'],
+    ['MTvdT - Meettrein', 'MM'],
+    ['(Reader)', 'R'],
+  ])('gives %s as %s', (name, initials) => {
+    expect(teamInitials(name)).toBe(initials)
+  })
+})
+
+describe('loadTeams', () => {
+  const client: TeamsClient = {
+    projects: async () => ({
+      value: [
+        { id: 'p2', name: 'beta' },
+        { id: 'p1', name: 'Alpha' },
+        { id: 'p3', name: 'Empty' },
+      ],
+    }),
+    projectTeams: async (projectId) => ({
+      value: {
+        p1: [
+          { id: 't2', name: 'Zeta team' },
+          { id: 't1', name: 'alpha team' },
+        ],
+        p2: [{ id: 't3', name: 'Beta team' }],
+        p3: [],
+      }[projectId]!,
+    }),
+  }
+
+  it('lists every team, sorted by project and then team, ignoring case', async () => {
+    expect(await loadTeams(client)).toEqual([
+      { project: 'Alpha', team: 'alpha team' },
+      { project: 'Alpha', team: 'Zeta team' },
+      { project: 'beta', team: 'Beta team' },
+    ])
+  })
+
+  it('repeats a read after a reset connection', async () => {
+    const projectTeams = vi
+      .fn<TeamsClient['projectTeams']>()
+      .mockRejectedValueOnce(new TypeError('reset'))
+      .mockResolvedValue({ value: [{ id: 't', name: 'Team' }] })
+    const teams = await loadTeams({ projects: async () => ({ value: [{ id: 'p', name: 'Project' }] }), projectTeams })
+
+    expect(teams).toEqual([{ project: 'Project', team: 'Team' }])
+    expect(projectTeams).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('groupByProject', () => {
+  it('keeps the order and groups teams under their project', () => {
+    expect(
+      groupByProject([
+        { project: 'A', team: '1' },
+        { project: 'A', team: '2' },
+        { project: 'B', team: '3' },
+      ]),
+    ).toEqual([
+      { project: 'A', teams: [{ project: 'A', team: '1' }, { project: 'A', team: '2' }] },
+      { project: 'B', teams: [{ project: 'B', team: '3' }] },
+    ])
+  })
+})
+
+describe('the selected team', () => {
+  afterEach(() => {
+    localStorage.clear()
+  })
+
+  it('starts with the team in the config', () => {
+    expect(loadSelectedTeam()).toEqual({ project: 'Default project', team: 'Default team' })
+  })
+
+  it('remembers a chosen team', () => {
+    saveSelectedTeam({ project: 'Other project', team: 'Other team' })
+    expect(loadSelectedTeam()).toEqual({ project: 'Other project', team: 'Other team' })
+  })
+
+  it.each([
+    ['unreadable JSON', '{not json'],
+    ['a missing team', '{"project":"P"}'],
+    ['an empty team', '{"project":"P","team":""}'],
+    ['a number', '42'],
+  ])('falls back to the config for %s', (_name, saved) => {
+    localStorage.setItem('sprintops.team', saved)
+    expect(loadSelectedTeam()).toEqual({ project: 'Default project', team: 'Default team' })
+  })
+})
