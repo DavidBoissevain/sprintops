@@ -1,7 +1,7 @@
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react'
 import { BubbleMenu } from '@tiptap/react/menus'
 import { Bold, ChevronDown, Code, Italic, Link as LinkIcon, List, ListOrdered, Strikethrough, Table, Underline } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
@@ -9,6 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Separator } from '@/components/ui/separator'
 import { Toggle } from '@/components/ui/toggle'
 import { cn } from '@/lib/utils'
+import { animateHeight } from './animate-height.ts'
 import { descriptionExtensions, descriptionHtml, editorInput } from './description-editor.ts'
 
 const formatBarKey = 'sprintops.format-bar'
@@ -237,6 +238,8 @@ export interface DescriptionEditorProps {
   loadAttachment: (url: string) => Promise<Blob>
   // Where the description was clicked, for the caret. Without it the caret goes to the end.
   caret?: { x: number; y: number }
+  // The description's height as shown, for the editor to grow from as it opens.
+  growFrom?: number
   saving: boolean
   // Shown above the buttons, such as a conflict with an edit in Azure DevOps.
   notice?: ReactNode
@@ -246,7 +249,7 @@ export interface DescriptionEditorProps {
   onDirtyChange: (dirty: boolean) => void
 }
 
-export default function DescriptionEditor({ html, loadAttachment, caret, saving, notice, onSave, onCancel, onDirtyChange }: DescriptionEditorProps) {
+export default function DescriptionEditor({ html, loadAttachment, caret, growFrom, saving, notice, onSave, onCancel, onDirtyChange }: DescriptionEditorProps) {
   const [formatBarVisible, toggleFormatBar] = useFormatBarVisible()
 
   const editor = useEditor({
@@ -258,13 +261,25 @@ export default function DescriptionEditor({ html, loadAttachment, caret, saving,
       attributes: { class: 'rich-text min-h-40', 'aria-label': 'Description' },
       transformPastedHTML: editorInput,
     },
-    // The caret goes where the text was clicked, so a word can be fixed in place.
-    // Only once mounted: in a browser the view is attached after the first effects run.
-    onMount: ({ editor }) => {
-      const position = caret && editor.view.posAtCoords({ left: caret.x, top: caret.y })
-      editor.commands.focus(position ? position.pos : 'end')
-    },
   })
+
+  // Layout effects: they run after `EditorContent` has put the text in the page, and
+  // before the first paint. Tiptap's `onMount` fires earlier, in a detached element.
+
+  // The caret goes where the text was clicked, so a word can be fixed in place. The
+  // editor's text sits where the description's was, so the same point finds it.
+  // Read once: the click belongs to the opening.
+  const [openingCaret] = useState(caret)
+  useLayoutEffect(() => {
+    const position = openingCaret && editor.view.posAtCoords({ left: openingCaret.x, top: openingCaret.y })
+    editor.commands.focus(position ? position.pos : 'end')
+  }, [editor, openingCaret])
+
+  // The editor opens at the description's height and grows to its own.
+  const rootRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (rootRef.current && growFrom !== undefined) return animateHeight(rootRef.current, growFrom)
+  }, [growFrom])
 
   // The B I U toggle sits over the text, so it steps aside while you type and
   // comes back after a pause or when the mouse moves, as in the notes app.
@@ -296,7 +311,7 @@ export default function DescriptionEditor({ html, loadAttachment, caret, saving,
   }
 
   return (
-    <div>
+    <div ref={rootRef}>
       {/* Escape leaves the editor without closing the dialog, and Ctrl/Cmd+Enter saves. */}
       <div
         onKeyDown={(event) => {
