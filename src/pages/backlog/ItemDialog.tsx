@@ -1,5 +1,5 @@
 import { Check, Copy, X } from 'lucide-react'
-import { Component, lazy, Suspense, useCallback, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { Component, lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,6 +21,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { AzureDevOpsError } from '../../lib/azure-devops.ts'
 import { formatDate, initials } from '../../lib/presentation.ts'
+import { animateHeight } from './animate-height.ts'
 import type { BacklogItem, BacklogNode } from './backlog-tree.ts'
 import { StatusIcon, TypeIcon } from './BacklogIcons.tsx'
 import { iterationLabel, type ItemClient } from './item-details.ts'
@@ -302,16 +303,23 @@ function DescriptionField({
   onDirtyChange: (dirty: boolean) => void
 }) {
   // `start` is the description as editing began, to spot an edit made in DevOps meanwhile.
-  const [editing, setEditing] = useState<{ start: string | undefined; caret?: { x: number; y: number } }>()
+  // `height` is the description's height as shown, for the editor to grow from.
+  const [editing, setEditing] = useState<{ start: string | undefined; caret?: { x: number; y: number }; height?: number }>()
   const [saving, setSaving] = useState(false)
   // Set once the conflict has been shown: saving again replaces the other edit.
   const [conflict, setConflict] = useState(false)
+  // The description or the editor, whichever shows, for the other to grow or shrink from.
+  const fieldRef = useRef<HTMLDivElement>(null)
+  // The editor's height as it closed, for the description to shrink from.
+  const shrinkFrom = useRef<number>(undefined)
 
   function start(caret?: { x: number; y: number }) {
-    setEditing({ start: description, caret })
+    shrinkFrom.current = undefined
+    setEditing({ start: description, caret, height: fieldRef.current?.offsetHeight })
   }
 
   function close() {
+    shrinkFrom.current = fieldRef.current?.offsetHeight
     setEditing(undefined)
     setSaving(false)
     setConflict(false)
@@ -334,34 +342,42 @@ function DescriptionField({
     start({ x: event.clientX, y: event.clientY })
   }
 
+  // Before the first paint of the description, so the editor's room never flashes away.
+  useLayoutEffect(() => {
+    if (!editing && fieldRef.current && shrinkFrom.current !== undefined) return animateHeight(fieldRef.current, shrinkFrom.current)
+  }, [editing])
+
   if (editing) {
     return (
-      <EditorBoundary onClose={close}>
-        <Suspense fallback={<TextSkeleton />}>
-          <DescriptionEditor
-            html={editing.start}
-            loadAttachment={loadAttachment}
-            caret={editing.caret}
-            saving={saving}
-            notice={
-              conflict && (
-                <p role="alert" className="mt-2 text-destructive">
-                  The description was changed in Azure DevOps while you were editing. Save again to replace it with yours, or Cancel to see
-                  the new one.
-                </p>
-              )
-            }
-            onSave={save}
-            onCancel={close}
-            onDirtyChange={onDirtyChange}
-          />
-        </Suspense>
-      </EditorBoundary>
+      <div ref={fieldRef}>
+        <EditorBoundary onClose={close}>
+          <Suspense fallback={<TextSkeleton />}>
+            <DescriptionEditor
+              html={editing.start}
+              loadAttachment={loadAttachment}
+              caret={editing.caret}
+              growFrom={editing.height}
+              saving={saving}
+              notice={
+                conflict && (
+                  <p role="alert" className="mt-2 text-destructive">
+                    The description was changed in Azure DevOps while you were editing. Save again to replace it with yours, or Cancel to
+                    see the new one.
+                  </p>
+                )
+              }
+              onSave={save}
+              onCancel={close}
+              onDirtyChange={onDirtyChange}
+            />
+          </Suspense>
+        </EditorBoundary>
+      </div>
     )
   }
 
   return (
-    <div>
+    <div ref={fieldRef}>
       {editable && (
         <Button variant="outline" size="xs" onClick={() => start()} className="sr-only focus-visible:not-sr-only focus-visible:mb-2">
           Edit description
@@ -548,9 +564,9 @@ export function ItemDialog({ item, client, effortField, tree, onClose }: ItemDia
         className="flex h-[min(776px,calc(100svh-2rem))] flex-col gap-0 overflow-hidden p-0 text-[0.8125rem] sm:max-w-[min(960px,calc(100%-2rem))]"
       >
         <DialogClose
-          render={<Button variant="ghost" size="icon-sm" aria-label="Close" className="absolute top-2.5 right-2.5 z-10 text-muted-foreground" />}
+          render={<Button variant="ghost" size="icon" aria-label="Close" className="absolute top-2.5 right-2.5 z-10 text-muted-foreground" />}
         >
-          <X />
+          <X className="size-5" />
         </DialogClose>
 
         {/* On a phone the left column dissolves, so the properties can sit between the title and the text. */}
