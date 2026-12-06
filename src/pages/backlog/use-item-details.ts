@@ -21,7 +21,7 @@ export function useItemDetails(client: ItemClient, id: number, effortField: stri
   })
 
   const iterations = useQuery({
-    queryKey: ['iterations'],
+    queryKey: ['iterations', ...client.teamKey],
     queryFn: () => client.iterations(),
     select: ({ value }) => value,
     staleTime: iterationsStaleTime,

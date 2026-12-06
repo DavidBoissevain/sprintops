@@ -1,7 +1,7 @@
 import type { AzureDevOpsClient, Iteration, WorkItem } from '../../lib/azure-devops.ts'
 import { formatSprintDates } from '../../lib/presentation.ts'
 
-export type ItemClient = Pick<AzureDevOpsClient, 'workItem' | 'comments' | 'iterations' | 'attachment' | 'workItemWebUrl'>
+export type ItemClient = Pick<AzureDevOpsClient, 'workItem' | 'comments' | 'iterations' | 'attachment' | 'workItemWebUrl' | 'teamKey'>
 
 export function toItemDetails({ fields }: WorkItem, effortField: string) {
   const assignedTo = fields['System.AssignedTo'] as { displayName: string } | undefined

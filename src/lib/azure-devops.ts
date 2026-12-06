@@ -96,6 +96,15 @@ export function createClient(tokens: TokenProvider, connection: Connection) {
     })
 
   return {
+    // Team-scoped query keys include this, so each team keeps its own cache.
+    teamKey: [connection.project, connection.team] as const,
+    // `/_apis/teams` across the organization returns 401 for an organization-scoped
+    // PAT, so teams are listed per project.
+    projects: () => request<{ value: Project[] }>(`${organization}/_apis/projects?$top=500&${apiVersion}`),
+    projectTeams: (projectId: string) =>
+      request<{ value: Team[] }>(
+        `${organization}/_apis/projects/${encodeURIComponent(projectId)}/teams?$top=500&${apiVersion}`,
+      ),
     backlogConfiguration: () => get<BacklogConfiguration>(`${team}/_apis/work/backlogconfiguration`),
     teamFieldValues: () => get<TeamFieldValues>(`${team}/_apis/work/teamsettings/teamfieldvalues`),
     queryLinks: (query: string) => post<LinkQueryResult>(`${team}/_apis/wit/wiql`, { query }),
@@ -124,6 +133,16 @@ export function createClient(tokens: TokenProvider, connection: Connection) {
 }
 
 export type AzureDevOpsClient = ReturnType<typeof createClient>
+
+export interface Project {
+  id: string
+  name: string
+}
+
+export interface Team {
+  id: string
+  name: string
+}
 
 export interface BacklogLevel {
   name: string

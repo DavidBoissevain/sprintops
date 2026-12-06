@@ -6,18 +6,17 @@ import { SidebarToggle } from './SidebarToggle.tsx'
 import { ThemeToggle } from './ThemeToggle.tsx'
 
 interface SiteHeaderProps {
-  team: string
   refreshing: boolean
   onRefresh: () => void
 }
 
 // Follows the header in shadcn's sidebar-16 block, which sits above the sidebar.
-export function SiteHeader({ team, refreshing, onRefresh }: SiteHeaderProps) {
+// The team is chosen at the top of the sidebar (D46).
+export function SiteHeader({ refreshing, onRefresh }: SiteHeaderProps) {
   return (
     <header className="flex h-(--header-height) w-full shrink-0 items-center gap-2 px-4">
       <SidebarToggle />
       <p className="font-semibold">SprintOps</p>
-      <p className="ml-2 hidden truncate text-muted-foreground sm:block">{team}</p>
       <div className="ml-auto flex items-center gap-1">
         <Tooltip>
           <TooltipTrigger
