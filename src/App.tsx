@@ -127,6 +127,7 @@ export default function App() {
           item={openItem}
           client={client}
           effortField={backlog.data.effortField}
+          tree={backlog.data.tree}
           onClose={() => setOpenItem(undefined)}
         />
       )}

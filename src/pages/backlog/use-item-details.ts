@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { toItemDetails, type ItemClient } from './item-details.ts'
+import { editableStates } from './item-edits.ts'
 
-const iterationsStaleTime = 60 * 60 * 1000
+const settingsStaleTime = 60 * 60 * 1000
 
 // `staleTime: 0` reloads on every opening and on return from the Azure DevOps
-// tab, where an item is edited for now, while showing what's cached.
-export function useItemDetails(client: ItemClient, id: number, effortField: string) {
+// tab, where the item may have been changed, while showing what's cached.
+export function useItemDetails(client: ItemClient, id: number, type: string, effortField: string) {
   const details = useQuery({
     queryKey: ['work-item', id],
     queryFn: () => client.workItem(id),
@@ -24,8 +25,16 @@ export function useItemDetails(client: ItemClient, id: number, effortField: stri
     queryKey: ['iterations', ...client.teamKey],
     queryFn: () => client.iterations(),
     select: ({ value }) => value,
-    staleTime: iterationsStaleTime,
+    staleTime: settingsStaleTime,
   })
 
-  return { details, comments, iterations }
+  // States belong to the project's process, so the key has the project but not the team.
+  const states = useQuery({
+    queryKey: ['states', client.teamKey[0], type],
+    queryFn: () => client.workItemTypeStates(type),
+    select: ({ value }) => editableStates(value),
+    staleTime: settingsStaleTime,
+  })
+
+  return { details, comments, iterations, states }
 }

@@ -8,10 +8,22 @@ const readRetryDelay = 500
 
 export class AzureDevOpsError extends Error {
   readonly status: number
+  // The server's own explanation, such as a rule a write broke.
+  readonly detail?: string
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, detail?: string) {
     super(message)
     this.status = status
+    this.detail = detail
+  }
+}
+
+async function errorDetail(response: Response) {
+  try {
+    const body = (await response.json()) as { message?: unknown }
+    return typeof body.message === 'string' ? body.message : undefined
+  } catch {
+    return undefined
   }
 }
 
@@ -69,7 +81,7 @@ export function createClient(tokens: TokenProvider, connection: Connection) {
     })
 
     if (!response.ok) {
-      throw new AzureDevOpsError(response.status, `Azure DevOps returned HTTP ${response.status}`)
+      throw new AzureDevOpsError(response.status, `Azure DevOps returned HTTP ${response.status}`, await errorDetail(response))
     }
     return response
   }
@@ -110,12 +122,14 @@ export function createClient(tokens: TokenProvider, connection: Connection) {
     // The fields a work item type has in this project's process.
     typeFields: (type: string) =>
       get<{ value: WorkItemTypeField[] }>(`${project}/_apis/wit/workitemtypes/${encodeURIComponent(type)}/fields`),
+    // The states a work item type has in this project's process, in workflow order.
+    workItemTypeStates: (type: string) =>
+      get<{ value: WorkItemTypeState[] }>(`${project}/_apis/wit/workitemtypes/${encodeURIComponent(type)}/states`),
     queryLinks: (query: string) => post<LinkQueryResult>(`${team}/_apis/wit/wiql`, { query }),
     workItems: (ids: number[], fields: string[]) =>
       post<{ value: WorkItem[] }>(`${project}/_apis/wit/workitemsbatch`, { ids, fields }),
     workItem: (id: number) => request<WorkItem>(`${project}/_apis/wit/workitems/${id}?$expand=relations&${apiVersion}`),
     workItemUrl: (id: number) => `${organization}/_apis/wit/workItems/${id}`,
-    workItemWebUrl: (id: number) => `${project}/_workitems/edit/${id}`,
     comments: (id: number) =>
       request<{ comments: WorkItemComment[] }>(
         `${project}/_apis/wit/workItems/${id}/comments?$top=200&order=asc&$expand=renderedText&${commentsApiVersion}`,
@@ -171,6 +185,12 @@ export interface TeamFieldValues {
 export interface WorkItemTypeField {
   referenceName: string
   name: string
+}
+
+export interface WorkItemTypeState {
+  name: string
+  color: string
+  category: string
 }
 
 export interface LinkQueryResult {

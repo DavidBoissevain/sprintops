@@ -25,7 +25,8 @@ function ToastList() {
 export function Toaster() {
   return (
     <Toast.Portal>
-      <Toast.Viewport className="fixed right-4 bottom-4 z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2">
+      {/* Above the item dialog (z-50), so a failed save there can be seen. */}
+      <Toast.Viewport className="fixed right-4 bottom-4 z-[60] flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2">
         <ToastList />
       </Toast.Viewport>
     </Toast.Portal>
