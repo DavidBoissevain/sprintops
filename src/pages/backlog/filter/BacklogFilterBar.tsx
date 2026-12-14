@@ -128,7 +128,7 @@ interface FilterToggleProps {
 export function BacklogFilterToggle({ open, filter, onOpenChange }: FilterToggleProps) {
   const count = activeFilterCount(filter)
   return (
-    <Toggle size="sm" pressed={open} onPressedChange={onOpenChange} aria-expanded={open} className="text-muted-foreground">
+    <Toggle pressed={open} onPressedChange={onOpenChange} aria-expanded={open} className="text-muted-foreground">
       <ListFilter />
       Filter
       {count > 0 && (

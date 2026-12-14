@@ -30,7 +30,7 @@ import {
 } from '../edit/item-edits.ts'
 import { CopyId } from './CopyId.tsx'
 import { DescriptionField } from './DescriptionField.tsx'
-import { Empty, Failure, Property, TextSkeleton } from './DialogParts.tsx'
+import { dialogFrame, Empty, Failure, Property, TextSkeleton } from './DialogParts.tsx'
 import { Discussion } from './Discussion.tsx'
 import { EffortField } from './EffortField.tsx'
 import { iterationLabel, type ItemClient } from './item-details.ts'
@@ -130,10 +130,7 @@ export function ItemDialog({ item, client, effortField, tree, onClose }: ItemDia
         else onClose()
       }}
     >
-      <DialogContent
-        showCloseButton={false}
-        className="flex h-[min(776px,calc(100svh-2rem))] flex-col gap-0 overflow-hidden p-0 text-[0.8125rem] sm:max-w-[min(960px,calc(100%-2rem))]"
-      >
+      <DialogContent showCloseButton={false} className={dialogFrame}>
         <DialogClose
           render={<Button variant="ghost" size="icon" aria-label="Close" className="absolute top-2.5 right-2.5 z-10 text-muted-foreground" />}
         >

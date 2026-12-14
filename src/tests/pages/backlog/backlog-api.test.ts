@@ -1,16 +1,24 @@
 import { describe, expect, it, vi } from 'vitest'
 import { AzureDevOpsError, type BacklogConfiguration, type WorkItem } from '../../../lib/azure-devops.ts'
+import type { BacklogNode } from '../../../pages/backlog/backlog-tree.ts'
 import {
   backlogFieldNames,
   backlogQuery,
   backlogTypes,
+  childTypes,
+  createDefaults,
+  createItem,
+  createOperations,
   deleteItems,
   descendantsQuery,
   fieldsToRequest,
+  lastSiblingId,
   moveItem,
   MoveConflictError,
   restoreItems,
   toItem,
+  topType,
+  type CreateClient,
   type MoveClient,
   type RestoreClient,
 } from '../../../pages/backlog/backlog-api.ts'
@@ -323,5 +331,105 @@ describe('restoreItems', () => {
 
     expect(failures).toEqual([{ id: 1, reason: 'Not in the Recycle Bin' }])
     expect(client.workItem).not.toHaveBeenCalled()
+  })
+})
+
+describe('creating items', () => {
+  const configuration: BacklogConfiguration = {
+    portfolioBacklogs: [
+      { name: 'Features', rank: 3, workItemTypes: [{ name: 'Feature' }], defaultWorkItemType: { name: 'Feature' } },
+      { name: 'Epics', rank: 4, workItemTypes: [{ name: 'Epic' }], defaultWorkItemType: { name: 'Epic' } },
+    ],
+    requirementBacklog: {
+      name: 'Backlog items',
+      rank: 2,
+      workItemTypes: [{ name: 'Product Backlog Item' }, { name: 'Bug' }],
+      defaultWorkItemType: { name: 'Product Backlog Item' },
+    },
+    backlogFields: { typeFields: { Order: 'Microsoft.VSTS.Common.BacklogPriority', Effort: 'Microsoft.VSTS.Scheduling.Effort' } },
+  }
+  const defaults = { area: 'Project\\Team', iteration: 'Project\\Sprint 1' }
+
+  it('gives each level the default type of the level below, and the lowest level none', () => {
+    expect(childTypes(configuration)).toEqual({ Epic: 'Feature', Feature: 'Product Backlog Item' })
+    expect(topType(configuration)).toBe('Epic')
+  })
+
+  it('falls back to the first type when a level has no default', () => {
+    const { defaultWorkItemType: _, ...features } = configuration.portfolioBacklogs[0]
+    expect(childTypes({ ...configuration, portfolioBacklogs: [features, configuration.portfolioBacklogs[1]] })).toMatchObject({ Epic: 'Feature' })
+  })
+
+  it("uses the team's default area and iteration, and the root's name for its empty path", () => {
+    const team = { defaultValue: 'Project\\Team', values: [] }
+    const root = { name: 'Project', path: '' }
+
+    expect(createDefaults(team, { backlogIteration: root, defaultIteration: { name: 'Sprint 1', path: 'Project\\Sprint 1' } })).toEqual(defaults)
+    expect(createDefaults(team, { backlogIteration: root, defaultIteration: null }).iteration).toBe('Project')
+  })
+
+  it('links a new child to its parent', () => {
+    expect(createOperations({ type: 'Feature', title: 'New', parent: 5 }, defaults, 'https://example.test/workItems/5')).toEqual([
+      { op: 'add', path: '/fields/System.Title', value: 'New' },
+      { op: 'add', path: '/fields/System.AreaPath', value: 'Project\\Team' },
+      { op: 'add', path: '/fields/System.IterationPath', value: 'Project\\Sprint 1' },
+      { op: 'add', path: '/relations/-', value: { rel: 'System.LinkTypes.Hierarchy-Reverse', url: 'https://example.test/workItems/5' } },
+    ])
+    expect(createOperations({ type: 'Epic', title: 'New' }, defaults)).toHaveLength(3)
+  })
+
+  function fakeClient(reorder: CreateClient['reorder'] = vi.fn(async () => ({ value: [] }))) {
+    return {
+      createWorkItem: vi.fn(async () => ({ id: 42, rev: 1, fields: { 'System.Title': 'New' } })),
+      workItemUrl: (id: number) => `https://example.test/workItems/${id}`,
+      reorder: vi.fn(reorder),
+    }
+  }
+
+  it('creates the item, then places it below the last sibling', async () => {
+    const client = fakeClient()
+
+    const { workItem, placementFailure } = await createItem(client, { type: 'Feature', title: 'New', parent: 5, lastSiblingId: 9 }, defaults)
+
+    expect(workItem.id).toBe(42)
+    expect(placementFailure).toBeUndefined()
+    expect(client.createWorkItem).toHaveBeenCalledWith('Feature', expect.arrayContaining([expect.objectContaining({ path: '/relations/-' })]))
+    expect(client.reorder).toHaveBeenCalledWith({ ids: [42], parentId: 5, previousId: 9, nextId: 0 })
+  })
+
+  it('places a top-level item with parent 0', async () => {
+    const client = fakeClient()
+
+    await createItem(client, { type: 'Epic', title: 'New' }, defaults)
+
+    expect(client.reorder).toHaveBeenCalledWith({ ids: [42], parentId: 0, previousId: 0, nextId: 0 })
+  })
+
+  it('keeps a created item when placing it fails', async () => {
+    const client = fakeClient(async () => {
+      throw new AzureDevOpsError(400, 'HTTP 400', 'Bad order')
+    })
+
+    const result = await createItem(client, { type: 'Epic', title: 'New' }, defaults)
+
+    expect(result).toMatchObject({ workItem: { id: 42 }, placementFailure: 'Bad order' })
+  })
+
+  it('does not reorder when the create fails', async () => {
+    const client = fakeClient()
+    client.createWorkItem.mockRejectedValue(new AzureDevOpsError(400, 'HTTP 400'))
+
+    await expect(createItem(client, { type: 'Epic', title: 'New' }, defaults)).rejects.toThrow('HTTP 400')
+    expect(client.reorder).not.toHaveBeenCalled()
+  })
+
+  it("finds the parent's last child, or the last top-level item of the same type", () => {
+    const node = (id: number, type: string, children: BacklogNode[] = []): BacklogNode => ({ id, type, title: '', state: 'New', fields: {}, children })
+    const epic = node(1, 'Epic', [node(2, 'Feature'), node(3, 'Feature')])
+    const tree = [epic, node(4, 'Epic'), node(5, 'Feature')]
+
+    expect(lastSiblingId(tree, epic, 'Feature')).toBe(3)
+    expect(lastSiblingId(tree, undefined, 'Epic')).toBe(4)
+    expect(lastSiblingId(tree, node(6, 'Epic'), 'Feature')).toBeUndefined()
   })
 })

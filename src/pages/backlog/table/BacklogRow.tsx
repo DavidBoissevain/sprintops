@@ -2,7 +2,7 @@ import { combine } from '@atlaskit/pragmatic-drag-and-drop/combine'
 import { draggable, dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter'
 import { disableNativeDragPreview } from '@atlaskit/pragmatic-drag-and-drop/element/disable-native-drag-preview'
 import { attachClosestEdge, extractClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, Plus } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, type MouseEvent } from 'react'
 import { cn } from '@/lib/utils'
 import { sidePadding, type Column, type Rollup } from './backlog-columns.ts'
@@ -48,6 +48,9 @@ interface BacklogRowProps {
   // A right-click, before the menu opens.
   onContextSelect: (id: number) => void
   onOpen: (item: BacklogNode) => void
+  // The type a new child of this row gets, or undefined when it can't have children.
+  childType?: string
+  onAdd: (parent: BacklogNode, type: string) => void
   // The rows a drag from this row would move, or undefined when the selection can't be dragged.
   dragRows: (id: number) => DragRow[] | undefined
 }
@@ -68,6 +71,8 @@ export function BacklogRow({
   onSelect,
   onContextSelect,
   onOpen,
+  childType,
+  onAdd,
   dragRows,
 }: BacklogRowProps) {
   const element = useRef<HTMLLIElement>(null)
@@ -134,8 +139,9 @@ export function BacklogRow({
       aria-expanded={hasChildren ? isExpanded : undefined}
       aria-selected={isSelected}
       className={cn(
-        'relative grid h-8.5 cursor-default grid-cols-(--backlog-grid) items-center hover:bg-accent',
-        isSelected && 'bg-accent',
+        'group relative grid h-8.5 cursor-default grid-cols-(--backlog-grid) items-center',
+        // Hover is lighter than selection; a selected row keeps its colour under the pointer.
+        isSelected ? 'bg-accent' : 'hover:bg-accent/50',
         isDimmed && 'opacity-50',
         isContext && 'text-muted-foreground [&_svg]:opacity-60',
         position === 'inside' && 'bg-accent ring-1 ring-primary ring-inset',
@@ -188,6 +194,24 @@ export function BacklogRow({
             {title}
           </button>
         </span>
+        {/* At the right edge of the Title column, so it sits in the same place on every row. */}
+        {childType && (
+          <button
+            type="button"
+            aria-label={`Add ${childType} under ${title}`}
+            title={`Add ${childType}`}
+            className={cn(
+              'flex size-7 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-foreground/10 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+              isSelected && 'opacity-100',
+            )}
+            onClick={(event) => {
+              event.stopPropagation()
+              onAdd(node, childType)
+            }}
+          >
+            <Plus className="size-4" />
+          </button>
+        )}
       </div>
       {columns.map((column) => (
         <div key={column.id} role="gridcell" className="min-w-0 px-2">

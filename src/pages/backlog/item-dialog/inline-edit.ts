@@ -1,8 +1,15 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
+import { cn } from '@/lib/utils'
 
 // A value that turns into its editor on click. The hover background shows it can be changed.
 export const editableValue =
   '-mx-2 flex min-h-8 max-w-[calc(100%+1rem)] min-w-0 items-center gap-2 rounded-md px-2 py-1 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:hover:bg-transparent'
+
+export const heading = 'text-[1.75rem] leading-[1.2] font-semibold tracking-tight'
+
+// The title's editor, also used for a new item's title. No border, which would
+// push the text 1px and narrow the line; the focus ring shows the editor.
+export const titleEditor = cn('-mx-1.5 min-h-0 w-[calc(100%+0.75rem)] resize-none rounded-md border-0 px-1.5 py-0 md:text-[1.75rem]', heading)
 
 // Escape leaves the editor without closing the dialog, and Enter saves.
 // `onCommit` returns false to keep the editor open, such as for invalid input.

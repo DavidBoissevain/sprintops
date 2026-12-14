@@ -1,8 +1,7 @@
 import { useRef } from 'react'
 import { DialogTitle } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/textarea'
-import { cn } from '@/lib/utils'
-import { useInlineEdit, useSavedValue } from './inline-edit.ts'
+import { heading, titleEditor, useInlineEdit, useSavedValue } from './inline-edit.ts'
 
 // Where in `within`'s text the pointer is, as a character offset, or undefined if it is outside the text.
 function textOffsetAt(within: Element, x: number, y: number) {
@@ -23,7 +22,6 @@ export function TitleField({ title: loaded, editable, onSave }: { title: string;
       onSave(next)
     }
   })
-  const heading = 'text-[1.75rem] leading-[1.2] font-semibold tracking-tight'
 
   if (edit.draft === undefined) {
     return (
@@ -57,8 +55,7 @@ export function TitleField({ title: loaded, editable, onSave }: { title: string;
         onFocus={(event) => event.target.setSelectionRange(caret.current, caret.current)}
         onBlur={() => edit.finish(true)}
         onKeyDown={edit.onKeyDown}
-        // No border, which would push the text 1px and narrow the line; the focus ring shows the editor.
-        className={cn('-mx-1.5 min-h-0 w-[calc(100%+0.75rem)] resize-none rounded-md border-0 px-1.5 py-0 md:text-[1.75rem]', heading)}
+        className={titleEditor}
       />
     </div>
   )
