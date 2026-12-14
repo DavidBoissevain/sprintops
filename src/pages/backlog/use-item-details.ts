@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import type { AzureDevOpsClient } from '../../lib/azure-devops.ts'
 import { toItemDetails, type ItemClient } from './item-details.ts'
 import { editableStates } from './item-edits.ts'
 
@@ -21,12 +22,7 @@ export function useItemDetails(client: ItemClient, id: number, type: string, eff
     staleTime: 0,
   })
 
-  const iterations = useQuery({
-    queryKey: ['iterations', ...client.teamKey],
-    queryFn: () => client.iterations(),
-    select: ({ value }) => value,
-    staleTime: settingsStaleTime,
-  })
+  const iterations = useIterations(client)
 
   // States belong to the project's process, so the key has the project but not the team.
   const states = useQuery({
@@ -37,4 +33,15 @@ export function useItemDetails(client: ItemClient, id: number, type: string, eff
   })
 
   return { details, comments, iterations, states }
+}
+
+// The team's sprints, for the dialog and the Iteration filter.
+export function useIterations(client: Pick<AzureDevOpsClient, 'iterations' | 'teamKey'>, enabled = true) {
+  return useQuery({
+    queryKey: ['iterations', ...client.teamKey],
+    queryFn: () => client.iterations(),
+    select: ({ value }) => value,
+    staleTime: settingsStaleTime,
+    enabled,
+  })
 }

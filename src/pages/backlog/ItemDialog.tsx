@@ -10,7 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { PersonAvatar, PersonName } from '@/components/person/Person'
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog'
@@ -20,7 +20,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { AzureDevOpsError } from '../../lib/azure-devops.ts'
-import { formatDate, initials } from '../../lib/presentation.ts'
+import { firstNameFirst, formatDate } from '../../lib/presentation.ts'
 import { animateHeight } from './animate-height.ts'
 import type { BacklogItem, BacklogNode } from './backlog-tree.ts'
 import { StatusIcon, TypeIcon } from './BacklogIcons.tsx'
@@ -42,14 +42,6 @@ import { useItemDetails } from './use-item-details.ts'
 
 // Tiptap loads on the first edit, so reading an item doesn't pay for it.
 const DescriptionEditor = lazy(() => import('./DescriptionEditor.tsx'))
-
-function Person({ name, className }: { name: string; className?: string }) {
-  return (
-    <Avatar size="sm" className={cn('shrink-0 data-[size=sm]:size-5', className)}>
-      <AvatarFallback className="text-[0.5625rem] font-medium">{initials(name)}</AvatarFallback>
-    </Avatar>
-  )
-}
 
 function Property({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -513,13 +505,8 @@ export function ItemDialog({ item, client, effortField, tree, onClose }: ItemDia
     },
     ...people.map((person) => ({
       id: `assignee:${person.uniqueName}`,
-      keywords: [person.displayName],
-      content: (
-        <>
-          <Person name={person.displayName} />
-          <span className="truncate">{person.displayName}</span>
-        </>
-      ),
+      keywords: [firstNameFirst(person.displayName)],
+      content: <PersonName name={person.displayName} imageUrl={person.imageUrl} className="gap-2" />,
       checked: person.uniqueName.toLowerCase() === currentAssignee?.uniqueName.toLowerCase(),
       pick: () => save(assigneeField, person),
     })),
@@ -606,10 +593,14 @@ export function ItemDialog({ item, client, effortField, tree, onClose }: ItemDia
                   <ol className="flex flex-col gap-3.5">
                     {comments.data.map((comment) => (
                       <li key={comment.id} className="flex gap-2.5">
-                        <Person name={comment.createdBy.displayName} className="data-[size=sm]:size-5.5" />
+                        <PersonAvatar
+                          name={comment.createdBy.displayName}
+                          imageUrl={comment.createdBy.imageUrl}
+                          className="data-[size=sm]:size-5.5"
+                        />
                         <div className="min-w-0 flex-1">
                           <p>
-                            <span className="font-medium">{comment.createdBy.displayName}</span>{' '}
+                            <span className="font-medium">{firstNameFirst(comment.createdBy.displayName)}</span>{' '}
                             <span className="text-muted-foreground">{formatDate(comment.createdDate)}</span>
                           </p>
                           <RichText html={comment.renderedText} loadAttachment={client.attachment} />
@@ -644,10 +635,7 @@ export function ItemDialog({ item, client, effortField, tree, onClose }: ItemDia
             <Property label="Assignee">
               <Picker label="person" editable={editable} options={assigneeOptions} empty="Nobody found">
                 {assignedTo ? (
-                  <>
-                    <Person name={assignedTo} />
-                    <span className="min-w-0 truncate">{assignedTo}</span>
-                  </>
+                  <PersonName name={assignedTo} imageUrl={currentAssignee?.imageUrl} className="gap-2" />
                 ) : (
                   <Empty>Unassigned</Empty>
                 )}

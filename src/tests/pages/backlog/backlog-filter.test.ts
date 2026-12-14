@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   activeFilterCount,
+  currentSprintValue,
   emptyFilter,
   facetOptions,
   facetValues,
@@ -114,8 +115,62 @@ describe('facetOptions', () => {
     expect(facetOptions(tree, 'iteration').map((option) => option.label)).toEqual(['Sprint 24', 'No iteration'])
   })
 
+  describe('sprints', () => {
+    const inSprint = (id: number, sprint: string) =>
+      item(id, 'Epic', { fields: { 'System.IterationPath': `Project\\${sprint}` } })
+    const sprintTree = buildTree(
+      [inSprint(1, '26_02'), inSprint(2, '25-14'), inSprint(3, 'Old'), inSprint(4, '26_10'), item(5, 'Epic')],
+      [],
+      types,
+    )
+    const sprint = (name: string, startDate: string, timeFrame: 'past' | 'current' | 'future') => ({
+      path: `Project\\${name}`,
+      attributes: { startDate, finishDate: startDate, timeFrame },
+    })
+    const iterations = [
+      sprint('25-14', '2025-12-01T00:00:00Z', 'past'),
+      sprint('26_02', '2026-01-12T00:00:00Z', 'past'),
+      sprint('26_09', '2026-11-30T00:00:00Z', 'current'),
+      sprint('26_10', '2026-12-14T00:00:00Z', 'future'),
+    ]
+
+    it('orders them by start date, undated ones after', () => {
+      expect(facetOptions(sprintTree, 'iteration', types, iterations).map((option) => option.label)).toEqual([
+        '25-14',
+        '26_02',
+        '26_10',
+        'Old',
+        'No iteration',
+      ])
+    })
+
+    it('opens on the current sprint, or the next one when the current one has no items', () => {
+      const options = facetOptions(sprintTree, 'iteration', types, iterations)
+      expect(currentSprintValue(options, iterations)).toBe('Project\\26_10')
+
+      const withCurrent = facetOptions([...sprintTree, ...buildTree([inSprint(6, '26_09')], [], types)], 'iteration', types, iterations)
+      expect(currentSprintValue(withCurrent, iterations)).toBe('Project\\26_09')
+    })
+
+    it('opens at the top before the sprints have loaded', () => {
+      expect(currentSprintValue(facetOptions(sprintTree, 'iteration'), [])).toBeUndefined()
+    })
+  })
+
   it('orders states from not started to done', () => {
     expect(facetOptions(tree, 'state').map((option) => option.value)).toEqual(['New', 'Approved', 'Committed'])
+  })
+
+  it('names people first name first and brings their photo', () => {
+    const photo = 'https://dev.azure.com/contoso/_apis/GraphProfile/MemberAvatars/aad.daan'
+    const daan = { displayName: 'Smit, Daan', uniqueName: 'daan.smit@example.com', imageUrl: photo }
+    const withPhoto = buildTree([item(3, 'Epic', { assignedTo: daan.displayName, fields: { 'System.AssignedTo': daan } })], [], types)
+
+    expect(facetOptions([...tree, ...withPhoto], 'assignedTo')).toEqual([
+      { value: 'Smit, Daan', label: 'Daan Smit', count: 2, imageUrl: photo },
+      { value: 'de Vries, Lotte', label: 'Lotte de Vries', count: 1 },
+      { value: '', label: 'Unassigned', count: 5 },
+    ])
   })
 
   it('reads facet values from the node', () => {

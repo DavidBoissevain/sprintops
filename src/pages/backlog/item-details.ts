@@ -7,10 +7,11 @@ export type ItemClient = Pick<
 >
 
 // An identity as Azure DevOps returns it. `uniqueName` is what a write sends,
-// since display names can repeat.
+// since display names can repeat. `imageUrl` is their photo, which needs the PAT.
 export interface Person {
   displayName: string
   uniqueName: string
+  imageUrl?: string
 }
 
 export function toItemDetails({ fields }: WorkItem, effortField: string) {

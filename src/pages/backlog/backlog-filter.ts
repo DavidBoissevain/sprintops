@@ -1,3 +1,4 @@
+import type { Iteration } from '../../lib/azure-devops.ts'
 import type { BacklogNode, BacklogRow } from './backlog-tree.ts'
 import { firstNameFirst, progressOf } from '../../lib/presentation.ts'
 import { iterationLabel } from './item-details.ts'
@@ -112,18 +113,42 @@ export interface FacetOption {
   value: string
   label: string
   count: number
+  // The person's photo, for Assigned to.
+  imageUrl?: string
 }
 
-// Types in the backlog's own order, states from not started to done, the rest by
-// name, with "none" last.
-export function facetOptions(tree: BacklogNode[], facet: Facet, types: string[] = []): FacetOption[] {
+function assigneeImage(node: BacklogNode) {
+  const identity = node.fields['System.AssignedTo'] as { imageUrl?: unknown } | undefined
+  return typeof identity?.imageUrl === 'string' ? identity.imageUrl : undefined
+}
+
+// Sprints by start date. Paths the team's list doesn't date come after, by name.
+function sprintRank(iterations: Iteration[]) {
+  const starts = new Map(iterations.map(({ path, attributes }) => [path, attributes.startDate]))
+  return (value: string) => {
+    const start = starts.get(value)
+    return start ? Date.parse(start) : Number.MAX_SAFE_INTEGER
+  }
+}
+
+// Types in the backlog's own order, states from not started to done, sprints by
+// date, the rest by name, with "none" last.
+export function facetOptions(
+  tree: BacklogNode[],
+  facet: Facet,
+  types: string[] = [],
+  iterations: Iteration[] = [],
+): FacetOption[] {
   const counts = new Map<string, number>()
+  const images = new Map<string, string>()
   const seen: string[] = []
   const visit = (nodes: BacklogNode[]) => {
     for (const node of nodes) {
       for (const value of facetValues(node, facet)) {
         if (!counts.has(value)) seen.push(value)
         counts.set(value, (counts.get(value) ?? 0) + 1)
+        const image = facet === 'assignedTo' && value ? assigneeImage(node) : undefined
+        if (image && !images.has(value)) images.set(value, image)
       }
       visit(node.children)
     }
@@ -131,14 +156,34 @@ export function facetOptions(tree: BacklogNode[], facet: Facet, types: string[] 
   visit(tree)
 
   const rank =
-    facet === 'type' ? (value: string) => types.indexOf(value) : facet === 'state' ? progressOf : () => 0
-  const options = seen.map((value) => ({ value, label: facetValueLabel(facet, value), count: counts.get(value) ?? 0 }))
+    facet === 'type'
+      ? (value: string) => types.indexOf(value)
+      : facet === 'state'
+        ? progressOf
+        : facet === 'iteration'
+          ? sprintRank(iterations)
+          : () => 0
+  const options = seen.map((value) => ({
+    value,
+    label: facetValueLabel(facet, value),
+    count: counts.get(value) ?? 0,
+    ...(images.has(value) && { imageUrl: images.get(value) }),
+  }))
   return options.sort(
     (a, b) =>
       Number(!a.value) - Number(!b.value) ||
       rank(a.value) - rank(b.value) ||
       a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }),
   )
+}
+
+// The sprint the Iteration list opens on: the current one, or the next one with
+// items when the current sprint has none. The options are in date order.
+export function currentSprintValue(options: FacetOption[], iterations: Iteration[]) {
+  const notPast = new Set(
+    iterations.filter(({ attributes: { timeFrame } }) => timeFrame === 'current' || timeFrame === 'future').map(({ path }) => path),
+  )
+  return options.find(({ value }) => notPast.has(value))?.value
 }
 
 export function toggleValue(filter: BacklogFilter, facet: Facet, value: string): BacklogFilter {

@@ -5,9 +5,10 @@ import { progressOf } from '../../lib/presentation.ts'
 const insideTile = 'translate(8 8) scale(.68) translate(-8 -8)'
 
 // The crown, trophy and list from Azure DevOps, in its colours, on a soft tile.
+// Colours are marked important (!) so a hovered menu item cannot recolour the icon.
 const typeIcons: Record<string, { glyph: ReactNode; color: string }> = {
   Epic: {
-    color: 'text-level-epic',
+    color: 'text-level-epic!',
     glyph: (
       <path
         d="M2.2 5.4 5.2 8 8 3.6 10.8 8l3-2.6-1 6.1a.9.9 0 0 1-.9.8H4.1a.9.9 0 0 1-.9-.8Z"
@@ -19,7 +20,7 @@ const typeIcons: Record<string, { glyph: ReactNode; color: string }> = {
     ),
   },
   Feature: {
-    color: 'text-level-feature',
+    color: 'text-level-feature!',
     glyph: (
       <g transform={insideTile} className="stroke-current" strokeLinecap="round" strokeLinejoin="round">
         <path d="M4.9 2.6h6.2v3.9a3.1 3.1 0 0 1-6.2 0Z" className="fill-current" strokeWidth=".8" />
@@ -32,7 +33,7 @@ const typeIcons: Record<string, { glyph: ReactNode; color: string }> = {
     ),
   },
   'Product Backlog Item': {
-    color: 'text-level-item',
+    color: 'text-level-item!',
     glyph: (
       <path
         d="M4.6 5.2h6.8M4.6 8h6.8M4.6 10.8h6.8"
@@ -46,7 +47,7 @@ const typeIcons: Record<string, { glyph: ReactNode; color: string }> = {
 }
 
 const fallbackIcon = {
-  color: 'text-muted-foreground',
+  color: 'text-muted-foreground!',
   glyph: <circle cx="8" cy="8" r="2.5" className="fill-current" />,
 }
 
@@ -67,7 +68,7 @@ const pieCircumference = 2 * Math.PI * pieRadius
 // A circle that fills up as work progresses, drawn as a thick dashed stroke.
 export function StatusIcon({ state }: { state: string }) {
   const progress = progressOf(state)
-  const color = progress === 0 ? 'text-muted-foreground' : progress < 0.5 ? 'text-primary' : 'text-status-active'
+  const color = progress === 0 ? 'text-muted-foreground!' : progress < 0.5 ? 'text-primary!' : 'text-status-active!'
 
   return (
     <svg viewBox="0 0 14 14" className={cn('size-3.5 shrink-0 fill-none stroke-current', color)} role="img" aria-label={state}>

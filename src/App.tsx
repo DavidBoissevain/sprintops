@@ -3,8 +3,9 @@ import { useMemo, useRef, useState, type CSSProperties } from 'react'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { AppSidebar } from './components/layout/AppSidebar.tsx'
 import { SiteHeader } from './components/layout/SiteHeader.tsx'
+import { AvatarLoaderContext } from './components/person/use-avatar.ts'
 import { connection } from './config.ts'
-import { AzureDevOpsError, createClient } from './lib/azure-devops.ts'
+import { AzureDevOpsError, createClient, type Iteration } from './lib/azure-devops.ts'
 import { loadSidebarWidth, saveSidebarWidth } from './lib/sidebar-width.ts'
 import { loadSelectedTeam, saveSelectedTeam, type TeamRef } from './lib/teams.ts'
 import { PatTokenProvider } from './lib/token-provider.ts'
@@ -16,10 +17,12 @@ import { Backlog } from './pages/backlog/Backlog.tsx'
 import { BacklogColumnsMenu } from './pages/backlog/BacklogColumnsMenu.tsx'
 import { BacklogFilterBar, BacklogFilterToggle } from './pages/backlog/BacklogFilterBar.tsx'
 import { ItemDialog } from './pages/backlog/ItemDialog.tsx'
+import { useIterations } from './pages/backlog/use-item-details.ts'
 import { useMoveItem } from './pages/backlog/use-move-item.ts'
 import { SignIn } from './pages/sign-in/SignIn.tsx'
 
 const tokens = new PatTokenProvider()
+const noIterations: Iteration[] = []
 
 export default function App() {
   const queryClient = useQueryClient()
@@ -41,6 +44,8 @@ export default function App() {
     queryFn: () => loadBacklog(client),
     enabled: signedIn,
   })
+
+  const iterations = useIterations(client, signedIn)
 
   const rejected = backlog.error instanceof AzureDevOpsError && backlog.error.status === 401
 
@@ -77,74 +82,77 @@ export default function App() {
   if (!signedIn || rejected) return <SignIn expired={rejected} onSubmit={signIn} />
 
   return (
-    <SidebarProvider
-      className="h-svh flex-col [--header-height:3rem]"
-      style={{ '--sidebar-width': `${sidebarWidth}px` } as CSSProperties}
-    >
-      <SiteHeader refreshing={backlog.isFetching} onRefresh={() => backlog.refetch()} />
-      <div className="flex min-h-0 flex-1">
-        <AppSidebar
-          client={client}
-          team={team}
-          onTeamChange={changeTeam}
-          width={sidebarWidth}
-          onWidthChange={changeSidebarWidth}
-          onSignOut={signOut}
-        />
-        <SidebarInset className="min-h-0 min-w-0 overflow-hidden border-t md:peer-data-[variant=inset]:mt-0 md:peer-data-[variant=inset]:rounded-lg md:peer-data-[variant=inset]:border">
-          <div className="flex h-11 shrink-0 items-center gap-1 border-b border-border px-3">
-            <h1 className="mr-auto font-medium">Backlog</h1>
+    <AvatarLoaderContext value={client.avatar}>
+      <SidebarProvider
+        className="h-svh flex-col [--header-height:3rem]"
+        style={{ '--sidebar-width': `${sidebarWidth}px` } as CSSProperties}
+      >
+        <SiteHeader refreshing={backlog.isFetching} onRefresh={() => backlog.refetch()} />
+        <div className="flex min-h-0 flex-1">
+          <AppSidebar
+            client={client}
+            team={team}
+            onTeamChange={changeTeam}
+            width={sidebarWidth}
+            onWidthChange={changeSidebarWidth}
+            onSignOut={signOut}
+          />
+          <SidebarInset className="min-h-0 min-w-0 overflow-hidden border-t md:peer-data-[variant=inset]:mt-0 md:peer-data-[variant=inset]:rounded-lg md:peer-data-[variant=inset]:border">
+            <div className="flex h-11 shrink-0 items-center gap-1 border-b border-border px-3">
+              <h1 className="mr-auto font-medium">Backlog</h1>
+              {backlog.data && (
+                <>
+                  <BacklogFilterToggle open={filtersOpen} filter={filter} onOpenChange={setFiltersOpen} />
+                  <BacklogColumnsMenu columns={backlog.data.columns} settings={columnSettings} onChange={changeColumns} />
+                </>
+              )}
+            </div>
             {backlog.data && (
-              <>
-                <BacklogFilterToggle open={filtersOpen} filter={filter} onOpenChange={setFiltersOpen} />
-                <BacklogColumnsMenu columns={backlog.data.columns} settings={columnSettings} onChange={changeColumns} />
-              </>
-            )}
-          </div>
-          {backlog.data && (
-            <BacklogFilterBar
-              tree={backlog.data.tree}
-              types={backlog.data.types}
-              filter={filter}
-              open={filtersOpen}
-              onChange={setFilter}
-            />
-          )}
-          <div ref={scrollContainer} className="min-h-0 flex-1 overflow-auto">
-            {backlog.isPending && <p className="p-3 text-muted-foreground">Loading the backlog…</p>}
-            {backlog.isError && (
-              <p role="alert" className="p-3">
-                Could not load the backlog: {backlog.error.message}
-              </p>
-            )}
-            {backlog.data && (
-              <Backlog
-                key={client.teamKey.join('/')}
+              <BacklogFilterBar
                 tree={backlog.data.tree}
                 types={backlog.data.types}
-                effortField={backlog.data.effortField}
-                columns={backlog.data.columns}
-                settings={columnSettings}
+                iterations={iterations.data ?? noIterations}
                 filter={filter}
-                onSettingsChange={changeColumns}
-                scrollContainer={scrollContainer}
-                onMove={moveItem.mutate}
-                onOpen={setOpenItem}
+                open={filtersOpen}
+                onChange={setFilter}
               />
             )}
-          </div>
-        </SidebarInset>
-      </div>
-      {openItem && backlog.data && (
-        <ItemDialog
-          key={openItem.id}
-          item={openItem}
-          client={client}
-          effortField={backlog.data.effortField}
-          tree={backlog.data.tree}
-          onClose={() => setOpenItem(undefined)}
-        />
-      )}
-    </SidebarProvider>
+            <div ref={scrollContainer} className="min-h-0 flex-1 overflow-auto">
+              {backlog.isPending && <p className="p-3 text-muted-foreground">Loading the backlog…</p>}
+              {backlog.isError && (
+                <p role="alert" className="p-3">
+                  Could not load the backlog: {backlog.error.message}
+                </p>
+              )}
+              {backlog.data && (
+                <Backlog
+                  key={client.teamKey.join('/')}
+                  tree={backlog.data.tree}
+                  types={backlog.data.types}
+                  effortField={backlog.data.effortField}
+                  columns={backlog.data.columns}
+                  settings={columnSettings}
+                  filter={filter}
+                  onSettingsChange={changeColumns}
+                  scrollContainer={scrollContainer}
+                  onMove={moveItem.mutate}
+                  onOpen={setOpenItem}
+                />
+              )}
+            </div>
+          </SidebarInset>
+        </div>
+        {openItem && backlog.data && (
+          <ItemDialog
+            key={openItem.id}
+            item={openItem}
+            client={client}
+            effortField={backlog.data.effortField}
+            tree={backlog.data.tree}
+            onClose={() => setOpenItem(undefined)}
+          />
+        )}
+      </SidebarProvider>
+    </AvatarLoaderContext>
   )
 }
