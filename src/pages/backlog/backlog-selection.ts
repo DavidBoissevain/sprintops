@@ -1,7 +1,7 @@
 import type { DragRow } from './backlog-move.ts'
 import { descendantIds, type BacklogRow } from './backlog-tree.ts'
 
-// Selected rows, for dragging several items at once, and editing them later.
+// Selected rows, for dragging several items at once and editing them from the right-click menu.
 // `anchor` is the row a Shift+click range starts from: the last row clicked without Shift.
 export interface Selection {
   ids: ReadonlySet<number>
@@ -28,6 +28,12 @@ export function selectRow(selection: Selection, visibleIds: number[], id: number
 
   const range = visibleIds.slice(Math.min(from, to), Math.max(from, to) + 1)
   return { ids: new Set(range), anchor: selection.anchor }
+}
+
+// A right-click on a selected row keeps the selection, so the menu edits all of it.
+// Any other row becomes the selection on its own, as when dragging it.
+export function contextSelection(selection: Selection, id: number): Selection {
+  return selection.ids.has(id) ? selection : { ids: new Set([id]), anchor: id }
 }
 
 // The rows a drag from `grabbedId` moves, top to bottom. An unselected row moves alone.

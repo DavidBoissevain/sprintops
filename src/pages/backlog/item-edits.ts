@@ -16,7 +16,7 @@ export interface ItemEdit {
   value: string | number | Person | undefined
 }
 
-const isPerson = (value: unknown): value is Person =>
+export const isPerson = (value: unknown): value is Person =>
   typeof value === 'object' && value !== null && typeof (value as Person).uniqueName === 'string'
 
 // The `test` on `/rev` makes Azure DevOps refuse the write with 412 if the item
@@ -67,15 +67,18 @@ export function peopleFromBacklog(tree: BacklogNode[], current?: Person) {
   )
 }
 
-// The team's sprints, plus "No sprint", which writes the root of the item's own
-// path: a path without a separator means no sprint, as `iterationLabel` reads it.
+// "No sprint" writes the root of the item's own path: a path without a separator
+// means no sprint, as `iterationLabel` reads it.
+export const noSprintPath = (path: string) => path.split('\\')[0]
+
+// The team's sprints, plus "No sprint".
 export function iterationOptions(iterations: Iteration[], currentPath: string) {
   const sprints = iterations.map(({ path, attributes: { startDate, finishDate } }) => ({
     path,
     name: path.split('\\').at(-1) ?? path,
     dates: startDate && finishDate ? formatSprintDates(startDate, finishDate) : undefined,
   }))
-  return { noSprint: currentPath.split('\\')[0], sprints }
+  return { noSprint: noSprintPath(currentPath), sprints }
 }
 
 export function applyToWorkItem(workItem: WorkItem, { field, value }: ItemEdit): WorkItem {

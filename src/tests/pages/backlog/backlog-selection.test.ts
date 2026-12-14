@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dragSelection, emptySelection, keepVisible, selectRow, type Selection } from '../../../pages/backlog/backlog-selection.ts'
+import { contextSelection, dragSelection, emptySelection, keepVisible, selectRow, type Selection } from '../../../pages/backlog/backlog-selection.ts'
 import { buildTree, visibleRows, type BacklogItem } from '../../../pages/backlog/backlog-tree.ts'
 
 const visible = [1, 2, 3, 4, 5]
@@ -77,6 +77,21 @@ describe('keepVisible', () => {
     const selection: Selection = { ids: new Set([2, 3]), anchor: 2 }
 
     expect(keepVisible(selection, visible)).toBe(selection)
+  })
+})
+
+describe('contextSelection', () => {
+  it('keeps the selection when right-clicking a selected row', () => {
+    const selection: Selection = { ids: new Set([2, 3]), anchor: 2 }
+
+    expect(contextSelection(selection, 3)).toBe(selection)
+  })
+
+  it('selects only an unselected row that is right-clicked', () => {
+    const selection = contextSelection({ ids: new Set([2, 3]), anchor: 2 }, 5)
+
+    expect(ids(selection)).toEqual([5])
+    expect(selection.anchor).toBe(5)
   })
 })
 

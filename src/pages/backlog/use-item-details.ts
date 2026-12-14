@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { queryOptions, useQuery } from '@tanstack/react-query'
 import type { AzureDevOpsClient } from '../../lib/azure-devops.ts'
 import { toItemDetails, type ItemClient } from './item-details.ts'
 import { editableStates } from './item-edits.ts'
@@ -23,19 +23,23 @@ export function useItemDetails(client: ItemClient, id: number, type: string, eff
   })
 
   const iterations = useIterations(client)
-
-  // States belong to the project's process, so the key has the project but not the team.
-  const states = useQuery({
-    queryKey: ['states', client.teamKey[0], type],
-    queryFn: () => client.workItemTypeStates(type),
-    select: ({ value }) => editableStates(value),
-    staleTime: settingsStaleTime,
-  })
+  const states = useQuery(statesQuery(client, type))
 
   return { details, comments, iterations, states }
 }
 
-// The team's sprints, for the dialog and the Iteration filter.
+// A type's states without Removed, for the dialog and the right-click menu.
+// States belong to the project's process, so the key has the project but not the team.
+export const statesQuery = (client: Pick<AzureDevOpsClient, 'workItemTypeStates' | 'teamKey'>, type: string, enabled = true) =>
+  queryOptions({
+    queryKey: ['states', client.teamKey[0], type],
+    queryFn: () => client.workItemTypeStates(type),
+    select: ({ value }) => editableStates(value),
+    staleTime: settingsStaleTime,
+    enabled,
+  })
+
+// The team's sprints, for the dialog, the right-click menu and the Iteration filter.
 export function useIterations(client: Pick<AzureDevOpsClient, 'iterations' | 'teamKey'>, enabled = true) {
   return useQuery({
     queryKey: ['iterations', ...client.teamKey],
