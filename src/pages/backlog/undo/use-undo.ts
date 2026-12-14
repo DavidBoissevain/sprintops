@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { toasts } from '../../lib/toasts.ts'
+import { toasts } from '../../../lib/toasts.ts'
 import { isBacklogKey, isUndoKey, type UndoEntry } from './undo.ts'
 
 export interface UndoStack {

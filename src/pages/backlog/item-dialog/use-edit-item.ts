@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AzureDevOpsError, type AzureDevOpsClient, type WorkItem } from '../../lib/azure-devops.ts'
-import { toasts } from '../../lib/toasts.ts'
-import type { Backlog } from './backlog-api.ts'
-import { applyEdit, applyToWorkItem, fieldPatch, type ItemEdit } from './item-edits.ts'
+import { AzureDevOpsError, type AzureDevOpsClient, type WorkItem } from '../../../lib/azure-devops.ts'
+import { toasts } from '../../../lib/toasts.ts'
+import type { Backlog } from '../backlog-api.ts'
+import { applyEdit, applyToWorkItem, fieldPatch, type ItemEdit } from '../edit/item-edits.ts'
 
 // Each field saves as soon as it changes. Edits to one item run one at a time,
 // so each sends the `rev` the previous save returned. A failed write isn't

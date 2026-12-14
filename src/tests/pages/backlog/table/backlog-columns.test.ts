@@ -12,8 +12,8 @@ import {
   shownColumns,
   titleId,
   toggleColumn,
-} from '../../../pages/backlog/backlog-columns.ts'
-import { buildTree, type BacklogItem } from '../../../pages/backlog/backlog-tree.ts'
+} from '../../../../pages/backlog/table/backlog-columns.ts'
+import { buildTree, type BacklogItem } from '../../../../pages/backlog/backlog-tree.ts'
 
 const effort = 'Microsoft.VSTS.Scheduling.Effort'
 const storyPoints = 'Microsoft.VSTS.Scheduling.StoryPoints'

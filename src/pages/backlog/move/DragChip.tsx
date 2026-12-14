@@ -3,8 +3,8 @@ import type { Input } from '@atlaskit/pragmatic-drag-and-drop/types'
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { isItemDrag } from './backlog-move.ts'
-import { descendantIds, type BacklogNode } from './backlog-tree.ts'
-import { TypeIcon } from './BacklogIcons.tsx'
+import { descendantIds, type BacklogNode } from '../backlog-tree.ts'
+import { TypeIcon } from '../BacklogIcons.tsx'
 
 const pointerGap = { x: 8, y: 14 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { BacklogNode } from '../../../pages/backlog/backlog-tree.ts'
+import type { BacklogNode } from '../../../../pages/backlog/backlog-tree.ts'
 import {
   applyEdit,
   applyToWorkItem,
@@ -9,7 +9,7 @@ import {
   iterationOptions,
   parseEffort,
   peopleFromBacklog,
-} from '../../../pages/backlog/item-edits.ts'
+} from '../../../../pages/backlog/edit/item-edits.ts'
 
 const anna = { displayName: 'Jansen, Anna', uniqueName: 'anna.jansen@example.com' }
 const bram = { displayName: 'Bakker, Bram', uniqueName: 'bram.bakker@example.com' }

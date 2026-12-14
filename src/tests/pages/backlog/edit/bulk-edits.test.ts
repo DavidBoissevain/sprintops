@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { BacklogNode } from '../../../pages/backlog/backlog-tree.ts'
-import { bulkPatch, changesFor, hasValue, inverseChanges, sharedStates, shownValue } from '../../../pages/backlog/bulk-edits.ts'
-import { assigneeField, iterationField, noSprintPath, stateField } from '../../../pages/backlog/item-edits.ts'
+import type { BacklogNode } from '../../../../pages/backlog/backlog-tree.ts'
+import { bulkPatch, changesFor, hasValue, inverseChanges, sharedStates, shownValue } from '../../../../pages/backlog/edit/bulk-edits.ts'
+import { assigneeField, iterationField, noSprintPath, stateField } from '../../../../pages/backlog/edit/item-edits.ts'
 
 const effortField = 'Microsoft.VSTS.Scheduling.Effort'
 const anna = { displayName: 'Jansen, Anna', uniqueName: 'anna.jansen@example.com' }

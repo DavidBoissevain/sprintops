@@ -1,5 +1,5 @@
-import { progressOf } from '../../lib/presentation.ts'
-import type { BacklogNode } from './backlog-tree.ts'
+import { progressOf } from '../../../lib/presentation.ts'
+import type { BacklogNode } from '../backlog-tree.ts'
 
 export type ColumnKind = 'state' | 'person' | 'number' | 'iteration' | 'tags' | 'text' | 'date' | 'progress' | 'id'
 

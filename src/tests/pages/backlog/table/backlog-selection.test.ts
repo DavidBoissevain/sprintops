@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { contextSelection, dragSelection, emptySelection, keepVisible, selectRow, type Selection } from '../../../pages/backlog/backlog-selection.ts'
-import { buildTree, visibleRows, type BacklogItem } from '../../../pages/backlog/backlog-tree.ts'
+import { contextSelection, dragSelection, emptySelection, keepVisible, selectRow, type Selection } from '../../../../pages/backlog/table/backlog-selection.ts'
+import { buildTree, visibleRows, type BacklogItem } from '../../../../pages/backlog/backlog-tree.ts'
 
 const visible = [1, 2, 3, 4, 5]
 

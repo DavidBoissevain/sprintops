@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { applyMove, dropKind, inverseMoves, resolveMove, type BacklogMove, type DragRow } from '../../../pages/backlog/backlog-move.ts'
-import { buildTree, type BacklogItem, type BacklogLink } from '../../../pages/backlog/backlog-tree.ts'
+import { applyMove, dropKind, inverseMoves, resolveMove, type BacklogMove, type DragRow } from '../../../../pages/backlog/move/backlog-move.ts'
+import { buildTree, type BacklogItem, type BacklogLink } from '../../../../pages/backlog/backlog-tree.ts'
 
 const types = ['Epic', 'Feature', 'Product Backlog Item']
 

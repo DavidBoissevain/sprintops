@@ -13,19 +13,19 @@ import {
   titleId,
   type Column,
   type ColumnSettings,
-} from './backlog-columns.ts'
-import { filterRows, isFiltering, type BacklogFilter } from './backlog-filter.ts'
-import { isItemDrag, itemDragData, locate, resolveMove, type BacklogMove, type DropPosition, type ItemDragData } from './backlog-move.ts'
-import { contextSelection, dragSelection, emptySelection, keepVisible, selectRow, type SelectMode } from './backlog-selection.ts'
+} from './table/backlog-columns.ts'
+import { filterRows, isFiltering, type BacklogFilter } from './filter/backlog-filter.ts'
+import { isItemDrag, itemDragData, locate, resolveMove, type BacklogMove, type DropPosition, type ItemDragData } from './move/backlog-move.ts'
+import { contextSelection, dragSelection, emptySelection, keepVisible, selectRow, type SelectMode } from './table/backlog-selection.ts'
 import { descendantIds, visibleRows, type BacklogNode } from './backlog-tree.ts'
-import type { ItemChange } from './bulk-edits.ts'
-import { BacklogContextMenu } from './BacklogContextMenu.tsx'
-import { BacklogRow, type RowDropData } from './BacklogRow.tsx'
-import { ColumnResizeHandle } from './ColumnResizeHandle.tsx'
-import { DeleteDialog } from './DeleteDialog.tsx'
-import type { DeletedItem } from './delete-items.ts'
-import { DragChip, type DraggedItem } from './DragChip.tsx'
-import { isBacklogKey } from './undo.ts'
+import type { ItemChange } from './edit/bulk-edits.ts'
+import { BacklogContextMenu } from './edit/BacklogContextMenu.tsx'
+import { BacklogRow, type RowDropData } from './table/BacklogRow.tsx'
+import { ColumnResizeHandle } from './table/ColumnResizeHandle.tsx'
+import { DeleteDialog } from './delete/DeleteDialog.tsx'
+import type { DeletedItem } from './delete/delete-items.ts'
+import { DragChip, type DraggedItem } from './move/DragChip.tsx'
+import { isBacklogKey } from './undo/undo.ts'
 
 interface BacklogProps {
   tree: BacklogNode[]

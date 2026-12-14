@@ -6,11 +6,11 @@ import { ChevronRight } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, type MouseEvent } from 'react'
 import { cn } from '@/lib/utils'
 import { sidePadding, type Column, type Rollup } from './backlog-columns.ts'
-import { dropKind, isItemDrag, itemDragData, itemDragKind, type DragRow, type DropPosition, type ItemDragData } from './backlog-move.ts'
+import { dropKind, isItemDrag, itemDragData, itemDragKind, type DragRow, type DropPosition, type ItemDragData } from '../move/backlog-move.ts'
 import type { SelectMode } from './backlog-selection.ts'
-import type { BacklogNode } from './backlog-tree.ts'
+import type { BacklogNode } from '../backlog-tree.ts'
 import { BacklogCell } from './BacklogCell.tsx'
-import { TypeIcon } from './BacklogIcons.tsx'
+import { TypeIcon } from '../BacklogIcons.tsx'
 
 const indentPerLevel = 1.25
 const openDelay = 600

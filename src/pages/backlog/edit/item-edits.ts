@@ -1,7 +1,7 @@
-import type { Iteration, PatchOperation, WorkItem, WorkItemTypeState } from '../../lib/azure-devops.ts'
-import { firstNameFirst, formatSprintDates } from '../../lib/presentation.ts'
-import type { BacklogNode } from './backlog-tree.ts'
-import type { Person } from './item-details.ts'
+import type { Iteration, PatchOperation, WorkItem, WorkItemTypeState } from '../../../lib/azure-devops.ts'
+import { firstNameFirst, formatSprintDates } from '../../../lib/presentation.ts'
+import type { BacklogNode } from '../backlog-tree.ts'
+import type { Person } from '../item-dialog/item-details.ts'
 
 export const titleField = 'System.Title'
 export const stateField = 'System.State'

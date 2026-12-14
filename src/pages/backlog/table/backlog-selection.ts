@@ -1,5 +1,5 @@
-import type { DragRow } from './backlog-move.ts'
-import { descendantIds, type BacklogRow } from './backlog-tree.ts'
+import type { DragRow } from '../move/backlog-move.ts'
+import { descendantIds, type BacklogRow } from '../backlog-tree.ts'
 
 // Selected rows, for dragging several items at once and editing them from the right-click menu.
 // `anchor` is the row a Shift+click range starts from: the last row clicked without Shift.

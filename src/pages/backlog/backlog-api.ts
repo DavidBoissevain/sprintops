@@ -1,7 +1,7 @@
 import { AzureDevOpsError, retryOnReset, type AzureDevOpsClient, type BacklogConfiguration, type PatchOperation, type TeamFieldValue, type WorkItem } from '../../lib/azure-devops.ts'
-import { availableColumns, columnCatalogue } from './backlog-columns.ts'
-import { filterFields } from './backlog-filter.ts'
-import type { BacklogMove } from './backlog-move.ts'
+import { availableColumns, columnCatalogue } from './table/backlog-columns.ts'
+import { filterFields } from './filter/backlog-filter.ts'
+import type { BacklogMove } from './move/backlog-move.ts'
 import { buildTree, type BacklogItem, type BacklogLink } from './backlog-tree.ts'
 
 const closedStates = ['Done', 'Closed', 'Removed']

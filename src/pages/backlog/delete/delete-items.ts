@@ -1,4 +1,4 @@
-import type { BacklogLink, BacklogNode } from './backlog-tree.ts'
+import type { BacklogLink, BacklogNode } from '../backlog-tree.ts'
 
 // An item sent to the Recycle Bin, with the parent it had, so an undo can link it back.
 export interface DeletedItem {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { buildTree, type BacklogItem, type BacklogLink } from '../../../pages/backlog/backlog-tree.ts'
-import { childIds, deleteTargets, withoutItems } from '../../../pages/backlog/delete-items.ts'
+import { buildTree, type BacklogItem, type BacklogLink } from '../../../../pages/backlog/backlog-tree.ts'
+import { childIds, deleteTargets, withoutItems } from '../../../../pages/backlog/delete/delete-items.ts'
 
 const types = ['Epic', 'Feature', 'Product Backlog Item']
 

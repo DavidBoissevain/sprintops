@@ -1,4 +1,4 @@
-import type { BacklogNode } from './backlog-tree.ts'
+import type { BacklogNode } from '../backlog-tree.ts'
 
 export interface DragRow {
   id: number

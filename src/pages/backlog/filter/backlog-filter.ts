@@ -1,7 +1,7 @@
-import type { Iteration } from '../../lib/azure-devops.ts'
-import type { BacklogNode, BacklogRow } from './backlog-tree.ts'
-import { firstNameFirst, progressOf } from '../../lib/presentation.ts'
-import { iterationLabel } from './item-details.ts'
+import type { Iteration } from '../../../lib/azure-devops.ts'
+import type { BacklogNode, BacklogRow } from '../backlog-tree.ts'
+import { firstNameFirst, progressOf } from '../../../lib/presentation.ts'
+import { iterationLabel } from '../item-dialog/item-details.ts'
 
 export const facets = ['type', 'state', 'assignedTo', 'iteration', 'tags', 'areaPath'] as const
 export type Facet = (typeof facets)[number]

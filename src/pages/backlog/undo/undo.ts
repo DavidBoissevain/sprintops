@@ -1,6 +1,6 @@
-import type { UndoMove } from './backlog-move.ts'
-import type { ItemChange } from './bulk-edits.ts'
-import type { DeletedItem } from './delete-items.ts'
+import type { UndoMove } from '../move/backlog-move.ts'
+import type { ItemChange } from '../edit/bulk-edits.ts'
+import type { DeletedItem } from '../delete/delete-items.ts'
 
 // What Ctrl+Z puts back (D62). An edit holds the changes that undo it, ready to send.
 export type UndoEntry =
