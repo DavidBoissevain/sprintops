@@ -1,5 +1,5 @@
-import type { PatchOperation, WorkItemTypeState } from '../../lib/azure-devops.ts'
-import type { BacklogNode } from './backlog-tree.ts'
+import type { PatchOperation, WorkItemTypeState } from '../../../lib/azure-devops.ts'
+import type { BacklogNode } from '../backlog-tree.ts'
 import { applyEdit, assigneeField, isPerson, stateField, type ItemEdit } from './item-edits.ts'
 
 // One item's change from the right-click menu. `node` is the row as the backlog

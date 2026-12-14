@@ -1,10 +1,10 @@
 import { PersonName } from '@/components/person/Person'
-import { formatDate } from '../../lib/presentation.ts'
+import { formatDate } from '../../../lib/presentation.ts'
 import type { Column, Rollup } from './backlog-columns.ts'
-import { splitTags } from './backlog-filter.ts'
-import type { BacklogNode } from './backlog-tree.ts'
-import { StatusIcon } from './BacklogIcons.tsx'
-import { iterationLabel } from './item-details.ts'
+import { splitTags } from '../filter/backlog-filter.ts'
+import type { BacklogNode } from '../backlog-tree.ts'
+import { StatusIcon } from '../BacklogIcons.tsx'
+import { iterationLabel } from '../item-dialog/item-details.ts'
 
 const numberFormat = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 })
 

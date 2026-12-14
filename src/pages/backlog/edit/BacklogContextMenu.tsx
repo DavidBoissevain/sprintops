@@ -15,13 +15,13 @@ import {
   ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from '@/components/ui/context-menu'
-import type { AzureDevOpsClient } from '../../lib/azure-devops.ts'
-import type { BacklogNode } from './backlog-tree.ts'
-import { StatusIcon } from './BacklogIcons.tsx'
+import type { AzureDevOpsClient } from '../../../lib/azure-devops.ts'
+import type { BacklogNode } from '../backlog-tree.ts'
+import { StatusIcon } from '../BacklogIcons.tsx'
 import { changesFor, sharedStates, shownValue, type ItemChange } from './bulk-edits.ts'
 import { EffortDialog } from './EffortDialog.tsx'
 import { assigneeField, iterationField, iterationOptions, noSprintPath, peopleFromBacklog, stateField, type ItemEdit } from './item-edits.ts'
-import { statesQuery, useIterations } from './use-item-details.ts'
+import { statesQuery, useIterations } from '../item-dialog/use-item-details.ts'
 
 // Matches no option, so nothing is ticked when the items differ.
 const mixed = 'mixed'

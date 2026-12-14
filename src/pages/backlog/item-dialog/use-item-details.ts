@@ -1,7 +1,7 @@
 import { queryOptions, useQuery } from '@tanstack/react-query'
-import type { AzureDevOpsClient } from '../../lib/azure-devops.ts'
+import type { AzureDevOpsClient } from '../../../lib/azure-devops.ts'
 import { toItemDetails, type ItemClient } from './item-details.ts'
-import { editableStates } from './item-edits.ts'
+import { editableStates } from '../edit/item-edits.ts'
 
 const settingsStaleTime = 60 * 60 * 1000
 

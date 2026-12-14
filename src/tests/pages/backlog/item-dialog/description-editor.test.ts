@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { Editor } from '@tiptap/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { descriptionExtensions, descriptionHtml, editorInput } from '../../../pages/backlog/description-editor.ts'
+import { descriptionExtensions, descriptionHtml, editorInput } from '../../../../pages/backlog/item-dialog/description-editor.ts'
 
 const editors: Editor[] = []
 

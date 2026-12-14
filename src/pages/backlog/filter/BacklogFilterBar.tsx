@@ -15,7 +15,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/in
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Toggle } from '@/components/ui/toggle'
 import { cn } from '@/lib/utils'
-import type { Iteration } from '../../lib/azure-devops.ts'
+import type { Iteration } from '../../../lib/azure-devops.ts'
 import {
   activeFilterCount,
   clearFacet,
@@ -32,8 +32,8 @@ import {
   type BacklogFilter,
   type Facet,
 } from './backlog-filter.ts'
-import type { BacklogNode } from './backlog-tree.ts'
-import { StatusIcon, TypeIcon } from './BacklogIcons.tsx'
+import type { BacklogNode } from '../backlog-tree.ts'
+import { StatusIcon, TypeIcon } from '../BacklogIcons.tsx'
 
 interface FilterProps {
   tree: BacklogNode[]

@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AzureDevOpsError, type AzureDevOpsClient } from '../../lib/azure-devops.ts'
-import { toasts } from '../../lib/toasts.ts'
-import type { Backlog } from './backlog-api.ts'
+import { AzureDevOpsError, type AzureDevOpsClient } from '../../../lib/azure-devops.ts'
+import { toasts } from '../../../lib/toasts.ts'
+import type { Backlog } from '../backlog-api.ts'
 import { bulkPatch, inverseChanges, type ItemChange } from './bulk-edits.ts'
 import { applyEdit } from './item-edits.ts'
-import type { UndoStack } from './use-undo.ts'
+import type { UndoStack } from '../undo/use-undo.ts'
 
 const mutationKey = ['edit-items']
 

@@ -11,10 +11,10 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Checkbox } from '@/components/ui/checkbox'
-import type { AzureDevOpsClient } from '../../lib/azure-devops.ts'
-import { loadDescendants } from './backlog-api.ts'
-import type { BacklogNode } from './backlog-tree.ts'
-import { TypeIcon } from './BacklogIcons.tsx'
+import type { AzureDevOpsClient } from '../../../lib/azure-devops.ts'
+import { loadDescendants } from '../backlog-api.ts'
+import type { BacklogNode } from '../backlog-tree.ts'
+import { TypeIcon } from '../BacklogIcons.tsx'
 import { childIds, deleteTargets, type DeletedItem } from './delete-items.ts'
 
 interface DeleteDialogProps {

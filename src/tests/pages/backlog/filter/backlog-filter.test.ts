@@ -9,8 +9,8 @@ import {
   isFiltering,
   toggleValue,
   type BacklogFilter,
-} from '../../../pages/backlog/backlog-filter.ts'
-import { buildTree, visibleRows, type BacklogItem } from '../../../pages/backlog/backlog-tree.ts'
+} from '../../../../pages/backlog/filter/backlog-filter.ts'
+import { buildTree, visibleRows, type BacklogItem } from '../../../../pages/backlog/backlog-tree.ts'
 
 const types = ['Epic', 'Feature', 'Product Backlog Item']
 

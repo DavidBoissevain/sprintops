@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import type { AzureDevOpsClient } from '../../lib/azure-devops.ts'
-import { toasts } from '../../lib/toasts.ts'
-import { MoveConflictError, moveItem, type Backlog, type MoveClient } from './backlog-api.ts'
+import type { AzureDevOpsClient } from '../../../lib/azure-devops.ts'
+import { toasts } from '../../../lib/toasts.ts'
+import { MoveConflictError, moveItem, type Backlog, type MoveClient } from '../backlog-api.ts'
 import { applyMove, inverseMoves, type BacklogMove, type UndoMove } from './backlog-move.ts'
-import type { UndoStack } from './use-undo.ts'
+import type { UndoStack } from '../undo/use-undo.ts'
 
 const mutationKey = ['move-item']
 

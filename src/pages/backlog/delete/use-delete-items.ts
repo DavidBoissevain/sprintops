@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import type { AzureDevOpsClient } from '../../lib/azure-devops.ts'
-import { toasts } from '../../lib/toasts.ts'
-import { deleteItems, restoreItems, type Backlog, type ItemFailure, type RestoreClient } from './backlog-api.ts'
+import type { AzureDevOpsClient } from '../../../lib/azure-devops.ts'
+import { toasts } from '../../../lib/toasts.ts'
+import { deleteItems, restoreItems, type Backlog, type ItemFailure, type RestoreClient } from '../backlog-api.ts'
 import { withoutItems, type DeletedItem } from './delete-items.ts'
-import type { UndoStack } from './use-undo.ts'
+import type { UndoStack } from '../undo/use-undo.ts'
 
 const undoTimeout = 10_000
 
