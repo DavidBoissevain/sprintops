@@ -142,7 +142,7 @@ export function BacklogRow({
           <button
             type="button"
             className={cn(
-              'min-w-0 truncate rounded-sm text-left underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+              '-mx-1 -my-px min-w-0 truncate rounded-md px-1 py-px text-left ring-inset transition-colors hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
               depth === 0 && 'font-medium',
             )}
             onClick={() => onOpen(node)}

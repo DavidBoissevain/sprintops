@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate, formatSprintDates, initials, progressOf } from '../../lib/presentation.ts'
+import { firstNameFirst, formatDate, formatSprintDates, initials, progressOf } from '../../lib/presentation.ts'
+
+describe('firstNameFirst', () => {
+  it('turns "Last, First" around without the comma', () => {
+    expect(firstNameFirst('Jansen, Anna')).toBe('Anna Jansen')
+    expect(firstNameFirst('de Vries, Lotte')).toBe('Lotte de Vries')
+    expect(firstNameFirst('Berg, Piet van den')).toBe('Piet van den Berg')
+  })
+
+  it('leaves names without exactly one comma alone', () => {
+    expect(firstNameFirst('Anna Jansen')).toBe('Anna Jansen')
+    expect(firstNameFirst('Admin')).toBe('Admin')
+  })
+})
 
 describe('initials', () => {
   it('reads Azure DevOps names in "Last, First" order', () => {

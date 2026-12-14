@@ -1,4 +1,5 @@
 import type { BacklogNode, BacklogRow } from './backlog-tree.ts'
+import { firstNameFirst, progressOf } from '../../lib/presentation.ts'
 import { iterationLabel } from './item-details.ts'
 
 export const facets = ['type', 'state', 'assignedTo', 'iteration', 'tags', 'areaPath'] as const
@@ -75,6 +76,7 @@ export function facetValues(node: BacklogNode, facet: Facet): string[] {
 export function facetValueLabel(facet: Facet, value: string) {
   if (!value) return noneLabels[facet]
   if (facet === 'iteration') return iterationLabel(value)?.name ?? value
+  if (facet === 'assignedTo') return firstNameFirst(value)
   return value
 }
 
@@ -112,7 +114,8 @@ export interface FacetOption {
   count: number
 }
 
-// In the backlog's own order for type and state, by name otherwise, with "none" last.
+// Types in the backlog's own order, states from not started to done, the rest by
+// name, with "none" last.
 export function facetOptions(tree: BacklogNode[], facet: Facet, types: string[] = []): FacetOption[] {
   const counts = new Map<string, number>()
   const seen: string[] = []
@@ -127,12 +130,14 @@ export function facetOptions(tree: BacklogNode[], facet: Facet, types: string[] 
   }
   visit(tree)
 
-  const rank = facet === 'type' ? (value: string) => types.indexOf(value) : undefined
+  const rank =
+    facet === 'type' ? (value: string) => types.indexOf(value) : facet === 'state' ? progressOf : () => 0
   const options = seen.map((value) => ({ value, label: facetValueLabel(facet, value), count: counts.get(value) ?? 0 }))
   return options.sort(
     (a, b) =>
       Number(!a.value) - Number(!b.value) ||
-      (rank ? rank(a.value) - rank(b.value) : facet === 'state' ? 0 : a.label.localeCompare(b.label, undefined, { sensitivity: 'base' })),
+      rank(a.value) - rank(b.value) ||
+      a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }),
   )
 }
 
