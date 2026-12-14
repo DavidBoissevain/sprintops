@@ -1,7 +1,7 @@
 import { combine } from '@atlaskit/pragmatic-drag-and-drop/combine'
 import { monitorForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter'
 import { autoScrollForElements } from '@atlaskit/pragmatic-drag-and-drop-auto-scroll/element'
-import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type RefObject } from 'react'
 import type { Input } from '@atlaskit/pragmatic-drag-and-drop/types'
 import {
   gridTemplate,
@@ -16,8 +16,10 @@ import {
 } from './backlog-columns.ts'
 import { filterRows, isFiltering, type BacklogFilter } from './backlog-filter.ts'
 import { isItemDrag, itemDragData, locate, resolveMove, type BacklogMove, type DropPosition, type ItemDragData } from './backlog-move.ts'
-import { dragSelection, emptySelection, keepVisible, selectRow, type SelectMode } from './backlog-selection.ts'
+import { contextSelection, dragSelection, emptySelection, keepVisible, selectRow, type SelectMode } from './backlog-selection.ts'
 import { descendantIds, visibleRows, type BacklogNode } from './backlog-tree.ts'
+import type { ItemChange } from './bulk-edits.ts'
+import { BacklogContextMenu } from './BacklogContextMenu.tsx'
 import { BacklogRow, type RowDropData } from './BacklogRow.tsx'
 import { ColumnResizeHandle } from './ColumnResizeHandle.tsx'
 import { DragChip, type DraggedItem } from './DragChip.tsx'
@@ -31,8 +33,11 @@ interface BacklogProps {
   settings: ColumnSettings
   filter: BacklogFilter
   scrollContainer: RefObject<HTMLElement | null>
+  // For the right-click menu's states and sprints.
+  client: ComponentProps<typeof BacklogContextMenu>['client']
   onSettingsChange: (settings: ColumnSettings) => void
   onMove: (move: BacklogMove) => void
+  onEdit: (changes: ItemChange[]) => void
   onOpen: (item: BacklogNode) => void
 }
 
@@ -44,8 +49,10 @@ export function Backlog({
   settings,
   filter,
   scrollContainer,
+  client,
   onSettingsChange,
   onMove,
+  onEdit,
   onOpen,
 }: BacklogProps) {
   const [expanded, setExpanded] = useState(new Set<number>())
@@ -61,6 +68,8 @@ export function Backlog({
     setSelectionRows(visibleIds)
     setSelection(keepVisible(selection, visibleIds))
   }
+  const selectedNodes = useMemo(() => rows.flatMap(({ node }) => (selection.ids.has(node.id) ? [node] : [])), [rows, selection])
+  const effortLabel = columns.find((column) => column.id === 'effort')?.label
   const dimmedIds = useMemo(() => new Set(dragged?.nodes.flatMap((node) => [node.id, ...descendantIds(node)])), [dragged])
   const shown = useMemo(() => shownColumns(columns, settings), [columns, settings])
   const rollupById = useMemo(
@@ -111,6 +120,10 @@ export function Backlog({
 
   function select(id: number, mode: SelectMode) {
     setSelection((current) => selectRow(current, visibleIds, id, mode))
+  }
+
+  function selectForMenu(id: number) {
+    setSelection((current) => contextSelection(current, id))
   }
 
   const dragRows = (id: number) => dragSelection(rows, types, selection, id)
@@ -180,28 +193,38 @@ export function Backlog({
           ))}
         </div>
       </div>
-      <ul role="rowgroup" className="py-1">
-        {rows.map(({ node, depth, context }, index) => (
-          <BacklogRow
-            key={node.id}
-            node={node}
-            depth={depth}
-            types={types}
-            columns={shown}
-            rollup={rollupById?.get(node.id)}
-            isExpanded={filtering ? (rows[index + 1]?.depth ?? -1) > depth : expanded.has(node.id)}
-            isDimmed={dimmedIds.has(node.id)}
-            isSelected={selection.ids.has(node.id)}
-            isContext={context ?? false}
-            isFiltering={filtering}
-            onToggle={toggle}
-            onExpand={expand}
-            onSelect={select}
-            onOpen={onOpen}
-            dragRows={dragRows}
-          />
-        ))}
-      </ul>
+      <BacklogContextMenu
+        selected={selectedNodes}
+        tree={tree}
+        effortField={effortField}
+        effortLabel={effortLabel}
+        client={client}
+        onEdit={onEdit}
+      >
+        <ul role="rowgroup" className="py-1">
+          {rows.map(({ node, depth, context }, index) => (
+            <BacklogRow
+              key={node.id}
+              node={node}
+              depth={depth}
+              types={types}
+              columns={shown}
+              rollup={rollupById?.get(node.id)}
+              isExpanded={filtering ? (rows[index + 1]?.depth ?? -1) > depth : expanded.has(node.id)}
+              isDimmed={dimmedIds.has(node.id)}
+              isSelected={selection.ids.has(node.id)}
+              isContext={context ?? false}
+              isFiltering={filtering}
+              onToggle={toggle}
+              onExpand={expand}
+              onSelect={select}
+              onContextSelect={selectForMenu}
+              onOpen={onOpen}
+              dragRows={dragRows}
+            />
+          ))}
+        </ul>
+      </BacklogContextMenu>
       {filtering && rows.length === 0 && <p className="px-3 py-6 text-center text-muted-foreground">No items match these filters</p>}
       <DragChip dragged={dragged} />
     </div>

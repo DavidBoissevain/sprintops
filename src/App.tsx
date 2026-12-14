@@ -17,6 +17,7 @@ import { Backlog } from './pages/backlog/Backlog.tsx'
 import { BacklogColumnsMenu } from './pages/backlog/BacklogColumnsMenu.tsx'
 import { BacklogFilterBar, BacklogFilterToggle } from './pages/backlog/BacklogFilterBar.tsx'
 import { ItemDialog } from './pages/backlog/ItemDialog.tsx'
+import { useEditItems } from './pages/backlog/use-edit-items.ts'
 import { useIterations } from './pages/backlog/use-item-details.ts'
 import { useMoveItem } from './pages/backlog/use-move-item.ts'
 import { SignIn } from './pages/sign-in/SignIn.tsx'
@@ -38,6 +39,7 @@ export default function App() {
   const scrollContainer = useRef<HTMLDivElement>(null)
   const client = useMemo(() => createClient(tokens, { organization: connection.organization, ...team }), [team])
   const moveItem = useMoveItem(client)
+  const editItems = useEditItems(client)
 
   const backlog = useQuery({
     queryKey: ['backlog', ...client.teamKey],
@@ -135,7 +137,9 @@ export default function App() {
                   filter={filter}
                   onSettingsChange={changeColumns}
                   scrollContainer={scrollContainer}
+                  client={client}
                   onMove={moveItem.mutate}
+                  onEdit={editItems.mutate}
                   onOpen={setOpenItem}
                 />
               )}

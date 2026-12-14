@@ -45,6 +45,8 @@ interface BacklogRowProps {
   onToggle: (id: number) => void
   onExpand: (id: number) => void
   onSelect: (id: number, mode: SelectMode) => void
+  // A right-click, before the menu opens.
+  onContextSelect: (id: number) => void
   onOpen: (item: BacklogNode) => void
   // The rows a drag from this row would move, or undefined when the selection can't be dragged.
   dragRows: (id: number) => DragRow[] | undefined
@@ -64,6 +66,7 @@ export function BacklogRow({
   onToggle,
   onExpand,
   onSelect,
+  onContextSelect,
   onOpen,
   dragRows,
 }: BacklogRowProps) {
@@ -140,6 +143,7 @@ export function BacklogRow({
       // Without this, Shift+click would also select text between the two rows.
       onMouseDown={(event) => event.shiftKey && event.preventDefault()}
       onClick={(event) => onSelect(id, selectMode(event))}
+      onContextMenu={() => onContextSelect(id)}
     >
       {(position === 'above' || position === 'below') && (
         <span
