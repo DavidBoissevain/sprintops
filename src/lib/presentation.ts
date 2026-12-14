@@ -6,6 +6,12 @@ export function initials(displayName: string) {
   return letters.map((word) => word?.[0] ?? '').join('').toUpperCase()
 }
 
+// "de Vries, Lotte" reads as "Lotte de Vries". Names without a comma stay as they are.
+export function firstNameFirst(displayName: string) {
+  const parts = displayName.split(',').map((part) => part.trim())
+  return parts.length === 2 && parts[0] && parts[1] ? `${parts[1]} ${parts[0]}` : displayName
+}
+
 const stateProgress: Record<string, number> = {
   Approved: 0.25,
   Committed: 0.5,

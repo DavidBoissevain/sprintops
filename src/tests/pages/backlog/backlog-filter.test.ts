@@ -114,6 +114,10 @@ describe('facetOptions', () => {
     expect(facetOptions(tree, 'iteration').map((option) => option.label)).toEqual(['Sprint 24', 'No iteration'])
   })
 
+  it('orders states from not started to done', () => {
+    expect(facetOptions(tree, 'state').map((option) => option.value)).toEqual(['New', 'Approved', 'Committed'])
+  })
+
   it('reads facet values from the node', () => {
     const [epic] = tree
     expect(facetValues(epic.children[0].children[0], 'tags')).toEqual(['backend', 'feed'])
