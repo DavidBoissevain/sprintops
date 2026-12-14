@@ -1,5 +1,5 @@
 import type { Iteration, PatchOperation, WorkItem, WorkItemTypeState } from '../../lib/azure-devops.ts'
-import { formatSprintDates } from '../../lib/presentation.ts'
+import { firstNameFirst, formatSprintDates } from '../../lib/presentation.ts'
 import type { BacklogNode } from './backlog-tree.ts'
 import type { Person } from './item-details.ts'
 
@@ -47,7 +47,8 @@ export function peopleFromBacklog(tree: BacklogNode[], current?: Person) {
   const people = new Map<string, Person>()
   const add = (person: unknown) => {
     if (isPerson(person) && !people.has(person.uniqueName.toLowerCase())) {
-      people.set(person.uniqueName.toLowerCase(), { displayName: person.displayName, uniqueName: person.uniqueName })
+      const { displayName, uniqueName, imageUrl } = person
+      people.set(uniqueName.toLowerCase(), { displayName, uniqueName, ...(typeof imageUrl === 'string' && { imageUrl }) })
     }
   }
 
@@ -60,7 +61,10 @@ export function peopleFromBacklog(tree: BacklogNode[], current?: Person) {
   }
   visit(tree)
 
-  return [...people.values()].sort((a, b) => a.displayName.localeCompare(b.displayName))
+  // Sorted by first name, as the names are shown.
+  return [...people.values()].sort((a, b) =>
+    firstNameFirst(a.displayName).localeCompare(firstNameFirst(b.displayName), undefined, { sensitivity: 'base' }),
+  )
 }
 
 // The team's sprints, plus "No sprint", which writes the root of the item's own

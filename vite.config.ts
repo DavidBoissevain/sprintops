@@ -9,7 +9,8 @@ const contentSecurityPolicy = [
   "style-src 'self'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  'connect-src https://dev.azure.com https://analytics.dev.azure.com',
+  // vssps serves people's photos (Graph avatars API).
+  'connect-src https://dev.azure.com https://analytics.dev.azure.com https://vssps.dev.azure.com',
   "base-uri 'none'",
   "form-action 'none'",
 ].join('; ')

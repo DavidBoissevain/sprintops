@@ -1,5 +1,6 @@
-import { ChevronDown, ListFilter, Search } from 'lucide-react'
+import { ChevronDown, ListFilter, Search, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { PersonAvatar } from '@/components/person/Person'
 import { Button } from '@/components/ui/button'
 import {
   Command,
@@ -14,10 +15,12 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/in
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Toggle } from '@/components/ui/toggle'
 import { cn } from '@/lib/utils'
+import type { Iteration } from '../../lib/azure-devops.ts'
 import {
   activeFilterCount,
   clearFacet,
   countItems,
+  currentSprintValue,
   emptyFilter,
   facetLabels,
   facetOptions,
@@ -35,16 +38,22 @@ import { StatusIcon, TypeIcon } from './BacklogIcons.tsx'
 interface FilterProps {
   tree: BacklogNode[]
   types: string[]
+  // The team's sprints, to order the Iteration list by date. Empty until loaded.
+  iterations: Iteration[]
   filter: BacklogFilter
   onChange: (filter: BacklogFilter) => void
 }
 
 // One button per field, like the filter bar in Azure DevOps. The list stays open
-// while values are picked.
-function FacetButton({ facet, tree, types, filter, onChange }: FilterProps & { facet: Facet }) {
+// while values are picked. The Iteration list opens on the current sprint.
+function FacetButton({ facet, tree, types, iterations, filter, onChange }: FilterProps & { facet: Facet }) {
   const [open, setOpen] = useState(false)
   const selected = filter.selected[facet] ?? []
-  const options = useMemo(() => (open ? facetOptions(tree, facet, types) : []), [open, tree, facet, types])
+  const options = useMemo(
+    () => (open ? facetOptions(tree, facet, types, iterations) : []),
+    [open, tree, facet, types, iterations],
+  )
+  const current = facet === 'iteration' ? currentSprintValue(options, iterations) : undefined
   const label = facetLabels[facet]
 
   return (
@@ -68,11 +77,13 @@ function FacetButton({ facet, tree, types, filter, onChange }: FilterProps & { f
         <ChevronDown data-icon="inline-end" className="text-muted-foreground" />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 gap-0 p-0">
-        <Command>
+        {/* Keyed so the highlight moves to the current sprint once the sprints load. */}
+        <Command key={current} defaultValue={current && `${facet}:${current}`}>
           <CommandInput placeholder={`Find ${label.toLowerCase()}…`} aria-label={`Find ${label.toLowerCase()}`} />
-          <CommandList>
+          {/* Only the values scroll, so "Clear" stays in view below them. */}
+          <CommandList className="max-h-none">
             <CommandEmpty>Nothing found</CommandEmpty>
-            <CommandGroup>
+            <CommandGroup className="no-scrollbar max-h-64 scroll-py-1 overflow-auto">
               {options.map((option) => (
                 <CommandItem
                   key={option.value}
@@ -83,8 +94,10 @@ function FacetButton({ facet, tree, types, filter, onChange }: FilterProps & { f
                 >
                   {facet === 'state' && option.value && <StatusIcon state={option.value} />}
                   {facet === 'type' && <TypeIcon type={option.value} />}
-                  <span className={cn('truncate', !option.value && 'text-muted-foreground')}>{option.label}</span>
-                  <span className="ml-auto text-xs text-muted-foreground tabular-nums">{option.count}</span>
+                  {facet === 'assignedTo' && option.value && <PersonAvatar name={option.value} imageUrl={option.imageUrl} />}
+                  {/* The name takes the free space, so every count lines up next to the check. */}
+                  <span className={cn('min-w-0 flex-1 truncate', !option.value && 'text-muted-foreground')}>{option.label}</span>
+                  <span className="text-xs text-muted-foreground tabular-nums">{option.count}</span>
                 </CommandItem>
               ))}
             </CommandGroup>
@@ -130,7 +143,7 @@ export function BacklogFilterToggle({ open, filter, onOpenChange }: FilterToggle
 // Option A3: a row of filters under the Backlog bar, shown with the Filter button,
 // and a line saying what they do. The line stays while filters are in use, even with
 // the row hidden, so the backlog is never filtered without saying so.
-export function BacklogFilterBar({ tree, types, filter, open, onChange }: FilterProps & { open: boolean }) {
+export function BacklogFilterBar({ tree, types, iterations, filter, open, onChange }: FilterProps & { open: boolean }) {
   const filtering = isFiltering(filter)
   const summary = useMemo(
     () => (filtering ? { matches: filterRows(tree, filter).filter((row) => !row.context).length, total: countItems(tree) } : undefined),
@@ -154,21 +167,36 @@ export function BacklogFilterBar({ tree, types, filter, open, onChange }: Filter
             </InputGroupAddon>
           </InputGroup>
           {facets.map((facet) => (
-            <FacetButton key={facet} facet={facet} tree={tree} types={types} filter={filter} onChange={onChange} />
+            <FacetButton
+              key={facet}
+              facet={facet}
+              tree={tree}
+              types={types}
+              iterations={iterations}
+              filter={filter}
+              onChange={onChange}
+            />
           ))}
           {filtering && (
-            <Button variant="ghost" size="sm" onClick={() => onChange(emptyFilter)}>
-              Clear
+            <Button variant="ghost" size="sm" className="ml-auto text-primary hover:text-primary" onClick={() => onChange(emptyFilter)}>
+              <X />
+              Clear filters
             </Button>
           )}
         </div>
       )}
       {summary && (
         <p role="status" className="shrink-0 border-b border-border bg-primary/5 px-3 py-1.5 text-xs">
-          {summary.matches} of {summary.total} items match. Parents in grey show where they sit. Dragging is off while filtering.{' '}
-          <button type="button" className="font-medium text-primary hover:underline" onClick={() => onChange(emptyFilter)}>
-            Clear filters
-          </button>
+          {summary.matches} of {summary.total} items match. Dragging is off while filtering.
+          {/* With the row hidden, this is the only way to clear the filters. */}
+          {!open && (
+            <>
+              {' '}
+              <button type="button" className="cursor-pointer font-medium text-primary hover:underline" onClick={() => onChange(emptyFilter)}>
+                Clear filters
+              </button>
+            </>
+          )}
         </p>
       )}
     </>

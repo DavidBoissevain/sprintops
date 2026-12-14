@@ -1,5 +1,5 @@
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { formatDate, initials } from '../../lib/presentation.ts'
+import { PersonName } from '@/components/person/Person'
+import { formatDate } from '../../lib/presentation.ts'
 import type { Column, Rollup } from './backlog-columns.ts'
 import { splitTags } from './backlog-filter.ts'
 import type { BacklogNode } from './backlog-tree.ts'
@@ -7,17 +7,6 @@ import { StatusIcon } from './BacklogIcons.tsx'
 import { iterationLabel } from './item-details.ts'
 
 const numberFormat = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 })
-
-function Person({ name }: { name: string }) {
-  return (
-    <span className="flex min-w-0 items-center gap-1.5" title={name}>
-      <Avatar size="sm" className="shrink-0 data-[size=sm]:size-5">
-        <AvatarFallback className="text-[0.5625rem] font-medium">{initials(name)}</AvatarFallback>
-      </Avatar>
-      <span className="truncate">{name}</span>
-    </span>
-  )
-}
 
 function Text({ value }: { value: string }) {
   return (
@@ -40,8 +29,9 @@ export function BacklogCell({ node, column, rollup }: { node: BacklogNode; colum
         </span>
       )
     case 'person': {
-      const name = column.id === 'assignedTo' ? node.assignedTo : (value as { displayName?: string } | undefined)?.displayName
-      return name ? <Person name={name} /> : null
+      const identity = value as { displayName?: string; imageUrl?: string } | undefined
+      const name = column.id === 'assignedTo' ? node.assignedTo : identity?.displayName
+      return name ? <PersonName name={name} imageUrl={identity?.imageUrl} /> : null
     }
     case 'id':
       return <span className="block text-muted-foreground tabular-nums">{node.id}</span>

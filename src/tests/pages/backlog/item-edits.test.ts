@@ -91,10 +91,17 @@ describe('editableStates', () => {
 })
 
 describe('peopleFromBacklog', () => {
-  it('lists each person once, sorted by name, from every level', () => {
+  it('lists each person once, sorted by first name, from every level', () => {
     const tree = [node(1, { 'System.AssignedTo': anna }, [node(2, { 'System.AssignedTo': bram }), node(3, { 'System.AssignedTo': { ...anna, uniqueName: 'ANNA.JANSEN@example.com' } })]), node(4)]
 
-    expect(peopleFromBacklog(tree)).toEqual([bram, anna])
+    expect(peopleFromBacklog(tree)).toEqual([anna, bram])
+  })
+
+  it('keeps the photo, and nothing else of the identity', () => {
+    const photo = 'https://dev.azure.com/contoso/_apis/GraphProfile/MemberAvatars/aad.anna'
+    const tree = [node(1, { 'System.AssignedTo': { ...anna, imageUrl: photo, id: 'guid', descriptor: 'aad.anna' } })]
+
+    expect(peopleFromBacklog(tree)).toStrictEqual([{ ...anna, imageUrl: photo }])
   })
 
   it('includes the current assignee when nobody else has them', () => {
