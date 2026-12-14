@@ -38,7 +38,7 @@ export function parseEffort(text: string): { value: number | undefined } | undef
   return { value: Number(trimmed.replace(',', '.')) }
 }
 
-// Removing an item stays a DevOps action for now.
+// Setting Removed stays a DevOps action. Deleting is in the right-click menu (D61).
 export const editableStates = (states: WorkItemTypeState[]) => states.filter((state) => state.category !== 'Removed')
 
 // The people on the team's work, from the identities the backlog already loaded.

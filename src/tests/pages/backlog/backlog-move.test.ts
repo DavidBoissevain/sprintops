@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyMove, dropKind, resolveMove, type DragRow } from '../../../pages/backlog/backlog-move.ts'
+import { applyMove, dropKind, inverseMoves, resolveMove, type BacklogMove, type DragRow } from '../../../pages/backlog/backlog-move.ts'
 import { buildTree, type BacklogItem, type BacklogLink } from '../../../pages/backlog/backlog-tree.ts'
 
 const types = ['Epic', 'Feature', 'Product Backlog Item']
@@ -209,5 +209,84 @@ describe('applyMove', () => {
     applyMove(tree, { items: [{ id: 112, fromParent: 11 }], toParent: 12, previousId: 0, nextId: 0 })
 
     expect(children(tree, 11)).toEqual([111, 112, 113])
+  })
+})
+
+describe('inverseMoves', () => {
+  const tree = sampleTree()
+
+  // The tree after `move`, then after its undo, placed as the backlog shows it.
+  function roundTrip(before: typeof tree, move: BacklogMove) {
+    const undo = inverseMoves(before, move)
+    const after = applyMove(before, move)
+    return undo.reduce((current, { move: back, treeParent }) => applyMove(current, { ...back, toParent: treeParent }), after)
+  }
+
+  it('puts a reordered item back between its old neighbours', () => {
+    const move = resolveMove(tree, [113], 111, 'above') as BacklogMove
+
+    expect(inverseMoves(tree, move)).toEqual([
+      { move: { items: [{ id: 113, fromParent: 11 }], toParent: 11, previousId: 112, nextId: 0 }, treeParent: 11 },
+    ])
+    expect(children(roundTrip(tree, move), 11)).toEqual([111, 112, 113])
+  })
+
+  it('moves neighbouring items back as one run, with the parent link they had', () => {
+    const move = resolveMove(tree, [111, 112], 12, 'inside') as BacklogMove
+
+    expect(inverseMoves(tree, move)).toEqual([
+      {
+        move: { items: [{ id: 111, fromParent: 12 }, { id: 112, fromParent: 12 }], toParent: 11, previousId: 0, nextId: 113 },
+        treeParent: 11,
+      },
+    ])
+    expect(children(roundTrip(tree, move), 11)).toEqual([111, 112, 113])
+  })
+
+  it('splits items that were apart into runs, each placed after the one before', () => {
+    const move = resolveMove(tree, [111, 113], 13, 'inside') as BacklogMove
+
+    expect(inverseMoves(tree, move).map(({ move: back }) => [back.items.map(({ id }) => id), back.previousId, back.nextId])).toEqual([
+      [[111], 0, 112],
+      [[113], 112, 0],
+    ])
+    expect(children(roundTrip(tree, move), 11)).toEqual([111, 112, 113])
+  })
+
+  it('returns items from different parents to each of them', () => {
+    const before = sampleTreeWithItemIn12()
+    const move = resolveMove(before, [112, 121], 13, 'inside') as BacklogMove
+    const undo = inverseMoves(before, move)
+
+    expect(undo.map(({ move: back }) => [back.items, back.toParent])).toEqual([
+      [[{ id: 112, fromParent: 13 }], 11],
+      [[{ id: 121, fromParent: 13 }], 12],
+    ])
+    const after = roundTrip(before, move)
+    expect(children(after, 11)).toEqual([111, 112])
+    expect(children(after, 12)).toEqual([121])
+  })
+
+  it('links an orphan back to its closed parent, under the top level', () => {
+    const move = resolveMove(tree, [3], 2, 'inside') as BacklogMove
+
+    expect(inverseMoves(tree, move)).toEqual([{ move: { items: [{ id: 3, fromParent: 2 }], toParent: 99, previousId: 0, nextId: 0 }, treeParent: undefined }])
+    expect(roundTrip(tree, move).map((node) => node.id)).toEqual([1, 2, 3])
+  })
+
+  it('removes the new parent link from an item that had none', () => {
+    const orphan = { id: 4, type: 'Feature', title: '', state: 'New', fields: {}, children: [] }
+    const before = [...tree, orphan]
+    const move = resolveMove(before, [4], 2, 'inside') as BacklogMove
+
+    expect(inverseMoves(before, move)[0].move).toMatchObject({ items: [{ id: 4, fromParent: 2 }], toParent: undefined, detach: true })
+  })
+
+  it('reorders Epics back without touching links', () => {
+    const move = resolveMove(tree, [1], 2, 'below') as BacklogMove
+    const [undo] = inverseMoves(tree, move)
+
+    expect(undo.move).toEqual({ items: [{ id: 1, fromParent: undefined }], toParent: undefined, previousId: 0, nextId: 2 })
+    expect(roundTrip(tree, move).map((node) => node.id)).toEqual([1, 2, 3])
   })
 })

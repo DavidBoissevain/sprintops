@@ -16,6 +16,15 @@ export interface BacklogMove {
   // Azure DevOps reads 0 as the start or end of the list.
   previousId: number
   nextId: number
+  // Only for an undo: without `toParent`, remove the items' parent link.
+  detach?: boolean
+}
+
+// A move that puts items back. `treeParent` is the row they return under,
+// which differs from `toParent` when their real parent is closed.
+export interface UndoMove {
+  move: BacklogMove
+  treeParent?: number
 }
 
 // A same-level row takes a line above or below it, and a row one level up takes
@@ -107,6 +116,53 @@ export function applyMove(tree: BacklogNode[], move: BacklogMove) {
     }))
   }
   return insert(remaining)
+}
+
+// The moves that undo `move`, worked out from the tree before it. Moved items
+// that sat together under one parent go back as one run, between the unmoved
+// items around them. The runs go back in list order, so a run can follow one
+// that is put back before it.
+export function inverseMoves(tree: BacklogNode[], move: BacklogMove): UndoMove[] {
+  const movedIds = new Set(move.items.map(({ id }) => id))
+  const lists: { parent?: BacklogNode; siblings: BacklogNode[] }[] = []
+  for (const { id } of move.items) {
+    const found = locate(tree, id)
+    if (!found) continue
+    const siblings = found.siblings.filter(({ type }) => type === found.node.type)
+    if (!lists.some((list) => list.siblings[0] === siblings[0])) lists.push({ parent: found.parent, siblings })
+  }
+
+  return lists.flatMap(({ parent, siblings }) => {
+    const undoMoves: UndoMove[] = []
+    let start = 0
+    while (start < siblings.length) {
+      if (!movedIds.has(siblings[start].id)) {
+        start += 1
+        continue
+      }
+      // A run shares the real parent, which for top-level items may differ.
+      const realParent = siblings[start].parent
+      let end = start
+      while (end + 1 < siblings.length && movedIds.has(siblings[end + 1].id) && siblings[end + 1].parent === realParent) end += 1
+
+      const run = siblings.slice(start, end + 1)
+      const next = siblings.slice(end + 1).find(({ id }) => !movedIds.has(id))
+      // A parent link changes only when the move gave a new parent.
+      const linkedTo = (node: BacklogNode) => move.toParent ?? node.parent
+      undoMoves.push({
+        move: {
+          items: run.map((node) => ({ id: node.id, fromParent: linkedTo(node) })),
+          toParent: realParent,
+          previousId: siblings[start - 1]?.id ?? 0,
+          nextId: next?.id ?? 0,
+          ...(realParent === undefined && move.toParent !== undefined && { detach: true }),
+        },
+        treeParent: parent?.id,
+      })
+      start = end + 1
+    }
+    return undoMoves
+  })
 }
 
 // Tags backlog item drags, so other drags (such as the columns menu) pass by.

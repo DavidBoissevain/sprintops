@@ -1,6 +1,6 @@
 import type { PatchOperation, WorkItemTypeState } from '../../lib/azure-devops.ts'
 import type { BacklogNode } from './backlog-tree.ts'
-import { assigneeField, isPerson, stateField, type ItemEdit } from './item-edits.ts'
+import { applyEdit, assigneeField, isPerson, stateField, type ItemEdit } from './item-edits.ts'
 
 // One item's change from the right-click menu. `node` is the row as the backlog
 // showed it, which the write checks against.
@@ -48,6 +48,15 @@ export function bulkPatch({ node, edit: { field, value } }: ItemChange): PatchOp
     ...(shown === undefined ? [] : [{ op: 'test' as const, path, value: shown }]),
     value === undefined ? { op: 'remove', path } : { op: 'add', path, value: sendable(value) },
   ]
+}
+
+// The changes that put saved changes back. Each starts from the row as the
+// change left it, so its `test` refuses the undo if Azure DevOps changed the field since.
+export function inverseChanges(changes: ItemChange[]): ItemChange[] {
+  return changes.map(({ node, edit }) => ({
+    node: applyEdit([node], node.id, edit)[0],
+    edit: { field: edit.field, value: (edit.field === stateField ? node.state : node.fields[edit.field]) as ItemEdit['value'] },
+  }))
 }
 
 // The states every selected type has, in the first type's order. Removed is

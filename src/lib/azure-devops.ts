@@ -188,6 +188,11 @@ export function createClient(tokens: TokenProvider, connection: Connection) {
     },
     updateWorkItem: (id: number, operations: PatchOperation[]) =>
       patch<WorkItem>(`${project}/_apis/wit/workitems/${id}`, operations, 'application/json-patch+json'),
+    // To the Recycle Bin, never permanently. Each id has its own result code.
+    deleteWorkItems: (ids: number[]) =>
+      post<{ results: WorkItemDeleteResult[] }>(`${project}/_apis/wit/workitemsdelete`, { ids, destroy: false, skipNotifications: false }),
+    restoreWorkItem: (id: number) =>
+      patch<WorkItemDeleteResult>(`${project}/_apis/wit/recyclebin/${id}`, { isDeleted: false }, 'application/json'),
     reorder: (operation: ReorderOperation) =>
       patch<{ value: { id: number; order: number }[] }>(`${team}/_apis/work/workitemsorder`, operation, 'application/json'),
   }
@@ -246,6 +251,13 @@ export interface WorkItem {
   rev: number
   fields: Record<string, unknown>
   relations?: { rel: string; url: string }[]
+}
+
+// `code` is the HTTP status for this one item, and `message` says why it failed.
+export interface WorkItemDeleteResult {
+  id: number
+  code: number
+  message?: string
 }
 
 export interface WorkItemComment {

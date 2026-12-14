@@ -47,19 +47,19 @@
 
 .dark {
   color-scheme: dark;
-  --background: #17181c;
+  --background: #222328;
   --foreground: #e6e7eb;
-  --card: #1d1e23;
+  --card: #28292f;
   --card-foreground: #e6e7eb;
-  --popover: #1d1e23;
+  --popover: #28292f;
   --popover-foreground: #e6e7eb;
   --primary: #6c72e8;
   --primary-foreground: #ffffff;
-  --secondary: #26272d;
+  --secondary: #32333a;
   --secondary-foreground: #e6e7eb;
-  --muted: #26272d;
-  --muted-foreground: #8e919b;
-  --accent: #212228;
+  --muted: #32333a;
+  --muted-foreground: #9396a0;
+  --accent: #2d2e34;
   --accent-foreground: #e6e7eb;
   --destructive: #eb6060;
   --border: rgb(255 255 255 / 7%);
@@ -70,11 +70,11 @@
   --chart-3: #6b6e78;
   --chart-4: #4c4e57;
   --chart-5: #2c2d33;
-  --sidebar: #101114;
+  --sidebar: #1b1c20;
   --sidebar-foreground: #b4b6be;
   --sidebar-primary: #6c72e8;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #1d1e23;
+  --sidebar-accent: #28292f;
   --sidebar-accent-foreground: #e6e7eb;
   --sidebar-border: rgb(255 255 255 / 7%);
   --sidebar-ring: #6c72e8;

@@ -19,7 +19,10 @@ import { BacklogFilterBar, BacklogFilterToggle } from './pages/backlog/BacklogFi
 import { ItemDialog } from './pages/backlog/ItemDialog.tsx'
 import { useEditItems } from './pages/backlog/use-edit-items.ts'
 import { useIterations } from './pages/backlog/use-item-details.ts'
+import type { UndoEntry } from './pages/backlog/undo.ts'
+import { useDeleteItems } from './pages/backlog/use-delete-items.ts'
 import { useMoveItem } from './pages/backlog/use-move-item.ts'
+import { useUndo } from './pages/backlog/use-undo.ts'
 import { SignIn } from './pages/sign-in/SignIn.tsx'
 
 const tokens = new PatTokenProvider()
@@ -38,8 +41,17 @@ export default function App() {
   const [columnSettings, setColumnSettings] = useState(loadColumnSettings)
   const scrollContainer = useRef<HTMLDivElement>(null)
   const client = useMemo(() => createClient(tokens, { organization: connection.organization, ...team }), [team])
-  const moveItem = useMoveItem(client)
-  const editItems = useEditItems(client)
+  // Ctrl+Z undoes deletes, right-click edits and moves, for this team and visit (D62).
+  const undo = useUndo(runUndo)
+  const moveItem = useMoveItem(client, undo)
+  const editItems = useEditItems(client, undo)
+  const deleteItems = useDeleteItems(client, undo)
+
+  function runUndo(entry: UndoEntry) {
+    if (entry.kind === 'edit') return editItems.mutateAsync({ changes: entry.changes, isUndo: true })
+    if (entry.kind === 'move') return moveItem.mutateAsync({ undo: entry.moves })
+    return deleteItems.restore.mutateAsync(entry.items)
+  }
 
   const backlog = useQuery({
     queryKey: ['backlog', ...client.teamKey],
@@ -59,12 +71,14 @@ export default function App() {
 
   function signOut() {
     tokens.clear()
+    undo.clear()
     queryClient.clear()
     setSignedIn(false)
   }
 
   function changeTeam(next: TeamRef) {
     saveSelectedTeam(next)
+    undo.clear()
     setOpenItem(undefined)
     setFilter(emptyFilter)
     setTeam(next)
@@ -138,8 +152,9 @@ export default function App() {
                   onSettingsChange={changeColumns}
                   scrollContainer={scrollContainer}
                   client={client}
-                  onMove={moveItem.mutate}
-                  onEdit={editItems.mutate}
+                  onMove={(move) => moveItem.mutate({ move })}
+                  onEdit={(changes) => editItems.mutate({ changes })}
+                  onDelete={deleteItems.remove.mutate}
                   onOpen={setOpenItem}
                 />
               )}
