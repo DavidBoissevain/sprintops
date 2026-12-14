@@ -73,12 +73,22 @@ describe('bulkPatch', () => {
     ])
   })
 
-  it('sends and tests people by unique name', () => {
+  it('sends people by unique name and tests them as "Name <uniqueName>"', () => {
     const [change] = changesFor([node(1, { [assigneeField]: anna })], assigneeField, () => bram)
 
     expect(bulkPatch(change)).toEqual([
-      { op: 'test', path: '/fields/System.AssignedTo', value: 'anna.jansen@example.com' },
+      { op: 'test', path: '/fields/System.AssignedTo', value: 'Jansen, Anna <anna.jansen@example.com>' },
       { op: 'add', path: '/fields/System.AssignedTo', value: 'bram.bakker@example.com' },
+    ])
+  })
+
+  it('clears an assignee, testing the row\'s identity in its own case', () => {
+    const stored = { displayName: 'Jansen, Anna', uniqueName: 'Anna.Jansen@Example.com' }
+    const [change] = changesFor([node(1, { [assigneeField]: stored })], assigneeField, () => undefined)
+
+    expect(bulkPatch(change)).toEqual([
+      { op: 'test', path: '/fields/System.AssignedTo', value: 'Jansen, Anna <Anna.Jansen@Example.com>' },
+      { op: 'remove', path: '/fields/System.AssignedTo' },
     ])
   })
 
@@ -132,11 +142,11 @@ describe('inverseChanges', () => {
     const [cleared] = inverseChanges(changesFor([node(2)], assigneeField, () => bram))
 
     expect(bulkPatch(back)).toEqual([
-      { op: 'test', path: '/fields/System.AssignedTo', value: 'bram.bakker@example.com' },
+      { op: 'test', path: '/fields/System.AssignedTo', value: 'Bakker, Bram <bram.bakker@example.com>' },
       { op: 'add', path: '/fields/System.AssignedTo', value: 'anna.jansen@example.com' },
     ])
     expect(bulkPatch(cleared)).toEqual([
-      { op: 'test', path: '/fields/System.AssignedTo', value: 'bram.bakker@example.com' },
+      { op: 'test', path: '/fields/System.AssignedTo', value: 'Bakker, Bram <bram.bakker@example.com>' },
       { op: 'remove', path: '/fields/System.AssignedTo' },
     ])
   })
