@@ -383,7 +383,7 @@ function DescriptionField({
           Edit description
         </Button>
       )}
-      <div onClick={editable ? onViewClick : undefined} className={cn('-mx-2 rounded-md px-2 py-1', editable && 'hover:bg-muted')}>
+      <div onClick={editable ? onViewClick : undefined} className={cn('-mx-2 rounded-md px-2 py-1', editable && 'cursor-text hover:bg-muted')}>
         {description ? <RichText html={description} loadAttachment={loadAttachment} /> : <Empty>No description</Empty>}
       </div>
     </div>

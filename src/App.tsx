@@ -13,7 +13,8 @@ import { loadColumnSettings, saveColumnSettings, type ColumnSettings } from './p
 import { emptyFilter } from './pages/backlog/backlog-filter.ts'
 import type { BacklogItem } from './pages/backlog/backlog-tree.ts'
 import { Backlog } from './pages/backlog/Backlog.tsx'
-import { BacklogFilterBar } from './pages/backlog/BacklogFilterBar.tsx'
+import { BacklogColumnsMenu } from './pages/backlog/BacklogColumnsMenu.tsx'
+import { BacklogFilterBar, BacklogFilterToggle } from './pages/backlog/BacklogFilterBar.tsx'
 import { ItemDialog } from './pages/backlog/ItemDialog.tsx'
 import { useMoveItem } from './pages/backlog/use-move-item.ts'
 import { SignIn } from './pages/sign-in/SignIn.tsx'
@@ -29,6 +30,7 @@ export default function App() {
   const [openItem, setOpenItem] = useState<BacklogItem>()
   // Filters are per visit and per team; columns are kept in the browser for all teams (D51).
   const [filter, setFilter] = useState(emptyFilter)
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [columnSettings, setColumnSettings] = useState(loadColumnSettings)
   const scrollContainer = useRef<HTMLDivElement>(null)
   const client = useMemo(() => createClient(tokens, { organization: connection.organization, ...team }), [team])
@@ -90,11 +92,23 @@ export default function App() {
           onSignOut={signOut}
         />
         <SidebarInset className="min-h-0 min-w-0 overflow-hidden border-t md:peer-data-[variant=inset]:mt-0 md:peer-data-[variant=inset]:rounded-lg md:peer-data-[variant=inset]:border">
-          <div className="flex h-11 shrink-0 items-center border-b border-border px-3">
-            <h1 className="font-medium">Backlog</h1>
+          <div className="flex h-11 shrink-0 items-center gap-1 border-b border-border px-3">
+            <h1 className="mr-auto font-medium">Backlog</h1>
+            {backlog.data && (
+              <>
+                <BacklogFilterToggle open={filtersOpen} filter={filter} onOpenChange={setFiltersOpen} />
+                <BacklogColumnsMenu columns={backlog.data.columns} settings={columnSettings} onChange={changeColumns} />
+              </>
+            )}
           </div>
           {backlog.data && (
-            <BacklogFilterBar tree={backlog.data.tree} types={backlog.data.types} filter={filter} onChange={setFilter} />
+            <BacklogFilterBar
+              tree={backlog.data.tree}
+              types={backlog.data.types}
+              filter={filter}
+              open={filtersOpen}
+              onChange={setFilter}
+            />
           )}
           <div ref={scrollContainer} className="min-h-0 flex-1 overflow-auto">
             {backlog.isPending && <p className="p-3 text-muted-foreground">Loading the backlog…</p>}

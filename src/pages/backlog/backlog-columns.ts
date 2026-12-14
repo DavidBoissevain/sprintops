@@ -18,7 +18,16 @@ export interface Column {
 export interface ColumnSettings {
   order: string[]
   shown: string[]
+  // Dragged widths in rem, by column id and `titleId`. A column without one
+  // keeps its catalogue width, and Title stays flexible (D57).
+  widths: Record<string, number>
 }
+
+// Title is not in the catalogue, but its width is kept under this id.
+export const titleId = 'title'
+
+// In rem.
+export const columnWidthLimits = { min: 3, titleMin: 12, max: 48 }
 
 const storageKey = 'sprintops.backlog-columns'
 
@@ -51,6 +60,7 @@ const columnIds = columnCatalogue('').map((column) => column.id)
 export const defaultColumnSettings: ColumnSettings = {
   order: columnIds,
   shown: ['state', 'assignedTo', 'effort', 'iteration', 'tags'],
+  widths: {},
 }
 
 // Drops the columns whose field the team's backlog types lack (D52). Effort takes
@@ -70,7 +80,9 @@ export function shownColumns(columns: Column[], settings: ColumnSettings) {
   const byId = new Map(columns.map((column) => [column.id, column]))
   return settings.order.flatMap((id) => {
     const column = byId.get(id)
-    return column && settings.shown.includes(id) ? [column] : []
+    if (!column || !settings.shown.includes(id)) return []
+    const width = settings.widths[id]
+    return [width === undefined ? column : { ...column, width }]
   })
 }
 
@@ -94,6 +106,31 @@ export function moveColumn(settings: ColumnSettings, id: string, targetId: strin
   return { ...settings, order }
 }
 
+// Clamped to the limits and rounded to a quarter rem.
+export function clampColumnWidth(id: string, width: number) {
+  const min = id === titleId ? columnWidthLimits.titleMin : columnWidthLimits.min
+  return Math.round(Math.min(columnWidthLimits.max, Math.max(min, width)) * 4) / 4
+}
+
+export function resizeColumn(settings: ColumnSettings, id: string, width: number): ColumnSettings {
+  return { ...settings, widths: { ...settings.widths, [id]: clampColumnWidth(id, width) } }
+}
+
+// Back to the catalogue width, or a flexible Title.
+export function resetColumnWidth(settings: ColumnSettings, id: string): ColumnSettings {
+  if (!(id in settings.widths)) return settings
+  return { ...settings, widths: Object.fromEntries(Object.entries(settings.widths).filter(([other]) => other !== id)) }
+}
+
+function parseWidths(saved: unknown): Record<string, number> {
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return {}
+  return Object.fromEntries(
+    Object.entries(saved)
+      .filter(([id, width]) => (id === titleId || columnIds.includes(id)) && typeof width === 'number' && Number.isFinite(width))
+      .map(([id, width]) => [id, clampColumnWidth(id, width as number)]),
+  )
+}
+
 // Unknown ids are dropped, and columns added to the catalogue later start hidden.
 export function parseColumnSettings(saved: unknown): ColumnSettings {
   if (!saved || typeof saved !== 'object' || !('order' in saved) || !('shown' in saved)) return defaultColumnSettings
@@ -105,6 +142,7 @@ export function parseColumnSettings(saved: unknown): ColumnSettings {
   return {
     order: [...savedOrder, ...columnIds.filter((id) => !savedOrder.includes(id))],
     shown: known(shown),
+    widths: parseWidths('widths' in saved ? saved.widths : undefined),
   }
 }
 
@@ -160,11 +198,15 @@ export function rollups(tree: BacklogNode[], effortField: string) {
   return result
 }
 
-export const isNumeric = (column: Column) => column.kind === 'number' || column.kind === 'id'
-
 // Left and right padding of a row, in rem.
 export const sidePadding = 0.75
 
-// The grid shared by the header and the rows: title, the columns, then the gear.
-export const gridTemplate = (columns: Column[]) =>
-  ['minmax(18rem, 1fr)', ...columns.map((column) => `${column.width}rem`), '2.5rem'].join(' ')
+// The grid shared by the header and the rows: title, the columns, then an empty
+// end track. A flexible Title takes the space left over; once Title has a width,
+// the end track takes it, so the rows still reach the right edge.
+export const gridTemplate = (columns: Column[], titleWidth?: number) =>
+  [
+    titleWidth === undefined ? 'minmax(18rem, 1fr)' : `${titleWidth}rem`,
+    ...columns.map((column) => `${column.width}rem`),
+    titleWidth === undefined ? '2.5rem' : 'minmax(2.5rem, 1fr)',
+  ].join(' ')

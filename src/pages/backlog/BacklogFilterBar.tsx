@@ -1,4 +1,4 @@
-import { ChevronDown, Search } from 'lucide-react'
+import { ChevronDown, ListFilter, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
@@ -12,8 +12,10 @@ import {
 } from '@/components/ui/command'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Toggle } from '@/components/ui/toggle'
 import { cn } from '@/lib/utils'
 import {
+  activeFilterCount,
   clearFacet,
   countItems,
   emptyFilter,
@@ -103,8 +105,32 @@ function FacetButton({ facet, tree, types, filter, onChange }: FilterProps & { f
   )
 }
 
-// Option A3: a row of filters under the Backlog bar, and a line saying what they do.
-export function BacklogFilterBar({ tree, types, filter, onChange }: FilterProps) {
+interface FilterToggleProps {
+  open: boolean
+  filter: BacklogFilter
+  onOpenChange: (open: boolean) => void
+}
+
+// In the Backlog bar: shows or hides the row of filters, and counts the filters in use.
+export function BacklogFilterToggle({ open, filter, onOpenChange }: FilterToggleProps) {
+  const count = activeFilterCount(filter)
+  return (
+    <Toggle size="sm" pressed={open} onPressedChange={onOpenChange} aria-expanded={open} className="text-muted-foreground">
+      <ListFilter />
+      Filter
+      {count > 0 && (
+        <span className="ml-0.5 rounded-full bg-primary px-1.5 text-[0.7rem] leading-4 font-medium text-primary-foreground tabular-nums">
+          {count}
+        </span>
+      )}
+    </Toggle>
+  )
+}
+
+// Option A3: a row of filters under the Backlog bar, shown with the Filter button,
+// and a line saying what they do. The line stays while filters are in use, even with
+// the row hidden, so the backlog is never filtered without saying so.
+export function BacklogFilterBar({ tree, types, filter, open, onChange }: FilterProps & { open: boolean }) {
   const filtering = isFiltering(filter)
   const summary = useMemo(
     () => (filtering ? { matches: filterRows(tree, filter).filter((row) => !row.context).length, total: countItems(tree) } : undefined),
@@ -113,27 +139,30 @@ export function BacklogFilterBar({ tree, types, filter, onChange }: FilterProps)
 
   return (
     <>
-      <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-border px-3 py-2">
-        <InputGroup className="h-7 w-52">
-          <InputGroupInput
-            value={filter.keyword}
-            placeholder="Filter by keyword"
-            aria-label="Filter by keyword or ID"
-            onChange={(event) => onChange({ ...filter, keyword: event.target.value })}
-          />
-          <InputGroupAddon>
-            <Search className="size-3.5" />
-          </InputGroupAddon>
-        </InputGroup>
-        {facets.map((facet) => (
-          <FacetButton key={facet} facet={facet} tree={tree} types={types} filter={filter} onChange={onChange} />
-        ))}
-        {filtering && (
-          <Button variant="ghost" size="sm" onClick={() => onChange(emptyFilter)}>
-            Clear
-          </Button>
-        )}
-      </div>
+      {open && (
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-border px-3 py-2">
+          <InputGroup className="h-7 w-52">
+            <InputGroupInput
+              autoFocus
+              value={filter.keyword}
+              placeholder="Filter by keyword"
+              aria-label="Filter by keyword or ID"
+              onChange={(event) => onChange({ ...filter, keyword: event.target.value })}
+            />
+            <InputGroupAddon>
+              <Search className="size-3.5" />
+            </InputGroupAddon>
+          </InputGroup>
+          {facets.map((facet) => (
+            <FacetButton key={facet} facet={facet} tree={tree} types={types} filter={filter} onChange={onChange} />
+          ))}
+          {filtering && (
+            <Button variant="ghost" size="sm" onClick={() => onChange(emptyFilter)}>
+              Clear
+            </Button>
+          )}
+        </div>
+      )}
       {summary && (
         <p role="status" className="shrink-0 border-b border-border bg-primary/5 px-3 py-1.5 text-xs">
           {summary.matches} of {summary.total} items match. Parents in grey show where they sit. Dragging is off while filtering.{' '}

@@ -1,15 +1,24 @@
 import { combine } from '@atlaskit/pragmatic-drag-and-drop/combine'
 import { monitorForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter'
 import { autoScrollForElements } from '@atlaskit/pragmatic-drag-and-drop-auto-scroll/element'
-import { useEffect, useEffectEvent, useMemo, useState, type CSSProperties, type RefObject } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import type { Input } from '@atlaskit/pragmatic-drag-and-drop/types'
-import { cn } from '@/lib/utils'
-import { gridTemplate, isNumeric, rollups, shownColumns, sidePadding, type Column, type ColumnSettings } from './backlog-columns.ts'
+import {
+  gridTemplate,
+  resetColumnWidth,
+  resizeColumn,
+  rollups,
+  shownColumns,
+  sidePadding,
+  titleId,
+  type Column,
+  type ColumnSettings,
+} from './backlog-columns.ts'
 import { filterRows, isFiltering, type BacklogFilter } from './backlog-filter.ts'
 import { isItemDrag, locate, resolveMove, type BacklogMove, type DropPosition } from './backlog-move.ts'
 import { descendantIds, visibleRows, type BacklogNode } from './backlog-tree.ts'
-import { BacklogColumnsMenu } from './BacklogColumnsMenu.tsx'
 import { BacklogRow, type RowDropData } from './BacklogRow.tsx'
+import { ColumnResizeHandle } from './ColumnResizeHandle.tsx'
 import { DragChip, type DraggedItem } from './DragChip.tsx'
 
 interface BacklogProps {
@@ -40,6 +49,7 @@ export function Backlog({
 }: BacklogProps) {
   const [expanded, setExpanded] = useState(new Set<number>())
   const [dragged, setDragged] = useState<DraggedItem>()
+  const grid = useRef<HTMLDivElement>(null)
   const filtering = isFiltering(filter)
   const rows = useMemo(() => (filtering ? filterRows(tree, filter) : visibleRows(tree, expanded)), [tree, expanded, filter, filtering])
   const dimmedIds = useMemo(() => new Set(dragged ? [dragged.node.id, ...descendantIds(dragged.node)] : []), [dragged])
@@ -48,6 +58,35 @@ export function Backlog({
     () => (shown.some((column) => column.rollup) ? rollups(tree, effortField) : undefined),
     [shown, tree, effortField],
   )
+
+  const titleWidth = settings.widths[titleId]
+
+  // Sets the grid directly while dragging, because re-rendering every row on
+  // every pointer move would make the drag lag. The saved settings take over on release.
+  function previewWidth(id: string, width: number) {
+    if (!grid.current) return
+    const columns = shown.map((column) => (column.id === id ? { ...column, width } : column))
+    grid.current.style.setProperty('--backlog-grid', gridTemplate(columns, id === titleId ? width : titleWidth))
+    grid.current.toggleAttribute('data-column-resizing', true)
+  }
+
+  function commitWidth(id: string, width: number) {
+    grid.current?.removeAttribute('data-column-resizing')
+    onSettingsChange(resizeColumn(settings, id, width))
+  }
+
+  function resizeHandle(id: string, label: string, width?: number) {
+    return (
+      <ColumnResizeHandle
+        id={id}
+        label={label}
+        width={width}
+        onPreview={(next) => previewWidth(id, next)}
+        onCommit={(next) => commitWidth(id, next)}
+        onReset={() => onSettingsChange(resetColumnWidth(settings, id))}
+      />
+    )
+  }
 
   function toggle(id: number) {
     setExpanded((current) => {
@@ -94,33 +133,33 @@ export function Backlog({
 
   return (
     <div
+      ref={grid}
       role="treegrid"
       aria-label="Backlog"
       aria-readonly
-      className="min-w-fit"
-      style={{ '--backlog-grid': gridTemplate(shown) } as CSSProperties}
+      className="min-w-fit data-column-resizing:cursor-col-resize data-column-resizing:select-none"
+      style={{ '--backlog-grid': gridTemplate(shown, titleWidth) } as CSSProperties}
     >
       <div role="rowgroup" className="sticky top-0 z-10 bg-background">
         <div
           role="row"
           className="grid h-8 grid-cols-(--backlog-grid) items-center border-b border-border text-xs font-medium text-muted-foreground"
         >
-          <div role="columnheader" style={{ paddingLeft: `${sidePadding}rem` }}>
-            Title
+          <div role="columnheader" className="relative flex h-full min-w-0 items-center pr-2" style={{ paddingLeft: `${sidePadding}rem` }}>
+            <span className="truncate">Title</span>
+            {resizeHandle(titleId, 'Title', titleWidth)}
           </div>
           {shown.map((column) => (
             <div
               key={column.id}
               role="columnheader"
-              className={cn('truncate px-2', isNumeric(column) && 'text-right')}
+              className="relative flex h-full min-w-0 items-center px-2"
               title={column.label}
             >
-              {column.label}
+              <span className="truncate">{column.label}</span>
+              {resizeHandle(column.id, column.label, settings.widths[column.id])}
             </div>
           ))}
-          <div className="flex justify-center">
-            <BacklogColumnsMenu columns={columns} settings={settings} onChange={onSettingsChange} />
-          </div>
         </div>
       </div>
       <ul role="rowgroup" className="py-1">

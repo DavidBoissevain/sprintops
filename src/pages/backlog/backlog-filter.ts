@@ -33,8 +33,11 @@ const noneLabels: Record<Facet, string> = {
   areaPath: 'No area',
 }
 
-export const isFiltering = (filter: BacklogFilter) =>
-  filter.keyword.trim() !== '' || Object.values(filter.selected).some((values) => values.length > 0)
+export const isFiltering = (filter: BacklogFilter) => activeFilterCount(filter) > 0
+
+// The keyword and each field with values picked count as one filter each.
+export const activeFilterCount = (filter: BacklogFilter) =>
+  (filter.keyword.trim() === '' ? 0 : 1) + Object.values(filter.selected).filter((values) => values.length > 0).length
 
 export function splitTags(value: unknown) {
   return typeof value === 'string'

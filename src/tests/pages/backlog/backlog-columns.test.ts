@@ -3,10 +3,14 @@ import {
   availableColumns,
   columnCatalogue,
   defaultColumnSettings,
+  gridTemplate,
   moveColumn,
   parseColumnSettings,
+  resetColumnWidth,
+  resizeColumn,
   rollups,
   shownColumns,
+  titleId,
   toggleColumn,
 } from '../../../pages/backlog/backlog-columns.ts'
 import { buildTree, type BacklogItem } from '../../../pages/backlog/backlog-tree.ts'
@@ -71,14 +75,65 @@ describe('column settings', () => {
     expect(parsed.shown).toEqual(['tags'])
   })
 
+  it('keeps the columns of settings saved before widths existed', () => {
+    const parsed = parseColumnSettings({ order: ['tags', 'state'], shown: ['state'] })
+
+    expect(parsed.shown).toEqual(['state'])
+    expect(parsed.order.slice(0, 2)).toEqual(['tags', 'state'])
+    expect(parsed.widths).toEqual({})
+  })
+
+  it('keeps known widths, clamped, and drops the rest', () => {
+    const parsed = parseColumnSettings({
+      order: [],
+      shown: [],
+      widths: { state: 9.1, tags: 1, title: 100, gone: 8, effort: 'wide', id: Number.NaN },
+    })
+
+    expect(parsed.widths).toEqual({ state: 9, tags: 3, title: 48 })
+    expect(parseColumnSettings({ order: [], shown: [], widths: [4] }).widths).toEqual({})
+  })
+
   it('toggles and moves columns', () => {
-    const settings = { order: ['state', 'assignedTo', 'effort'], shown: ['state'] }
+    const settings = { order: ['state', 'assignedTo', 'effort'], shown: ['state'], widths: {} }
 
     expect(toggleColumn(settings, 'effort').shown).toEqual(['state', 'effort'])
     expect(toggleColumn(settings, 'state').shown).toEqual([])
     expect(moveColumn(settings, 'effort', 'state', 'top').order).toEqual(['effort', 'state', 'assignedTo'])
     expect(moveColumn(settings, 'state', 'effort', 'bottom').order).toEqual(['assignedTo', 'effort', 'state'])
     expect(moveColumn(settings, 'state', 'state', 'top')).toBe(settings)
+  })
+})
+
+describe('column widths', () => {
+  const settings = { order: ['state', 'effort'], shown: ['state', 'effort'], widths: {} }
+  const columns = availableColumns(columnCatalogue(effort), names([...systemFields, effort], [[effort, 'Effort']]))
+
+  it('clamps and rounds resized widths', () => {
+    expect(resizeColumn(settings, 'state', 12.3).widths).toEqual({ state: 12.25 })
+    expect(resizeColumn(settings, 'state', 1).widths).toEqual({ state: 3 })
+    expect(resizeColumn(settings, titleId, 5).widths).toEqual({ title: 12 })
+    expect(resizeColumn(settings, 'state', 99).widths).toEqual({ state: 48 })
+  })
+
+  it('resets one width', () => {
+    const resized = resizeColumn(resizeColumn(settings, 'state', 12), titleId, 30)
+
+    expect(resetColumnWidth(resized, 'state').widths).toEqual({ title: 30 })
+    expect(resetColumnWidth(settings, 'state')).toBe(settings)
+  })
+
+  it('draws saved widths and the catalogue width otherwise', () => {
+    const shown = shownColumns(columns, resizeColumn(settings, 'state', 12))
+
+    expect(shown.map((column) => column.width)).toEqual([12, 5])
+  })
+
+  it('keeps Title flexible until it has a width', () => {
+    const shown = shownColumns(columns, settings)
+
+    expect(gridTemplate(shown)).toBe('minmax(18rem, 1fr) 8rem 5rem 2.5rem')
+    expect(gridTemplate(shown, 30)).toBe('30rem 8rem 5rem minmax(2.5rem, 1fr)')
   })
 })
 
