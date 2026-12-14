@@ -109,7 +109,7 @@ describe('moveItem', () => {
   it('makes one call when the parent stays the same', async () => {
     const { client, calls } = fakeClient()
 
-    await moveItem(client, { id: 1, fromParent: 5, toParent: 5, previousId: 2, nextId: 3 })
+    await moveItem(client, { items: [{ id: 1, fromParent: 5 }], toParent: 5, previousId: 2, nextId: 3 })
 
     expect(calls).toEqual(['order'])
     expect(client.reorder).toHaveBeenCalledWith({ ids: [1], parentId: 5, previousId: 2, nextId: 3 })
@@ -118,15 +118,25 @@ describe('moveItem', () => {
   it('reorders Epics with parent 0', async () => {
     const { client } = fakeClient()
 
-    await moveItem(client, { id: 1, previousId: 2, nextId: 0 })
+    await moveItem(client, { items: [{ id: 1 }], previousId: 2, nextId: 0 })
 
     expect(client.reorder).toHaveBeenCalledWith({ ids: [1], parentId: 0, previousId: 2, nextId: 0 })
+  })
+
+  it('moves several items with a link change for each new parent, then one reorder', async () => {
+    const { client, calls } = fakeClient([parentRelation(5)])
+
+    await moveItem(client, { items: [{ id: 1, fromParent: 6 }, { id: 2, fromParent: 5 }, { id: 3, fromParent: 5 }], toParent: 6, previousId: 4, nextId: 0 })
+
+    expect(calls).toEqual(['read', 'link', 'read', 'link', 'order'])
+    expect(client.updateWorkItem.mock.calls.map(([id]) => id)).toEqual([2, 3])
+    expect(client.reorder).toHaveBeenCalledWith({ ids: [1, 2, 3], parentId: 6, previousId: 4, nextId: 0 })
   })
 
   it('swaps the parent link in one patch, then sets the order', async () => {
     const { client, calls } = fakeClient([childRelation, parentRelation(5)])
 
-    await moveItem(client, { id: 1, fromParent: 5, toParent: 6, previousId: 2, nextId: 0 })
+    await moveItem(client, { items: [{ id: 1, fromParent: 5 }], toParent: 6, previousId: 2, nextId: 0 })
 
     expect(calls).toEqual(['read', 'link', 'order'])
     expect(client.updateWorkItem).toHaveBeenCalledWith(1, [
@@ -140,7 +150,7 @@ describe('moveItem', () => {
   it('removes no link from an item without a parent', async () => {
     const { client } = fakeClient([childRelation])
 
-    await moveItem(client, { id: 1, toParent: 6, previousId: 0, nextId: 0 })
+    await moveItem(client, { items: [{ id: 1 }], toParent: 6, previousId: 0, nextId: 0 })
 
     expect(client.updateWorkItem).toHaveBeenCalledWith(1, [
       { op: 'test', path: '/rev', value: 4 },
@@ -151,7 +161,7 @@ describe('moveItem', () => {
   it('replaces the link to a closed parent', async () => {
     const { client } = fakeClient([parentRelation(99)])
 
-    await moveItem(client, { id: 1, fromParent: 99, toParent: 6, previousId: 0, nextId: 0 })
+    await moveItem(client, { items: [{ id: 1, fromParent: 99 }], toParent: 6, previousId: 0, nextId: 0 })
 
     expect(client.updateWorkItem).toHaveBeenCalledWith(1, expect.arrayContaining([{ op: 'remove', path: '/relations/0' }]))
   })
@@ -159,7 +169,7 @@ describe('moveItem', () => {
   it('writes nothing when someone else changed the parent', async () => {
     const { client, calls } = fakeClient([parentRelation(8)])
 
-    await expect(moveItem(client, { id: 1, fromParent: 5, toParent: 6, previousId: 0, nextId: 0 })).rejects.toBeInstanceOf(MoveConflictError)
+    await expect(moveItem(client, { items: [{ id: 1, fromParent: 5 }], toParent: 6, previousId: 0, nextId: 0 })).rejects.toBeInstanceOf(MoveConflictError)
 
     expect(calls).toEqual(['read'])
   })
@@ -168,7 +178,7 @@ describe('moveItem', () => {
     const { client, calls } = fakeClient([parentRelation(5)])
     client.workItem.mockRejectedValueOnce(new TypeError('Failed to fetch'))
 
-    await moveItem(client, { id: 1, fromParent: 5, toParent: 6, previousId: 0, nextId: 0 })
+    await moveItem(client, { items: [{ id: 1, fromParent: 5 }], toParent: 6, previousId: 0, nextId: 0 })
 
     expect(client.workItem).toHaveBeenCalledTimes(2)
     expect(calls).toEqual(['read', 'link', 'order'])
@@ -178,7 +188,7 @@ describe('moveItem', () => {
     const { client } = fakeClient([parentRelation(5)])
     client.workItem.mockRejectedValueOnce(new Error('rejected'))
 
-    await expect(moveItem(client, { id: 1, fromParent: 5, toParent: 6, previousId: 0, nextId: 0 })).rejects.toThrow('rejected')
+    await expect(moveItem(client, { items: [{ id: 1, fromParent: 5 }], toParent: 6, previousId: 0, nextId: 0 })).rejects.toThrow('rejected')
 
     expect(client.workItem).toHaveBeenCalledTimes(1)
   })
@@ -187,7 +197,7 @@ describe('moveItem', () => {
     const { client } = fakeClient([parentRelation(5)])
     client.updateWorkItem.mockRejectedValueOnce(new TypeError('Failed to fetch'))
 
-    await expect(moveItem(client, { id: 1, fromParent: 5, toParent: 6, previousId: 0, nextId: 0 })).rejects.toThrow(TypeError)
+    await expect(moveItem(client, { items: [{ id: 1, fromParent: 5 }], toParent: 6, previousId: 0, nextId: 0 })).rejects.toThrow(TypeError)
 
     expect(client.updateWorkItem).toHaveBeenCalledTimes(1)
     expect(client.reorder).not.toHaveBeenCalled()
@@ -197,7 +207,7 @@ describe('moveItem', () => {
     const { client } = fakeClient([parentRelation(5)])
     client.updateWorkItem.mockRejectedValueOnce(new Error('rejected'))
 
-    await expect(moveItem(client, { id: 1, fromParent: 5, toParent: 6, previousId: 0, nextId: 0 })).rejects.toThrow('rejected')
+    await expect(moveItem(client, { items: [{ id: 1, fromParent: 5 }], toParent: 6, previousId: 0, nextId: 0 })).rejects.toThrow('rejected')
 
     expect(client.reorder).not.toHaveBeenCalled()
   })

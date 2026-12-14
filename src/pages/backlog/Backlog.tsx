@@ -15,7 +15,8 @@ import {
   type ColumnSettings,
 } from './backlog-columns.ts'
 import { filterRows, isFiltering, type BacklogFilter } from './backlog-filter.ts'
-import { isItemDrag, locate, resolveMove, type BacklogMove, type DropPosition } from './backlog-move.ts'
+import { isItemDrag, itemDragData, locate, resolveMove, type BacklogMove, type DropPosition, type ItemDragData } from './backlog-move.ts'
+import { dragSelection, emptySelection, keepVisible, selectRow, type SelectMode } from './backlog-selection.ts'
 import { descendantIds, visibleRows, type BacklogNode } from './backlog-tree.ts'
 import { BacklogRow, type RowDropData } from './BacklogRow.tsx'
 import { ColumnResizeHandle } from './ColumnResizeHandle.tsx'
@@ -52,7 +53,15 @@ export function Backlog({
   const grid = useRef<HTMLDivElement>(null)
   const filtering = isFiltering(filter)
   const rows = useMemo(() => (filtering ? filterRows(tree, filter) : visibleRows(tree, expanded)), [tree, expanded, filter, filtering])
-  const dimmedIds = useMemo(() => new Set(dragged ? [dragged.node.id, ...descendantIds(dragged.node)] : []), [dragged])
+  const visibleIds = useMemo(() => rows.map(({ node }) => node.id), [rows])
+  const [selection, setSelection] = useState(emptySelection)
+  const [selectionRows, setSelectionRows] = useState(visibleIds)
+  // Adjusted while rendering, not in an effect, so a hidden row never shows as selected.
+  if (selectionRows !== visibleIds) {
+    setSelectionRows(visibleIds)
+    setSelection(keepVisible(selection, visibleIds))
+  }
+  const dimmedIds = useMemo(() => new Set(dragged?.nodes.flatMap((node) => [node.id, ...descendantIds(node)])), [dragged])
   const shown = useMemo(() => shownColumns(columns, settings), [columns, settings])
   const rollupById = useMemo(
     () => (shown.some((column) => column.rollup) ? rollups(tree, effortField) : undefined),
@@ -100,13 +109,21 @@ export function Backlog({
     setExpanded((current) => new Set(current).add(id))
   }
 
-  const startDrag = useEffectEvent((id: number, input: Input) => {
-    const found = locate(tree, id)
-    if (found) setDragged({ node: found.node, input })
+  function select(id: number, mode: SelectMode) {
+    setSelection((current) => selectRow(current, visibleIds, id, mode))
+  }
+
+  const dragRows = (id: number) => dragSelection(rows, types, selection, id)
+
+  // Grabbing a row outside the selection selects just that row, which is the one that moves.
+  const startDrag = useEffectEvent(({ id, rows: moving }: ItemDragData, input: Input) => {
+    if (!selection.ids.has(id)) select(id, 'only')
+    const nodes = moving.flatMap((row) => locate(tree, row.id)?.node ?? [])
+    if (nodes.length > 0) setDragged({ nodes, input })
   })
 
-  const drop = useEffectEvent((id: number, targetId: number, position: DropPosition) => {
-    const move = resolveMove(tree, id, targetId, position)
+  const drop = useEffectEvent((ids: number[], targetId: number, position: DropPosition) => {
+    const move = resolveMove(tree, ids, targetId, position)
     if (!move) return
     if (position === 'inside') expand(targetId)
     onMove(move)
@@ -118,13 +135,13 @@ export function Backlog({
     return combine(
       monitorForElements({
         canMonitor: ({ source }) => isItemDrag(source.data),
-        onDragStart: ({ source, location }) => startDrag(source.data.id as number, location.current.input),
+        onDragStart: ({ source, location }) => startDrag(itemDragData(source.data), location.current.input),
         onDrop: ({ source, location }) => {
           setDragged(undefined)
           const target = location.current.dropTargets[0]
           if (!target) return
           const { id, position } = target.data as unknown as RowDropData
-          drop(source.data.id as number, id, position)
+          drop(itemDragData(source.data).rows.map((row) => row.id), id, position)
         },
       }),
       autoScrollForElements({ element: scrollContainer.current, canScroll: ({ source }) => isItemDrag(source.data) }),
@@ -137,6 +154,7 @@ export function Backlog({
       role="treegrid"
       aria-label="Backlog"
       aria-readonly
+      aria-multiselectable
       className="min-w-fit data-column-resizing:cursor-col-resize data-column-resizing:select-none"
       style={{ '--backlog-grid': gridTemplate(shown, titleWidth) } as CSSProperties}
     >
@@ -173,11 +191,14 @@ export function Backlog({
             rollup={rollupById?.get(node.id)}
             isExpanded={filtering ? (rows[index + 1]?.depth ?? -1) > depth : expanded.has(node.id)}
             isDimmed={dimmedIds.has(node.id)}
+            isSelected={selection.ids.has(node.id)}
             isContext={context ?? false}
             isFiltering={filtering}
             onToggle={toggle}
             onExpand={expand}
+            onSelect={select}
             onOpen={onOpen}
+            dragRows={dragRows}
           />
         ))}
       </ul>

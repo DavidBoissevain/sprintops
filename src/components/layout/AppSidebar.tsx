@@ -1,4 +1,4 @@
-import { ListTree, LogOut } from 'lucide-react'
+import { LogOut } from 'lucide-react'
 import {
   Sidebar,
   SidebarContent,
@@ -10,6 +10,7 @@ import {
   SidebarMenuItem,
 } from '@/components/ui/sidebar'
 import type { TeamRef, TeamsClient } from '../../lib/teams.ts'
+import { BacklogIcon } from './BacklogIcon.tsx'
 import { SidebarResizeRail } from './SidebarResizeRail.tsx'
 import { TeamSwitcher } from './TeamSwitcher.tsx'
 
@@ -37,7 +38,7 @@ export function AppSidebar({ client, team, onTeamChange, width, onWidthChange, o
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton isActive tooltip="Backlog" render={<a href="/" />}>
-                <ListTree />
+                <BacklogIcon />
                 <span>Backlog</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
