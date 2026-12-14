@@ -21,9 +21,10 @@ export function useMoveItem(client: MoveClient & Pick<AzureDevOpsClient, 'teamKe
       await queryClient.cancelQueries({ queryKey: backlogKey })
       queryClient.setQueryData<Backlog>(backlogKey, (backlog) => backlog && { ...backlog, tree: applyMove(backlog.tree, move) })
     },
-    onError: (error) => {
+    onError: (error, move) => {
       const reason = error instanceof MoveConflictError ? `${error.message}. ` : ''
-      toasts.add({ title: 'Could not move the item', description: `${reason}Reloading the backlog to show what was saved.` })
+      const title = move.items.length > 1 ? 'Could not move the items' : 'Could not move the item'
+      toasts.add({ title, description: `${reason}Reloading the backlog to show what was saved.` })
     },
     onSettled: () => {
       if (queryClient.isMutating({ mutationKey }) > 1) return undefined

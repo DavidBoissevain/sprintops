@@ -3,10 +3,11 @@ import { draggable, dropTargetForElements } from '@atlaskit/pragmatic-drag-and-d
 import { disableNativeDragPreview } from '@atlaskit/pragmatic-drag-and-drop/element/disable-native-drag-preview'
 import { attachClosestEdge, extractClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge'
 import { ChevronRight } from 'lucide-react'
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type MouseEvent } from 'react'
 import { cn } from '@/lib/utils'
 import { sidePadding, type Column, type Rollup } from './backlog-columns.ts'
-import { dropKind, isItemDrag, itemDragKind, type DragRow, type DropPosition } from './backlog-move.ts'
+import { dropKind, isItemDrag, itemDragData, itemDragKind, type DragRow, type DropPosition, type ItemDragData } from './backlog-move.ts'
+import type { SelectMode } from './backlog-selection.ts'
 import type { BacklogNode } from './backlog-tree.ts'
 import { BacklogCell } from './BacklogCell.tsx'
 import { TypeIcon } from './BacklogIcons.tsx'
@@ -19,6 +20,14 @@ export interface RowDropData {
   position: DropPosition
 }
 
+const hasModifier = (event: MouseEvent) => event.shiftKey || event.ctrlKey || event.metaKey
+
+function selectMode(event: MouseEvent): SelectMode {
+  if (event.shiftKey) return 'range'
+  if (event.ctrlKey || event.metaKey) return 'toggle'
+  return 'only'
+}
+
 interface BacklogRowProps {
   node: BacklogNode
   depth: number
@@ -27,6 +36,7 @@ interface BacklogRowProps {
   rollup?: Rollup
   isExpanded: boolean
   isDimmed: boolean
+  isSelected: boolean
   // Shown only because a descendant matches the filter.
   isContext: boolean
   // While filtering, rows don't drag or toggle (D49), and `isExpanded` says
@@ -34,7 +44,10 @@ interface BacklogRowProps {
   isFiltering: boolean
   onToggle: (id: number) => void
   onExpand: (id: number) => void
+  onSelect: (id: number, mode: SelectMode) => void
   onOpen: (item: BacklogNode) => void
+  // The rows a drag from this row would move, or undefined when the selection can't be dragged.
+  dragRows: (id: number) => DragRow[] | undefined
 }
 
 export function BacklogRow({
@@ -45,11 +58,14 @@ export function BacklogRow({
   rollup,
   isExpanded,
   isDimmed,
+  isSelected,
   isContext,
   isFiltering,
   onToggle,
   onExpand,
+  onSelect,
   onOpen,
+  dragRows,
 }: BacklogRowProps) {
   const element = useRef<HTMLLIElement>(null)
   const [position, setPosition] = useState<DropPosition>()
@@ -58,26 +74,31 @@ export function BacklogRow({
   const hasChildren = isFiltering ? isExpanded : node.children.length > 0
   const inset = `${sidePadding + depth * indentPerLevel}rem`
   const expandOnHover = useEffectEvent(() => onExpand(id))
+  // Read when a drag starts, so a change of selection doesn't set the row up again.
+  const draggedRows = useEffectEvent(() => dragRows(id))
 
   useEffect(() => {
     if (!element.current) return undefined
     const row: DragRow = { id, type, parent, depth }
     const accepts = (data: Record<string | symbol, unknown>) =>
-      !isFiltering && isItemDrag(data) && dropKind(data as unknown as DragRow, row, types) !== undefined
+      !isFiltering && isItemDrag(data) && dropKind(itemDragData(data).rows, row, types) !== undefined
     let openTimer: ReturnType<typeof setTimeout> | undefined
 
     return combine(
       draggable({
         element: element.current,
-        canDrag: () => !isFiltering,
-        getInitialData: () => ({ kind: itemDragKind, ...row }),
+        canDrag: () => !isFiltering && draggedRows() !== undefined,
+        getInitialData: () => {
+          const data: ItemDragData = { kind: itemDragKind, id, rows: draggedRows() ?? [] }
+          return { ...data }
+        },
         onGenerateDragPreview: ({ nativeSetDragImage }) => disableNativeDragPreview({ nativeSetDragImage }),
       }),
       dropTargetForElements({
         element: element.current,
         canDrop: ({ source }) => accepts(source.data),
         getData: ({ source, input, element }) => {
-          if (dropKind(source.data as unknown as DragRow, row, types) === 'inside') return { id, position: 'inside' }
+          if (dropKind(itemDragData(source.data).rows, row, types) === 'inside') return { id, position: 'inside' }
           // "Below" an open row would land between it and its own children.
           const allowedEdges = isExpanded && hasChildren ? (['top'] as const) : (['top', 'bottom'] as const)
           const edge = extractClosestEdge(attachClosestEdge({}, { element, input, allowedEdges: [...allowedEdges] }))
@@ -108,12 +129,17 @@ export function BacklogRow({
       role="row"
       aria-level={depth + 1}
       aria-expanded={hasChildren ? isExpanded : undefined}
+      aria-selected={isSelected}
       className={cn(
         'relative grid h-8.5 cursor-default grid-cols-(--backlog-grid) items-center hover:bg-accent',
+        isSelected && 'bg-accent',
         isDimmed && 'opacity-50',
         isContext && 'text-muted-foreground [&_svg]:opacity-60',
         position === 'inside' && 'bg-accent ring-1 ring-primary ring-inset',
       )}
+      // Without this, Shift+click would also select text between the two rows.
+      onMouseDown={(event) => event.shiftKey && event.preventDefault()}
+      onClick={(event) => onSelect(id, selectMode(event))}
     >
       {(position === 'above' || position === 'below') && (
         <span
@@ -129,7 +155,10 @@ export function BacklogRow({
             aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${title}`}
             disabled={isFiltering}
             className="flex size-7 shrink-0 items-center justify-center rounded text-muted-foreground not-disabled:hover:bg-foreground/10 not-disabled:hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            onClick={() => onToggle(id)}
+            onClick={(event) => {
+              event.stopPropagation()
+              onToggle(id)
+            }}
           >
             <ChevronRight className={cn('size-4.5', isExpanded && 'rotate-90')} />
           </button>
@@ -137,7 +166,8 @@ export function BacklogRow({
           <span className="size-7 shrink-0" />
         )}
         <TypeIcon type={type} />
-        {/* Only the text opens the item: the rest of the row stays a drag area. */}
+        {/* Only the text opens the item: the rest of the row drags and selects.
+            With Shift or Ctrl held, the text selects too. */}
         <span className="flex min-w-0 flex-1">
           <button
             type="button"
@@ -145,7 +175,11 @@ export function BacklogRow({
               '-mx-1 -my-px min-w-0 truncate rounded-md px-1 py-px text-left ring-inset transition-colors hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
               depth === 0 && 'font-medium',
             )}
-            onClick={() => onOpen(node)}
+            onClick={(event) => {
+              if (hasModifier(event)) return
+              event.stopPropagation()
+              onOpen(node)
+            }}
           >
             {title}
           </button>

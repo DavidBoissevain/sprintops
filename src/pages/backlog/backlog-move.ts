@@ -9,9 +9,9 @@ export interface DragRow {
 
 export type DropPosition = 'above' | 'below' | 'inside'
 
+// Several items move as one block, in the order given, so they all share a level.
 export interface BacklogMove {
-  id: number
-  fromParent?: number
+  items: { id: number; fromParent?: number }[]
   toParent?: number
   // Azure DevOps reads 0 as the start or end of the list.
   previousId: number
@@ -19,16 +19,18 @@ export interface BacklogMove {
 }
 
 // A same-level row takes a line above or below it, and a row one level up takes
-// the item inside. This also rules out dropping an item inside itself.
+// the items inside. This also rules out dropping an item inside itself.
 // Orphans have no parent to order within, so only Epics reorder at the top level.
-export function dropKind(source: DragRow, target: DragRow, types: string[]) {
-  if (source.id === target.id) return undefined
+// `sources` are the dragged rows, all of one level.
+export function dropKind(sources: DragRow[], target: DragRow, types: string[]) {
+  const [first] = sources
+  if (!first || sources.some(({ id }) => id === target.id)) return undefined
 
-  const level = types.indexOf(source.type)
+  const level = types.indexOf(first.type)
   const targetLevel = types.indexOf(target.type)
 
   if (targetLevel === level) return level === 0 || target.depth > 0 ? 'edge' : undefined
-  return targetLevel === level - 1 && target.id !== source.parent ? 'inside' : undefined
+  return targetLevel === level - 1 && sources.some(({ parent }) => parent !== target.id) ? 'inside' : undefined
 }
 
 export function locate(nodes: BacklogNode[], id: number, parent?: BacklogNode): { node: BacklogNode; siblings: BacklogNode[]; parent?: BacklogNode } | undefined {
@@ -40,32 +42,35 @@ export function locate(nodes: BacklogNode[], id: number, parent?: BacklogNode): 
   return undefined
 }
 
-// Returns nothing when the drop would leave the item where it is.
-export function resolveMove(tree: BacklogNode[], id: number, targetId: number, position: DropPosition) {
-  const moved = locate(tree, id)
+// `ids` are the moved items in list order. Returns nothing when the drop would leave them where they are.
+export function resolveMove(tree: BacklogNode[], ids: number[], targetId: number, position: DropPosition) {
+  const moved = ids.map((id) => locate(tree, id))
   const target = locate(tree, targetId)
-  if (!moved || !target) return undefined
+  const [first] = moved
+  if (!first || !target || moved.some((found) => !found)) return undefined
 
+  const movedIds = new Set(ids)
   const toParent = position === 'inside' ? target.node : target.parent
-  const siblings = (position === 'inside' ? target.node.children : target.siblings).filter(({ type }) => type === moved.node.type)
-  const others = siblings.filter((node) => node.id !== id)
+  const siblings = (position === 'inside' ? target.node.children : target.siblings).filter(({ type }) => type === first.node.type)
+  const others = siblings.filter((node) => !movedIds.has(node.id))
 
   let insertAt = others.length
   if (position !== 'inside') {
     const targetIndex = others.findIndex((node) => node.id === targetId)
+    if (targetIndex === -1) return undefined
     insertAt = position === 'above' ? targetIndex : targetIndex + 1
   }
 
   const previous = others[insertAt - 1]
   const next = others[insertAt]
 
-  const currentIndex = siblings.findIndex((node) => node.id === id)
-  const unmoved = toParent?.id === moved.parent?.id && currentIndex === insertAt
+  const after = [...others.slice(0, insertAt).map(({ id }) => id), ...ids, ...others.slice(insertAt).map(({ id }) => id)]
+  const sameParent = moved.every((found) => found?.parent?.id === toParent?.id)
+  const unmoved = sameParent && after.length === siblings.length && after.every((id, index) => siblings[index]?.id === id)
   if (unmoved) return undefined
 
   const move: BacklogMove = {
-    id,
-    fromParent: moved.node.parent,
+    items: moved.flatMap((found) => (found ? [{ id: found.node.id, fromParent: found.node.parent }] : [])),
     toParent: toParent?.id,
     previousId: previous?.id ?? 0,
     nextId: next?.id ?? 0,
@@ -73,30 +78,32 @@ export function resolveMove(tree: BacklogNode[], id: number, targetId: number, p
   return move
 }
 
-function without(nodes: BacklogNode[], id: number): BacklogNode[] {
-  return nodes.filter((node) => node.id !== id).map((node) => ({ ...node, children: without(node.children, id) }))
+function without(nodes: BacklogNode[], ids: ReadonlySet<number>): BacklogNode[] {
+  return nodes.filter((node) => !ids.has(node.id)).map((node) => ({ ...node, children: without(node.children, ids) }))
 }
 
-function placed(nodes: BacklogNode[], node: BacklogNode, { previousId, nextId }: BacklogMove) {
+function placed(nodes: BacklogNode[], moved: BacklogNode[], { previousId, nextId }: BacklogMove) {
   const previousIndex = nodes.findIndex(({ id }) => id === previousId)
   const nextIndex = nodes.findIndex(({ id }) => id === nextId)
   const insertAt = previousIndex >= 0 ? previousIndex + 1 : nextIndex >= 0 ? nextIndex : nodes.length
-  return [...nodes.slice(0, insertAt), node, ...nodes.slice(insertAt)]
+  return [...nodes.slice(0, insertAt), ...moved, ...nodes.slice(insertAt)]
 }
 
 // The tree as it should look once the move has been saved.
 export function applyMove(tree: BacklogNode[], move: BacklogMove) {
-  const moved = locate(tree, move.id)
-  if (!moved) return tree
+  const moved = move.items.flatMap(({ id }) => {
+    const found = locate(tree, id)
+    return found ? [{ ...found.node, parent: move.toParent }] : []
+  })
+  if (moved.length === 0) return tree
 
-  const node = { ...moved.node, parent: move.toParent }
-  const remaining = without(tree, move.id)
-  if (move.toParent === undefined) return placed(remaining, node, move)
+  const remaining = without(tree, new Set(moved.map(({ id }) => id)))
+  if (move.toParent === undefined) return placed(remaining, moved, move)
 
   function insert(nodes: BacklogNode[]): BacklogNode[] {
     return nodes.map((parent) => ({
       ...parent,
-      children: parent.id === move.toParent ? placed(parent.children, node, move) : insert(parent.children),
+      children: parent.id === move.toParent ? placed(parent.children, moved, move) : insert(parent.children),
     }))
   }
   return insert(remaining)
@@ -105,3 +112,12 @@ export function applyMove(tree: BacklogNode[], move: BacklogMove) {
 // Tags backlog item drags, so other drags (such as the columns menu) pass by.
 export const itemDragKind = 'backlog-item'
 export const isItemDrag = (data: Record<string | symbol, unknown>) => data.kind === itemDragKind
+
+// `id` is the row the drag started on, and `rows` are the items that move.
+export interface ItemDragData {
+  kind: typeof itemDragKind
+  id: number
+  rows: DragRow[]
+}
+
+export const itemDragData = (data: Record<string | symbol, unknown>) => data as unknown as ItemDragData

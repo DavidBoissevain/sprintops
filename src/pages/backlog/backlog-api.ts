@@ -117,8 +117,11 @@ async function changeParent(client: MoveClient, id: number, fromParent: number |
 
 export type MoveClient = Pick<AzureDevOpsClient, 'workItem' | 'workItemUrl' | 'updateWorkItem' | 'reorder'>
 
-// The link comes first, as in Azure DevOps' own drag, so the order is set under the new parent.
-export async function moveItem(client: MoveClient, { id, fromParent, toParent, previousId, nextId }: BacklogMove) {
-  if (toParent !== undefined && toParent !== fromParent) await changeParent(client, id, fromParent, toParent)
-  await client.reorder({ ids: [id], parentId: toParent ?? 0, previousId, nextId })
+// The links come first, as in Azure DevOps' own drag, so the order is set under the new parent.
+// Every item gets its own link write, then one reorder places them all together.
+export async function moveItem(client: MoveClient, { items, toParent, previousId, nextId }: BacklogMove) {
+  for (const { id, fromParent } of items) {
+    if (toParent !== undefined && toParent !== fromParent) await changeParent(client, id, fromParent, toParent)
+  }
+  await client.reorder({ ids: items.map(({ id }) => id), parentId: toParent ?? 0, previousId, nextId })
 }
