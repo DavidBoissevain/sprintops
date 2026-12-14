@@ -3,7 +3,7 @@ import { draggable, dropTargetForElements, monitorForElements } from '@atlaskit/
 import { pointerOutsideOfPreview } from '@atlaskit/pragmatic-drag-and-drop/element/pointer-outside-of-preview'
 import { setCustomNativeDragPreview } from '@atlaskit/pragmatic-drag-and-drop/element/set-custom-native-drag-preview'
 import { attachClosestEdge, extractClosestEdge, type Edge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge'
-import { GripVertical, Settings2 } from 'lucide-react'
+import { Columns3, GripVertical } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -88,7 +88,7 @@ interface BacklogColumnsMenuProps {
   onChange: (settings: ColumnSettings) => void
 }
 
-// The gear at the end of the header row (option A3): tick to show, drag to order.
+// The Columns button at the right of the Backlog bar: tick to show, drag to order.
 export function BacklogColumnsMenu({ columns, settings, onChange }: BacklogColumnsMenuProps) {
   const drop = useEffectEvent((id: string, targetId: string, edge: Edge) => {
     if (edge === 'top' || edge === 'bottom') onChange(moveColumn(settings, id, targetId, edge))
@@ -110,9 +110,10 @@ export function BacklogColumnsMenu({ columns, settings, onChange }: BacklogColum
   return (
     <Popover>
       <PopoverTrigger
-        render={<Button variant="ghost" size="icon-xs" aria-label="Columns" className="text-muted-foreground" />}
+        render={<Button variant="ghost" size="sm" className="text-muted-foreground" />}
       >
-        <Settings2 />
+        <Columns3 />
+        Columns
       </PopoverTrigger>
       <PopoverContent align="end" className="w-60 gap-0 p-1">
         <p className="px-2 pt-1.5 pb-1 text-xs font-medium text-muted-foreground">Columns · drag to reorder</p>

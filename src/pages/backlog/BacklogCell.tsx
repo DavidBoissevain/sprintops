@@ -44,10 +44,10 @@ export function BacklogCell({ node, column, rollup }: { node: BacklogNode; colum
       return name ? <Person name={name} /> : null
     }
     case 'id':
-      return <span className="block text-right text-muted-foreground tabular-nums">{node.id}</span>
+      return <span className="block text-muted-foreground tabular-nums">{node.id}</span>
     case 'number': {
       const number = column.rollup ? rollup?.sumEffort : value
-      return typeof number === 'number' ? <span className="block text-right tabular-nums">{numberFormat.format(number)}</span> : null
+      return typeof number === 'number' ? <span className="block tabular-nums">{numberFormat.format(number)}</span> : null
     }
     case 'iteration': {
       const name = typeof value === 'string' ? iterationLabel(value)?.name : undefined

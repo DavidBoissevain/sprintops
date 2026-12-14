@@ -22,6 +22,7 @@ export function SignIn({ expired, onSubmit }: SignInProps) {
       <div className="w-full max-w-sm">
         <h1 className="text-xl">
           <Logo />
+          <span className="mt-0.5 block text-sm font-medium text-muted-foreground">for DevOps</span>
         </h1>
         <p className="mt-1 text-muted-foreground">
           {expired

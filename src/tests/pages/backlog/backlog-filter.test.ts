@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { emptyFilter, facetOptions, facetValues, filterRows, isFiltering, toggleValue, type BacklogFilter } from '../../../pages/backlog/backlog-filter.ts'
+import {
+  activeFilterCount,
+  emptyFilter,
+  facetOptions,
+  facetValues,
+  filterRows,
+  isFiltering,
+  toggleValue,
+  type BacklogFilter,
+} from '../../../pages/backlog/backlog-filter.ts'
 import { buildTree, visibleRows, type BacklogItem } from '../../../pages/backlog/backlog-tree.ts'
 
 const types = ['Epic', 'Feature', 'Product Backlog Item']
@@ -80,6 +89,11 @@ describe('filterRows', () => {
     expect(isFiltering(toggleValue(blank, 'state', 'New'))).toBe(true)
     // Unfiltered, the backlog uses its own collapsed rows.
     expect(ids(visibleRows(tree, new Set()))).toEqual([1, 2])
+  })
+
+  it('counts the keyword and each field with values as one filter', () => {
+    expect(activeFilterCount(filter({ keyword: ' ', selected: { state: [] } }))).toBe(0)
+    expect(activeFilterCount(filter({ keyword: 'delay', selected: { state: ['New', 'Approved'], tags: ['ui'], type: [] } }))).toBe(3)
   })
 })
 

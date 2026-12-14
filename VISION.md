@@ -1,6 +1,6 @@
-# SprintOps vision
+# SprintWorks for DevOps vision
 
-SprintOps (working name) is a standalone app with a nice UI for the parts of Azure DevOps I use every day. It is a thin client: it talks directly to the Azure DevOps API, and Azure DevOps stays the source of truth.
+SprintWorks for DevOps is a standalone app with a nice UI for the parts of Azure DevOps I use every day. It is a thin client: it talks directly to the Azure DevOps API, and Azure DevOps stays the source of truth.
 
 ## Why
 
