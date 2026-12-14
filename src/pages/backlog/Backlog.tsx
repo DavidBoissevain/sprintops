@@ -30,6 +30,8 @@ import { isBacklogKey } from './undo/undo.ts'
 interface BacklogProps {
   tree: BacklogNode[]
   types: string[]
+  // Each type to the type a new child of it gets (D63).
+  childTypes: Record<string, string>
   effortField: string
   // The columns this team has; `settings` picks and orders them.
   columns: Column[]
@@ -43,11 +45,14 @@ interface BacklogProps {
   onEdit: (changes: ItemChange[]) => void
   onDelete: (items: DeletedItem[]) => void
   onOpen: (item: BacklogNode) => void
+  // Opens the dialog for a new child of `parent`.
+  onAdd: (parent: BacklogNode, type: string) => void
 }
 
 export function Backlog({
   tree,
   types,
+  childTypes,
   effortField,
   columns,
   settings,
@@ -59,6 +64,7 @@ export function Backlog({
   onEdit,
   onDelete,
   onOpen,
+  onAdd,
 }: BacklogProps) {
   const [expanded, setExpanded] = useState(new Set<number>())
   const [dragged, setDragged] = useState<DraggedItem>()
@@ -123,6 +129,12 @@ export function Backlog({
 
   function expand(id: number) {
     setExpanded((current) => new Set(current).add(id))
+  }
+
+  // The parent opens, so the new item shows once it is made.
+  function add(parent: BacklogNode, type: string) {
+    expand(parent.id)
+    onAdd(parent, type)
   }
 
   function select(id: number, mode: SelectMode) {
@@ -221,6 +233,8 @@ export function Backlog({
         client={client}
         onEdit={onEdit}
         onDelete={() => setDeleting(selectedNodes)}
+        childTypes={childTypes}
+        onAdd={add}
       >
         <ul role="rowgroup" className="py-1">
           {rows.map(({ node, depth, context }, index) => (
@@ -241,6 +255,8 @@ export function Backlog({
               onSelect={select}
               onContextSelect={selectForMenu}
               onOpen={onOpen}
+              childType={childTypes[node.type]}
+              onAdd={add}
               dragRows={dragRows}
             />
           ))}

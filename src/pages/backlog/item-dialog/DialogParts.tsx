@@ -1,6 +1,10 @@
 import type { ReactNode } from 'react'
 import { Skeleton } from '@/components/ui/skeleton'
 
+// The item dialog's frame, shared with the dialog for a new item so one turns into the other in place.
+export const dialogFrame =
+  'flex h-[min(776px,calc(100svh-2rem))] flex-col gap-0 overflow-hidden p-0 text-[0.8125rem] sm:max-w-[min(960px,calc(100%-2rem))]'
+
 export function Property({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex min-h-8 items-start gap-2.5">

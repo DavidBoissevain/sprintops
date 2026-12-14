@@ -9,7 +9,8 @@ export interface TeamRef {
 export type TeamsClient = Pick<AzureDevOpsClient, 'projects' | 'projectTeams'>
 
 const storageKey = 'sprintops.team'
-const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' })
+const lastTeamsKey = 'sprintops.project-teams'
+export const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' })
 
 // Every team the PAT can see, sorted by project, then team: one call for the
 // projects, then one per project.
@@ -76,5 +77,26 @@ export function saveSelectedTeam(team: TeamRef) {
     localStorage.setItem(storageKey, JSON.stringify({ project: team.project, team: team.team }))
   } catch {
     // Storage is unavailable, so the choice lasts until the page reloads.
+  }
+}
+
+// The team last opened in each project, by project name, for the home page (D65).
+export function loadLastTeams(): Record<string, string> {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(lastTeamsKey) ?? 'null')
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return {}
+    return Object.fromEntries(
+      Object.entries(saved).filter((entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1] !== ''),
+    )
+  } catch {
+    return {}
+  }
+}
+
+export function saveLastTeam(team: TeamRef) {
+  try {
+    localStorage.setItem(lastTeamsKey, JSON.stringify({ ...loadLastTeams(), [team.project]: team.team }))
+  } catch {
+    // Storage is unavailable, so the home page falls back to your first team.
   }
 }

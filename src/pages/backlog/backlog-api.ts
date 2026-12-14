@@ -1,8 +1,19 @@
-import { AzureDevOpsError, retryOnReset, type AzureDevOpsClient, type BacklogConfiguration, type PatchOperation, type TeamFieldValue, type WorkItem } from '../../lib/azure-devops.ts'
+import {
+  AzureDevOpsError,
+  retryOnReset,
+  type AzureDevOpsClient,
+  type BacklogConfiguration,
+  type BacklogLevel,
+  type PatchOperation,
+  type TeamFieldValue,
+  type TeamFieldValues,
+  type TeamSettings,
+  type WorkItem,
+} from '../../lib/azure-devops.ts'
 import { availableColumns, columnCatalogue } from './table/backlog-columns.ts'
 import { filterFields } from './filter/backlog-filter.ts'
 import type { BacklogMove } from './move/backlog-move.ts'
-import { buildTree, type BacklogItem, type BacklogLink } from './backlog-tree.ts'
+import { buildTree, type BacklogItem, type BacklogLink, type BacklogNode } from './backlog-tree.ts'
 
 const closedStates = ['Done', 'Closed', 'Removed']
 const parentChildLink = 'System.LinkTypes.Hierarchy-Forward'
@@ -18,11 +29,42 @@ export class MoveConflictError extends Error {
 const quote = (value: string) => `'${value.replaceAll("'", "''")}'`
 const quoteList = (values: string[]) => values.map(quote).join(', ')
 
+const backlogLevels = (configuration: BacklogConfiguration) =>
+  [...configuration.portfolioBacklogs, configuration.requirementBacklog].sort((a, b) => b.rank - a.rank)
+
+// The type a new item at this level gets.
+const defaultType = (level: BacklogLevel): string | undefined => level.defaultWorkItemType?.name ?? level.workItemTypes[0]?.name
+
 // From the top level down: Epic, Feature, Product Backlog Item.
 export function backlogTypes(configuration: BacklogConfiguration) {
-  return [...configuration.portfolioBacklogs, configuration.requirementBacklog]
-    .sort((a, b) => b.rank - a.rank)
-    .flatMap((level) => level.workItemTypes.map((type) => type.name))
+  return backlogLevels(configuration).flatMap((level) => level.workItemTypes.map((type) => type.name))
+}
+
+// Each type to the type a new child of it gets: the default type of the level
+// below. By level, so a Bug next to the backlog items gets no children.
+export function childTypes(configuration: BacklogConfiguration): Record<string, string> {
+  const levels = backlogLevels(configuration)
+  return Object.fromEntries(
+    levels.slice(0, -1).flatMap((level, index) => {
+      const child = defaultType(levels[index + 1])
+      return child ? level.workItemTypes.map((type) => [type.name, child] as const) : []
+    }),
+  )
+}
+
+// The type the top level's "New" button creates.
+export const topType = (configuration: BacklogConfiguration) => defaultType(backlogLevels(configuration)[0])
+
+// Where a new item goes: the team's default area and iteration, as in Azure DevOps' own backlog.
+export interface CreateDefaults {
+  area: string
+  iteration: string
+}
+
+export function createDefaults(team: TeamFieldValues, settings: TeamSettings): CreateDefaults {
+  const iteration = settings.defaultIteration ?? settings.backlogIteration
+  // The root iteration comes with an empty path.
+  return { area: team.defaultValue, iteration: iteration.path || iteration.name }
 }
 
 export function backlogQuery(types: string[], areas: TeamFieldValue[]) {
@@ -68,7 +110,7 @@ export function fieldsToRequest(wanted: string[], fieldNames: Map<string, string
 export type Backlog = Awaited<ReturnType<typeof loadBacklog>>
 
 export async function loadBacklog(client: AzureDevOpsClient) {
-  const [configuration, team] = await Promise.all([client.backlogConfiguration(), client.teamFieldValues()])
+  const [configuration, team, settings] = await Promise.all([client.backlogConfiguration(), client.teamFieldValues(), client.teamSettings()])
   const types = backlogTypes(configuration)
   const orderField = configuration.backlogFields.typeFields.Order
   const effortField = configuration.backlogFields.typeFields.Effort
@@ -93,7 +135,16 @@ export async function loadBacklog(client: AzureDevOpsClient) {
   const results = await Promise.all(batches)
   const items = results.flatMap(({ value }) => value.map((workItem) => toItem(workItem, orderField, extraFields)))
 
-  return { tree: buildTree(items, links, types), types, effortField, columns }
+  return {
+    tree: buildTree(items, links, types),
+    types,
+    childTypes: childTypes(configuration),
+    topType: topType(configuration),
+    createDefaults: createDefaults(team, settings),
+    orderField,
+    effortField,
+    columns,
+  }
 }
 
 const parentOf = (workItem: WorkItem) => {
@@ -129,6 +180,45 @@ export async function moveItem(client: MoveClient, { items, toParent, previousId
     if (toParent !== fromParent && (toParent !== undefined || detach)) await changeParent(client, id, fromParent, toParent)
   }
   await client.reorder({ ids: items.map(({ id }) => id), parentId: toParent ?? 0, previousId, nextId })
+}
+
+export interface NewItem {
+  type: string
+  title: string
+  parent?: number
+  // The last item at the new item's place in the backlog, which it goes below (D34).
+  lastSiblingId?: number
+}
+
+export function createOperations({ title, parent }: NewItem, { area, iteration }: CreateDefaults, parentUrl?: string): PatchOperation[] {
+  return [
+    { op: 'add', path: '/fields/System.Title', value: title },
+    { op: 'add', path: '/fields/System.AreaPath', value: area },
+    { op: 'add', path: '/fields/System.IterationPath', value: iteration },
+    ...(parent === undefined || !parentUrl ? [] : [{ op: 'add' as const, path: '/relations/-', value: { rel: childParentLink, url: parentUrl } }]),
+  ]
+}
+
+export type CreateClient = Pick<AzureDevOpsClient, 'createWorkItem' | 'workItemUrl' | 'reorder'>
+
+// One POST makes the item with its parent link, then a reorder puts it at the
+// bottom. Neither is retried (D35). A failed reorder leaves the item made, so it
+// comes back as `placementFailure` instead of an error.
+export async function createItem(client: CreateClient, item: NewItem, defaults: CreateDefaults) {
+  const parentUrl = item.parent === undefined ? undefined : client.workItemUrl(item.parent)
+  const workItem = await client.createWorkItem(item.type, createOperations(item, defaults, parentUrl))
+  try {
+    await client.reorder({ ids: [workItem.id], parentId: item.parent ?? 0, previousId: item.lastSiblingId ?? 0, nextId: 0 })
+    return { workItem }
+  } catch (error) {
+    return { workItem, placementFailure: reasonOf(error) }
+  }
+}
+
+// The item a new one goes below: the parent's last child, or the last top-level item of its type.
+export function lastSiblingId(tree: BacklogNode[], parent: BacklogNode | undefined, type: string) {
+  const siblings = parent ? parent.children : tree.filter((node) => node.type === type)
+  return siblings.at(-1)?.id
 }
 
 // Every child of `ids` at any depth, whatever its type or state, as parent links.

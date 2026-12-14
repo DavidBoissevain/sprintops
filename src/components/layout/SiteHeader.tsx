@@ -7,17 +7,24 @@ import { SidebarToggle } from './SidebarToggle.tsx'
 import { ThemeToggle } from './ThemeToggle.tsx'
 
 interface SiteHeaderProps {
+  // The home page has no sidebar, so its toggle is hidden there, keeping its space
+  // so the logo doesn't move between pages (D64).
+  home: boolean
+  refreshLabel: string
   refreshing: boolean
   onRefresh: () => void
+  onHome: () => void
 }
 
 // Follows the header in shadcn's sidebar-16 block, which sits above the sidebar.
-// The team is chosen at the top of the sidebar (D46).
-export function SiteHeader({ refreshing, onRefresh }: SiteHeaderProps) {
+// The team is chosen at the top of the sidebar (D46). The logo opens the home page.
+export function SiteHeader({ home, refreshLabel, refreshing, onRefresh, onHome }: SiteHeaderProps) {
   return (
     <header className="flex h-(--header-height) w-full shrink-0 items-center gap-2 px-4">
-      <SidebarToggle />
-      <Logo className="ml-1 text-lg font-bold" />
+      <SidebarToggle className={home ? 'invisible' : undefined} />
+      <Button variant="ghost" aria-label="Home" className="px-1.5 text-lg font-bold" onClick={onHome}>
+        <Logo />
+      </Button>
       <div className="ml-auto flex items-center gap-1">
         <Tooltip>
           <TooltipTrigger
@@ -25,7 +32,7 @@ export function SiteHeader({ refreshing, onRefresh }: SiteHeaderProps) {
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label="Refresh backlog"
+                aria-label={refreshLabel}
                 disabled={refreshing}
                 onClick={onRefresh}
               />
@@ -33,7 +40,7 @@ export function SiteHeader({ refreshing, onRefresh }: SiteHeaderProps) {
           >
             <RefreshCw className={cn(refreshing && 'animate-spin')} />
           </TooltipTrigger>
-          <TooltipContent side="bottom">Refresh backlog</TooltipContent>
+          <TooltipContent side="bottom">{refreshLabel}</TooltipContent>
         </Tooltip>
         <ThemeToggle />
       </div>

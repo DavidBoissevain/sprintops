@@ -110,7 +110,7 @@ export function BacklogColumnsMenu({ columns, settings, onChange }: BacklogColum
   return (
     <Popover>
       <PopoverTrigger
-        render={<Button variant="ghost" size="sm" className="text-muted-foreground" />}
+        render={<Button variant="ghost" className="text-muted-foreground" />}
       >
         <Columns3 />
         Columns

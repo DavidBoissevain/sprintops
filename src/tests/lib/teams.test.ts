@@ -2,8 +2,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   groupByProject,
+  loadLastTeams,
   loadSelectedTeam,
   loadTeams,
+  saveLastTeam,
   saveSelectedTeam,
   teamInitials,
   type TeamsClient,
@@ -108,5 +110,36 @@ describe('the selected team', () => {
   ])('falls back to the config for %s', (_name, saved) => {
     localStorage.setItem('sprintops.team', saved)
     expect(loadSelectedTeam()).toEqual({ project: 'Default project', team: 'Default team' })
+  })
+})
+
+describe('the last team per project', () => {
+  afterEach(() => {
+    localStorage.clear()
+  })
+
+  it('starts empty', () => {
+    expect(loadLastTeams()).toEqual({})
+  })
+
+  it('remembers one team per project, the latest winning', () => {
+    saveLastTeam({ project: 'A', team: 'One' })
+    saveLastTeam({ project: 'B', team: 'Two' })
+    saveLastTeam({ project: 'A', team: 'Three' })
+    expect(loadLastTeams()).toEqual({ A: 'Three', B: 'Two' })
+  })
+
+  it.each([
+    ['unreadable JSON', '{not json'],
+    ['an array', '["A"]'],
+    ['a number', '42'],
+  ])('ignores %s', (_name, saved) => {
+    localStorage.setItem('sprintops.project-teams', saved)
+    expect(loadLastTeams()).toEqual({})
+  })
+
+  it('drops entries that are not team names', () => {
+    localStorage.setItem('sprintops.project-teams', '{"A":"One","B":3,"C":""}')
+    expect(loadLastTeams()).toEqual({ A: 'One' })
   })
 })

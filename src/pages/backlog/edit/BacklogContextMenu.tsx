@@ -1,4 +1,5 @@
 import { useQueries } from '@tanstack/react-query'
+import { Plus, Trash2 } from 'lucide-react'
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react'
 import { PersonName } from '@/components/person/Person'
 import {
@@ -96,13 +97,28 @@ interface BacklogContextMenuProps {
   onEdit: (changes: ItemChange[]) => void
   // Opens the delete dialog for the selected rows.
   onDelete: () => void
+  // Each type to the type a new child of it gets (D63).
+  childTypes: Record<string, string>
+  // Opens the dialog for a new child of `parent`.
+  onAdd: (parent: BacklogNode, type: string) => void
   // The rows' list, which the menu opens on.
   children: ReactElement
 }
 
-// Right-click on a row edits State, Assignee, Effort or Iteration of every
-// selected row (D60), or deletes them (D61).
-export function BacklogContextMenu({ selected, tree, effortField, effortLabel, client, onEdit, onDelete, children }: BacklogContextMenuProps) {
+// Right-click on a row adds a child to it (D63), edits State, Assignee, Effort or
+// Iteration of every selected row (D60), or deletes them (D61).
+export function BacklogContextMenu({
+  selected,
+  tree,
+  effortField,
+  effortLabel,
+  client,
+  onEdit,
+  onDelete,
+  childTypes,
+  onAdd,
+  children,
+}: BacklogContextMenuProps) {
   const [open, setOpen] = useState(false)
   const [editingEffort, setEditingEffort] = useState(false)
 
@@ -168,6 +184,10 @@ export function BacklogContextMenu({ selected, tree, effortField, effortLabel, c
     return path?.includes('\\') ? path : 'none'
   }
 
+  // Only for one row: a child has one parent.
+  const [only] = selected
+  const childType = selected.length === 1 ? childTypes[only.type] : undefined
+
   const efforts = new Set(selected.map((node) => shownValue(node, effortField)))
   const sharedEffort = efforts.size === 1 ? [...efforts][0] : undefined
 
@@ -190,6 +210,15 @@ export function BacklogContextMenu({ selected, tree, effortField, effortLabel, c
             <ContextMenuLabel className="truncate">{selected.length === 1 ? selected[0].title : `${selected.length} items`}</ContextMenuLabel>
           </ContextMenuGroup>
           <ContextMenuSeparator />
+          {childType && (
+            <>
+              <ContextMenuItem className={item} onClick={() => onAdd(only, childType)}>
+                <Plus />
+                Add {childType}
+              </ContextMenuItem>
+              <ContextMenuSeparator />
+            </>
+          )}
           <ValueMenu
             label="State"
             // Greyed out once loaded, when the selected types share no state.
@@ -221,7 +250,8 @@ export function BacklogContextMenu({ selected, tree, effortField, effortLabel, c
           />
           <ContextMenuSeparator />
           <ContextMenuItem variant="destructive" className={item} onClick={onDelete}>
-            Delete…
+            <Trash2 />
+            Delete
           </ContextMenuItem>
         </ContextMenuContent>
       </ContextMenu>
