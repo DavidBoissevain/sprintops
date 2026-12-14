@@ -22,7 +22,10 @@ import type { ItemChange } from './bulk-edits.ts'
 import { BacklogContextMenu } from './BacklogContextMenu.tsx'
 import { BacklogRow, type RowDropData } from './BacklogRow.tsx'
 import { ColumnResizeHandle } from './ColumnResizeHandle.tsx'
+import { DeleteDialog } from './DeleteDialog.tsx'
+import type { DeletedItem } from './delete-items.ts'
 import { DragChip, type DraggedItem } from './DragChip.tsx'
+import { isBacklogKey } from './undo.ts'
 
 interface BacklogProps {
   tree: BacklogNode[]
@@ -33,11 +36,12 @@ interface BacklogProps {
   settings: ColumnSettings
   filter: BacklogFilter
   scrollContainer: RefObject<HTMLElement | null>
-  // For the right-click menu's states and sprints.
-  client: ComponentProps<typeof BacklogContextMenu>['client']
+  // For the right-click menu's states and sprints, and the delete dialog's child count.
+  client: ComponentProps<typeof BacklogContextMenu>['client'] & ComponentProps<typeof DeleteDialog>['client']
   onSettingsChange: (settings: ColumnSettings) => void
   onMove: (move: BacklogMove) => void
   onEdit: (changes: ItemChange[]) => void
+  onDelete: (items: DeletedItem[]) => void
   onOpen: (item: BacklogNode) => void
 }
 
@@ -53,10 +57,13 @@ export function Backlog({
   onSettingsChange,
   onMove,
   onEdit,
+  onDelete,
   onOpen,
 }: BacklogProps) {
   const [expanded, setExpanded] = useState(new Set<number>())
   const [dragged, setDragged] = useState<DraggedItem>()
+  // The rows the delete dialog asks about, kept while it is open.
+  const [deleting, setDeleting] = useState<BacklogNode[]>()
   const grid = useRef<HTMLDivElement>(null)
   const filtering = isFiltering(filter)
   const rows = useMemo(() => (filtering ? filterRows(tree, filter) : visibleRows(tree, expanded)), [tree, expanded, filter, filtering])
@@ -142,6 +149,19 @@ export function Backlog({
     onMove(move)
   })
 
+  // The Delete key, or Backspace as on a Mac, asks to delete the selected rows (D61).
+  const deleteKey = useEffectEvent((event: KeyboardEvent) => {
+    if ((event.key !== 'Delete' && event.key !== 'Backspace') || event.repeat || !isBacklogKey(event) || selectedNodes.length === 0) return
+    event.preventDefault()
+    setDeleting(selectedNodes)
+  })
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => deleteKey(event)
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
   useEffect(() => {
     if (!scrollContainer.current) return undefined
 
@@ -200,6 +220,7 @@ export function Backlog({
         effortLabel={effortLabel}
         client={client}
         onEdit={onEdit}
+        onDelete={() => setDeleting(selectedNodes)}
       >
         <ul role="rowgroup" className="py-1">
           {rows.map(({ node, depth, context }, index) => (
@@ -227,6 +248,7 @@ export function Backlog({
       </BacklogContextMenu>
       {filtering && rows.length === 0 && <p className="px-3 py-6 text-center text-muted-foreground">No items match these filters</p>}
       <DragChip dragged={dragged} />
+      {deleting && <DeleteDialog selected={deleting} client={client} onDelete={onDelete} onClose={() => setDeleting(undefined)} />}
     </div>
   )
 }

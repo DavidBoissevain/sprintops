@@ -94,12 +94,15 @@ interface BacklogContextMenuProps {
   effortLabel?: string
   client: Pick<AzureDevOpsClient, 'iterations' | 'workItemTypeStates' | 'teamKey'>
   onEdit: (changes: ItemChange[]) => void
+  // Opens the delete dialog for the selected rows.
+  onDelete: () => void
   // The rows' list, which the menu opens on.
   children: ReactElement
 }
 
-// Right-click on a row edits State, Assignee, Effort or Iteration of every selected row (D60).
-export function BacklogContextMenu({ selected, tree, effortField, effortLabel, client, onEdit, children }: BacklogContextMenuProps) {
+// Right-click on a row edits State, Assignee, Effort or Iteration of every
+// selected row (D60), or deletes them (D61).
+export function BacklogContextMenu({ selected, tree, effortField, effortLabel, client, onEdit, onDelete, children }: BacklogContextMenuProps) {
   const [open, setOpen] = useState(false)
   const [editingEffort, setEditingEffort] = useState(false)
 
@@ -216,6 +219,10 @@ export function BacklogContextMenu({ selected, tree, effortField, effortLabel, c
               edit(iterationField, (node) => (option.key === 'none' ? noSprintPath(shownValue(node, iterationField) as string) : option.value), withPath)
             }
           />
+          <ContextMenuSeparator />
+          <ContextMenuItem variant="destructive" className={item} onClick={onDelete}>
+            Delete…
+          </ContextMenuItem>
         </ContextMenuContent>
       </ContextMenu>
       {editingEffort && (

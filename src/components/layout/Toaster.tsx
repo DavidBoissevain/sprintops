@@ -1,5 +1,6 @@
 import { Toast } from '@base-ui/react/toast'
 import { X } from 'lucide-react'
+import { buttonVariants } from '@/components/ui/button'
 
 function ToastList() {
   const { toasts } = Toast.useToastManager()
@@ -11,6 +12,8 @@ function ToastList() {
           <Toast.Title className="font-medium" />
           <Toast.Description className="text-muted-foreground" />
         </div>
+        {/* Renders only for a toast with `actionProps`, such as Undo after a delete. */}
+        <Toast.Action className={buttonVariants({ variant: 'outline', size: 'sm', className: 'shrink-0 cursor-pointer' })} />
         <Toast.Close
           aria-label="Dismiss"
           className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"

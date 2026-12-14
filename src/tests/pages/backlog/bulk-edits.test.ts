@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BacklogNode } from '../../../pages/backlog/backlog-tree.ts'
-import { bulkPatch, changesFor, hasValue, sharedStates, shownValue } from '../../../pages/backlog/bulk-edits.ts'
+import { bulkPatch, changesFor, hasValue, inverseChanges, sharedStates, shownValue } from '../../../pages/backlog/bulk-edits.ts'
 import { assigneeField, iterationField, noSprintPath, stateField } from '../../../pages/backlog/item-edits.ts'
 
 const effortField = 'Microsoft.VSTS.Scheduling.Effort'
@@ -114,5 +114,46 @@ describe('sharedStates', () => {
   it('is empty when the types share no state, or there are none', () => {
     expect(sharedStates([[state('Open')], [state('New')]])).toEqual([])
     expect(sharedStates([])).toEqual([])
+  })
+})
+
+describe('inverseChanges', () => {
+  it('writes the old state back, testing the new one', () => {
+    const [undo] = inverseChanges(changesFor([node(1, {}, 'New')], stateField, () => 'Approved'))
+
+    expect(bulkPatch(undo)).toEqual([
+      { op: 'test', path: '/fields/System.State', value: 'Approved' },
+      { op: 'add', path: '/fields/System.State', value: 'New' },
+    ])
+  })
+
+  it('puts the old person back, or clears an assignee that was added', () => {
+    const [back] = inverseChanges(changesFor([node(1, { [assigneeField]: anna })], assigneeField, () => bram))
+    const [cleared] = inverseChanges(changesFor([node(2)], assigneeField, () => bram))
+
+    expect(bulkPatch(back)).toEqual([
+      { op: 'test', path: '/fields/System.AssignedTo', value: 'bram.bakker@example.com' },
+      { op: 'add', path: '/fields/System.AssignedTo', value: 'anna.jansen@example.com' },
+    ])
+    expect(bulkPatch(cleared)).toEqual([
+      { op: 'test', path: '/fields/System.AssignedTo', value: 'bram.bakker@example.com' },
+      { op: 'remove', path: '/fields/System.AssignedTo' },
+    ])
+  })
+
+  it('brings back a cleared effort, with nothing to test', () => {
+    const [undo] = inverseChanges(changesFor([node(1, { [effortField]: 5 })], effortField, () => undefined))
+
+    expect(bulkPatch(undo)).toEqual([{ op: 'add', path: `/fields/${effortField}`, value: 5 }])
+  })
+
+  it('gives each item its own old iteration', () => {
+    const items = [node(1, { [iterationField]: 'Project\\Sprint 1' }), node(2, { [iterationField]: 'Project\\Sprint 2' })]
+    const undo = inverseChanges(changesFor(items, iterationField, () => 'Project\\Sprint 3'))
+
+    expect(undo.map(({ node, edit }) => [node.id, shownValue(node, iterationField), edit.value])).toEqual([
+      [1, 'Project\\Sprint 3', 'Project\\Sprint 1'],
+      [2, 'Project\\Sprint 3', 'Project\\Sprint 2'],
+    ])
   })
 })
