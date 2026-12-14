@@ -37,13 +37,20 @@ export function changesFor(nodes: BacklogNode[], field: string, valueFor: (node:
   })
 }
 
+// A person is only equal to "Display Name <uniqueName>", in the case Azure DevOps
+// stored, which is the case the row's own identity has. A bare `uniqueName` never is.
+const testValue = (node: BacklogNode, field: string): Value => {
+  const value = field === stateField ? node.state : node.fields[field]
+  return isPerson(value) ? `${value.displayName} <${value.uniqueName}>` : sendable(value)
+}
+
 // The `test` refuses the write if the field no longer holds what the backlog
 // showed, so a change made in Azure DevOps meanwhile isn't overwritten unseen.
 // Other fields changing doesn't block it, unlike a `test` on `/rev` (D60).
 // An empty field isn't tested: Azure DevOps has no value to compare.
 export function bulkPatch({ node, edit: { field, value } }: ItemChange): PatchOperation[] {
   const path = `/fields/${field}`
-  const shown = shownValue(node, field)
+  const shown = testValue(node, field)
   return [
     ...(shown === undefined ? [] : [{ op: 'test' as const, path, value: shown }]),
     value === undefined ? { op: 'remove', path } : { op: 'add', path, value: sendable(value) },
