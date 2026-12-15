@@ -32,6 +32,15 @@ const quoteList = (values: string[]) => values.map(quote).join(', ')
 const backlogLevels = (configuration: BacklogConfiguration) =>
   [...configuration.portfolioBacklogs, configuration.requirementBacklog].sort((a, b) => b.rank - a.rank)
 
+// The Epic and Feature levels: every level above the backlog items. The delivery plan shows these.
+export const portfolioTypes = (configuration: BacklogConfiguration) =>
+  configuration.portfolioBacklogs.flatMap((level) => level.workItemTypes.map((type) => type.name))
+
+// Epics and Features have these; backlog items don't. The delivery plan places items by them.
+export const startDateField = 'Microsoft.VSTS.Scheduling.StartDate'
+export const targetDateField = 'Microsoft.VSTS.Scheduling.TargetDate'
+const planFields = [startDateField, targetDateField]
+
 // The type a new item at this level gets.
 const defaultType = (level: BacklogLevel): string | undefined => level.defaultWorkItemType?.name ?? level.workItemTypes[0]?.name
 
@@ -126,7 +135,9 @@ export async function loadBacklog(client: AzureDevOpsClient) {
   )
 
   const columns = availableColumns(columnCatalogue(effortField), fieldNames)
-  const extraFields = [...new Set([...columns.map((column) => column.field), ...filterFields])].filter((field) => fieldNames.has(field))
+  const extraFields = [...new Set([...columns.map((column) => column.field), ...filterFields, ...planFields])].filter((field) =>
+    fieldNames.has(field),
+  )
   const fields = fieldsToRequest(extraFields, fieldNames, orderField)
   const batches = []
   for (let start = 0; start < ids.length; start += batchSize) {
@@ -138,6 +149,7 @@ export async function loadBacklog(client: AzureDevOpsClient) {
   return {
     tree: buildTree(items, links, types),
     types,
+    portfolioTypes: portfolioTypes(configuration),
     childTypes: childTypes(configuration),
     topType: topType(configuration),
     createDefaults: createDefaults(team, settings),

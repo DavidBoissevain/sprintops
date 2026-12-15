@@ -1,0 +1,67 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from 'vitest'
+import { defaultColour } from '../../../pages/plan/plan-colours.ts'
+import {
+  loadAllocations,
+  loadColours,
+  loadMilestonePlan,
+  loadRows,
+  loadSnap,
+  saveAllocations,
+  saveColours,
+  saveMilestonePlan,
+  saveRows,
+  saveSnap,
+  teamKeyOf,
+} from '../../../pages/plan/plan-storage.ts'
+
+const team = teamKeyOf(['Fabrikam', 'Data team'])
+
+afterEach(() => localStorage.clear())
+
+describe('plan storage', () => {
+  it('keeps percentages and rows per team', () => {
+    saveAllocations(team, { 12: { '2027-01-04': 50 } })
+    saveRows(team, { 12: 2 })
+    saveAllocations('Other/Team', { 13: { '2027-01-04': 20 } })
+    expect(loadAllocations(team)).toEqual({ 12: { '2027-01-04': 50 } })
+    expect(loadRows(team)).toEqual({ 12: 2 })
+    expect(loadRows('Other/Team')).toEqual({})
+  })
+
+  it('skips entries it does not understand', () => {
+    localStorage.setItem(
+      'sprintops.plan-allocation',
+      JSON.stringify({ [team]: { 12: { '2027-01-04': 50 }, 13: { 'Sprint 4': 20 }, abc: { '2027-01-04': 1 }, 14: { '2027-01-04': -5 } } }),
+    )
+    localStorage.setItem('sprintops.plan-rows', JSON.stringify({ [team]: { 12: 1.5, 13: 3 } }))
+    localStorage.setItem('sprintops.plan-colours', JSON.stringify({ 12: 'blue', 13: 'magenta' }))
+    expect(loadAllocations(team)).toEqual({ 12: { '2027-01-04': 50 } })
+    expect(loadRows(team)).toEqual({ 13: 3 })
+    expect(loadColours()).toEqual({ 12: 'blue' })
+  })
+
+  it('falls back to empty when storage is unreadable', () => {
+    localStorage.setItem('sprintops.plan-rows', '{not json')
+    expect(loadRows(team)).toEqual({})
+  })
+
+  it('keeps colours for all teams', () => {
+    saveColours({ 12: 'red' })
+    expect(loadColours()).toEqual({ 12: 'red' })
+    expect(defaultColour(12)).toBe(defaultColour(12))
+  })
+
+  it('keeps the milestone plan per team and forgets it when cleared', () => {
+    saveMilestonePlan(team, 'plan-1')
+    expect(loadMilestonePlan(team)).toBe('plan-1')
+    saveMilestonePlan(team, undefined)
+    expect(loadMilestonePlan(team)).toBeUndefined()
+  })
+
+  it('snaps to sprints until days are chosen', () => {
+    expect(loadSnap()).toBe('sprint')
+    saveSnap('day')
+    expect(loadSnap()).toBe('day')
+  })
+})

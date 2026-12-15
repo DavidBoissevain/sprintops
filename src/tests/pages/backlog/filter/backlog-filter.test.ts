@@ -124,6 +124,8 @@ describe('facetOptions', () => {
       types,
     )
     const sprint = (name: string, startDate: string, timeFrame: 'past' | 'current' | 'future') => ({
+      id: name,
+      name,
       path: `Project\\${name}`,
       attributes: { startDate, finishDate: startDate, timeFrame },
     })

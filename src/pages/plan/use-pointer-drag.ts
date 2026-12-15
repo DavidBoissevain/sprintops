@@ -1,0 +1,66 @@
+import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
+
+const dragThreshold = 4
+
+export interface DragSession {
+  // Called on every move once the pointer has moved past the threshold.
+  move: (event: PointerEvent) => void
+  end: (event: PointerEvent) => void
+  // Released without moving.
+  click?: () => void
+  // Escape, or the browser took the pointer away.
+  cancel?: () => void
+}
+
+// One pointer drag at a time, followed on the window so it keeps going over
+// other elements. Native HTML5 drag (Pragmatic) can't show a live snapped
+// preview or resize, so the plan uses pointer events, as column resizing does.
+export function usePointerDrag(onActiveChange?: (active: boolean) => void) {
+  const stop = useRef<(() => void) | null>(null)
+  useEffect(() => () => stop.current?.(), [])
+
+  return useCallback(
+    (event: ReactPointerEvent, session: DragSession) => {
+      if (event.button !== 0 || stop.current) return
+      event.preventDefault()
+      const startX = event.clientX
+      const startY = event.clientY
+      let moved = false
+
+      const move = (next: PointerEvent) => {
+        if (!moved) {
+          if (Math.hypot(next.clientX - startX, next.clientY - startY) < dragThreshold) return
+          moved = true
+          onActiveChange?.(true)
+        }
+        session.move(next)
+      }
+      const finish = (next: PointerEvent | undefined) => {
+        cleanup()
+        if (!next) session.cancel?.()
+        else if (moved) session.end(next)
+        else session.click?.()
+      }
+      const up = (next: PointerEvent) => finish(next)
+      const cancel = () => finish(undefined)
+      const key = (next: KeyboardEvent) => {
+        if (next.key === 'Escape') finish(undefined)
+      }
+      function cleanup() {
+        window.removeEventListener('pointermove', move)
+        window.removeEventListener('pointerup', up)
+        window.removeEventListener('pointercancel', cancel)
+        window.removeEventListener('keydown', key)
+        stop.current = null
+        if (moved) onActiveChange?.(false)
+      }
+
+      window.addEventListener('pointermove', move)
+      window.addEventListener('pointerup', up)
+      window.addEventListener('pointercancel', cancel)
+      window.addEventListener('keydown', key)
+      stop.current = cleanup
+    },
+    [onActiveChange],
+  )
+}

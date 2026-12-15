@@ -127,7 +127,7 @@ export function createClient(tokens: TokenProvider, connection: Connection) {
       body: JSON.stringify(body),
     })
 
-  const write = <T>(method: 'PATCH' | 'POST', url: string, body: unknown, contentType: string) =>
+  const write = <T>(method: 'PATCH' | 'POST' | 'PUT', url: string, body: unknown, contentType: string) =>
     request<T>(`${url}?${apiVersion}`, {
       method,
       headers: { 'Content-Type': contentType },
@@ -183,6 +183,24 @@ export function createClient(tokens: TokenProvider, connection: Connection) {
         `${project}/_apis/wit/workItems/${id}/comments?$top=200&order=asc&$expand=renderedText&${commentsApiVersion}`,
       ),
     iterations: () => get<{ value: Iteration[] }>(`${team}/_apis/work/teamsettings/iterations`),
+    // The team itself, for its id, which a Delivery Plan refers to.
+    team: () => request<Team>(`${organization}/_apis/projects/${encodeURIComponent(connection.project)}/teams/${encodeURIComponent(connection.team)}?${apiVersion}`),
+    // Delivery Plans keep the milestones (markers). Data of our own on a plan is dropped (checked 2026-12-14).
+    plans: () => get<{ value: PlanSummary[] }>(`${project}/_apis/work/plans`),
+    plan: (id: string) => get<Plan>(`${project}/_apis/work/plans/${encodeURIComponent(id)}`),
+    // A save with an outdated `revision` is refused with VS403179.
+    updatePlan: (id: string, plan: PlanUpdate) => write<Plan>('PUT', `${project}/_apis/work/plans/${encodeURIComponent(id)}`, plan, 'application/json'),
+    // Markers sent here are dropped: they are only saved by an update.
+    createPlan: (plan: PlanCreate) => post<Plan>(`${project}/_apis/work/plans`, plan),
+    // An iteration node with its children, by its path under the project's iteration
+    // root ("" for the root itself).
+    iterationNode: (path: string) =>
+      request<IterationNode>(`${project}/_apis/wit/classificationnodes/Iterations${nodePath(path)}?$depth=1&${apiVersion}`),
+    // Names are unique among siblings regardless of case.
+    createIteration: (parentPath: string, node: IterationNodeCreate) =>
+      post<IterationNode>(`${project}/_apis/wit/classificationnodes/Iterations${nodePath(parentPath)}`, node),
+    // `id` is the node's `identifier`.
+    addTeamIteration: (id: string) => post<Iteration>(`${team}/_apis/work/teamsettings/iterations`, { id }),
     attachment: async (url: string) => {
       if (!isAttachmentUrl(url, connection.organization)) {
         throw new AzureDevOpsError(403, 'Not an Azure DevOps attachment')
@@ -312,9 +330,34 @@ export interface WorkItemComment {
 }
 
 export interface Iteration {
+  id: string
+  name: string
   path: string
   attributes: { startDate?: string; finishDate?: string; timeFrame?: 'past' | 'current' | 'future' }
 }
+
+// A node in the project's iteration tree. A team's sprints are a choice of these.
+export interface IterationNode {
+  id: number
+  identifier: string
+  name: string
+  path: string
+  attributes?: { startDate?: string; finishDate?: string }
+  children?: IterationNode[]
+}
+
+export interface IterationNodeCreate {
+  name: string
+  attributes: { startDate: string; finishDate: string }
+}
+
+// "Release 1\Sprint 3" as a URL path, with each name encoded.
+const nodePath = (path: string) =>
+  path
+    .split('\\')
+    .filter(Boolean)
+    .map((name) => `/${encodeURIComponent(name)}`)
+    .join('')
 
 export interface PatchOperation {
   op: 'add' | 'remove' | 'test'
@@ -327,4 +370,42 @@ export interface ReorderOperation {
   parentId: number
   previousId: number
   nextId: number
+}
+
+export interface PlanSummary {
+  id: string
+  name: string
+}
+
+// A milestone on a Delivery Plan. The label must be under 50 characters.
+export interface PlanMarker {
+  date: string
+  label: string
+  color: string
+}
+
+export interface PlanProperties {
+  teamBacklogMappings?: { teamId: string; categoryReferenceName: string }[]
+  markers?: PlanMarker[]
+  [other: string]: unknown
+}
+
+export interface Plan extends PlanSummary {
+  description?: string
+  revision: number
+  properties: PlanProperties
+}
+
+export interface PlanUpdate {
+  name: string
+  description?: string
+  revision: number
+  properties: PlanProperties
+}
+
+export interface PlanCreate {
+  name: string
+  type: 'deliveryTimelineView'
+  description?: string
+  properties: PlanProperties
 }

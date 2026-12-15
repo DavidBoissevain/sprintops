@@ -30,13 +30,15 @@ import { useUndo } from './pages/backlog/undo/use-undo.ts'
 import { SignIn } from './pages/sign-in/SignIn.tsx'
 import { loadHome } from './pages/home/home-api.ts'
 import { Home } from './pages/home/Home.tsx'
+import { Plan } from './pages/plan/Plan.tsx'
 
 const tokens = new PatTokenProvider()
 const noIterations: Iteration[] = []
 const homeStaleTime = 60 * 60 * 1000
 
 // No router (D17): the app starts on the backlog, and the logo opens the home page (D64).
-type Page = 'home' | 'backlog'
+// The sidebar switches between the backlog and the delivery plan.
+type Page = 'home' | 'backlog' | 'plan'
 
 export default function App() {
   const queryClient = useQueryClient()
@@ -109,6 +111,16 @@ export default function App() {
 
   const rejected = backlog.error instanceof AzureDevOpsError && backlog.error.status === 401
 
+  const refresh = {
+    home: { label: 'Refresh projects', fetching: home.isFetching, run: () => home.refetch() },
+    backlog: { label: 'Refresh backlog', fetching: backlog.isFetching, run: () => backlog.refetch() },
+    plan: {
+      label: 'Refresh plan',
+      fetching: backlog.isFetching || iterations.isFetching,
+      run: () => Promise.all([backlog.refetch(), iterations.refetch(), queryClient.invalidateQueries({ queryKey: ['plan-milestones'] })]),
+    },
+  }[page]
+
   function signIn(pat: string) {
     tokens.save(pat)
     setSignedIn(true)
@@ -165,9 +177,9 @@ export default function App() {
       >
         <SiteHeader
           home={page === 'home'}
-          refreshLabel={page === 'home' ? 'Refresh projects' : 'Refresh backlog'}
-          refreshing={page === 'home' ? home.isFetching : backlog.isFetching}
-          onRefresh={() => (page === 'home' ? home.refetch() : backlog.refetch())}
+          refreshLabel={refresh.label}
+          refreshing={refresh.fetching}
+          onRefresh={() => void refresh.run()}
           onHome={goHome}
         />
         {page === 'home' ? (
@@ -179,12 +191,35 @@ export default function App() {
             <AppSidebar
               client={client}
               team={team}
+              page={page}
+              onNavigate={setPage}
               onTeamChange={changeTeam}
               width={sidebarWidth}
               onWidthChange={changeSidebarWidth}
               onSignOut={signOut}
             />
-            <SidebarInset className="min-h-0 min-w-0 bg-transparent md:peer-data-[variant=inset]:mt-0 md:peer-data-[variant=inset]:mr-4 md:peer-data-[variant=inset]:shadow-none">
+            <SidebarInset className="min-h-0 min-w-0 bg-transparent md:peer-data-[variant=inset]:mt-0 md:peer-data-[variant=inset]:mr-6 md:peer-data-[variant=inset]:shadow-none">
+              {page === 'plan' ? (
+                <>
+                  <h1 className="sr-only">Delivery plan</h1>
+                  {(backlog.isPending || iterations.isPending) && <p className="p-3 text-muted-foreground">Loading the plan…</p>}
+                  {(backlog.isError || iterations.isError) && (
+                    <p role="alert" className="p-3">
+                      Could not load the plan: {(backlog.error ?? iterations.error)?.message}
+                    </p>
+                  )}
+                  {backlog.data && iterations.data && (
+                    <Plan
+                      key={client.teamKey.join('/')}
+                      client={client}
+                      backlog={backlog.data}
+                      iterations={iterations.data}
+                      onOpen={setOpenItem}
+                    />
+                  )}
+                </>
+              ) : (
+              <>
               <h1 className="sr-only">Backlog</h1>
               <div className="flex h-11 shrink-0 items-center gap-1 px-3 md:px-0">
                 {backlog.data && (
@@ -240,6 +275,8 @@ export default function App() {
                   )}
                 </div>
               </div>
+              </>
+              )}
             </SidebarInset>
           </div>
         )}
