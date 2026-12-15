@@ -14,7 +14,7 @@ Me, for now. If other people are enthusiastic, it would be nice if they could us
 
 | Area | Today |
 |---|---|
-| Delivery plan | It annoys me |
+| Delivery plan | It annoys me: Azure DevOps' plan is "literally unusable how it works. Very unfriendly and doesn't snap" |
 | Editing stories | The edit dialog annoys me |
 | Backlog with its three layers | I work in it a lot, and it annoys me |
 | Sprint board and sprint backlog | Needs covering |
@@ -27,6 +27,10 @@ Me, for now. If other people are enthusiastic, it would be nice if they could us
 2. Editing items.
 3. The other areas.
 
+## How we plan today
+
+We plan in Miro: sprints are columns, and Features and Epics are simple coloured bars across them. Per sprint, each bar gets a percentage for how much of our time we want to spend on it. The plan should work like that: by sprint by default, with dates possible too, and with milestones. It doesn't need effort, dependencies or rows per Epic.
+
 ## What it doesn't cover
 
 - The rest of Azure DevOps, because I don't use it.
@@ -36,4 +40,3 @@ Me, for now. If other people are enthusiastic, it would be nice if they could us
 ## Open questions
 
 - What exactly annoys me in each area? They all annoy me, and the specifics should be written down from real use.
-- With the cross-team view gone, what should the delivery plan do that Azure DevOps doesn't?

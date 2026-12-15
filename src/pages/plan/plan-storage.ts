@@ -1,0 +1,87 @@
+import { isPlanColour, type PlanColour } from './plan-colours.ts'
+import type { Allocation, Snap } from './plan-layout.ts'
+
+// What the delivery plan keeps in this browser. Azure DevOps has nowhere to keep
+// percentages, rows or colours: a Delivery Plan drops data of our own (checked
+// 2026-12-14). Item ids are unique across the organization; rows and
+// percentages are per team, as each team plans its own time.
+const keys = {
+  allocations: 'sprintops.plan-allocation',
+  rows: 'sprintops.plan-rows',
+  colours: 'sprintops.plan-colours',
+  milestones: 'sprintops.plan-milestones',
+  snap: 'sprintops.plan-snap',
+}
+
+// "Project/Team", from the client's `teamKey`.
+export const teamKeyOf = (teamKey: readonly [string, string]) => teamKey.join('/')
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+function read(key: string): Record<string, unknown> {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(key) ?? 'null')
+    return isRecord(saved) ? saved : {}
+  } catch {
+    return {}
+  }
+}
+
+function write(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    // Storage is unavailable, so the change lasts until the page reloads.
+  }
+}
+
+// Entries keyed by item id whose value passes `valid`.
+function byItem<T>(value: unknown, valid: (entry: unknown) => entry is T): Record<number, T> {
+  if (!isRecord(value)) return {}
+  return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, T] => /^\d+$/.test(entry[0]) && valid(entry[1])))
+}
+
+const isPercent = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0
+const isRow = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0
+const isAllocation = (value: unknown): value is Allocation =>
+  isRecord(value) && Object.entries(value).every(([key, percent]) => /^\d{4}-\d{2}-\d{2}$/.test(key) && isPercent(percent))
+
+const loadTeam = (key: string, team: string) => read(key)[team]
+const saveTeam = (key: string, team: string, value: unknown) => write(key, { ...read(key), [team]: value })
+
+export const loadAllocations = (team: string) => byItem(loadTeam(keys.allocations, team), isAllocation)
+export const saveAllocations = (team: string, allocations: Record<number, Allocation>) => saveTeam(keys.allocations, team, allocations)
+
+export const loadRows = (team: string) => byItem(loadTeam(keys.rows, team), isRow)
+export const saveRows = (team: string, rows: Record<number, number>) => saveTeam(keys.rows, team, rows)
+
+export const loadColours = (): Record<number, PlanColour> => byItem(read(keys.colours), isPlanColour)
+export const saveColours = (colours: Record<number, PlanColour>) => write(keys.colours, colours)
+
+// The id of the Delivery Plan whose milestones the team's plan shows.
+export function loadMilestonePlan(team: string) {
+  const id = read(keys.milestones)[team]
+  return typeof id === 'string' && id ? id : undefined
+}
+
+export function saveMilestonePlan(team: string, id: string | undefined) {
+  const { [team]: _, ...rest } = read(keys.milestones)
+  write(keys.milestones, id ? { ...rest, [team]: id } : rest)
+}
+
+export function loadSnap(): Snap {
+  try {
+    return localStorage.getItem(keys.snap) === 'day' ? 'day' : 'sprint'
+  } catch {
+    return 'sprint'
+  }
+}
+
+export function saveSnap(snap: Snap) {
+  try {
+    localStorage.setItem(keys.snap, snap)
+  } catch {
+    // Storage is unavailable, so the choice lasts until the page reloads.
+  }
+}

@@ -115,8 +115,8 @@ describe('peopleFromBacklog', () => {
 
 describe('iterationOptions', () => {
   const iterations = [
-    { path: 'Project\\Sprint 1', attributes: { startDate: '2026-10-29T00:00:00Z', finishDate: '2026-11-18T00:00:00Z' } },
-    { path: 'Project\\Release\\Sprint 2', attributes: {} },
+    { id: 's1', name: 'Sprint 1', path: 'Project\\Sprint 1', attributes: { startDate: '2026-10-29T00:00:00Z', finishDate: '2026-11-18T00:00:00Z' } },
+    { id: 's2', name: 'Sprint 2', path: 'Project\\Release\\Sprint 2', attributes: {} },
   ]
 
   it('names the sprints and their dates', () => {
