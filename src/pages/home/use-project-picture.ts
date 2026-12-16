@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { retryOnReset, type AzureDevOpsClient } from '../../lib/azure-devops.ts'
 
-export type PictureClient = Pick<AzureDevOpsClient, 'project' | 'teamPicture'>
+export type PictureClient = Pick<AzureDevOpsClient, 'project' | 'picture'>
 
 // The single project, for its default team. Shared by the picture and by opening a
 // project you're in no team of.
@@ -20,7 +20,7 @@ export function useProjectPicture(client: PictureClient, projectId: string) {
   const picture = useQuery({
     queryKey: ['team-picture', teamId],
     queryFn: async () => {
-      const blob = await client.teamPicture(teamId!)
+      const blob = await client.picture(teamId!)
       return blob ? URL.createObjectURL(blob) : null
     },
     enabled: Boolean(teamId),

@@ -1,18 +1,10 @@
 import { ExternalLink, Inbox, Search } from 'lucide-react'
 import { useState, type PointerEvent, type ReactNode, type Ref } from 'react'
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuGroup,
-  ContextMenuItem,
-  ContextMenuLabel,
-  ContextMenuSeparator,
-  ContextMenuTrigger,
-} from '@/components/ui/context-menu'
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { cn } from '@/lib/utils'
 import type { BacklogNode } from '../backlog/backlog-tree.ts'
 import { TypeIcon } from '../backlog/BacklogIcons.tsx'
-import { planColours, type PlanColour } from './plan-colours.ts'
+import { planColours, planHover, type PlanColour } from './plan-colours.ts'
 import { spanOf } from './plan-dates.ts'
 import { ColourMenu } from './PlanBar.tsx'
 import { formatSpan } from './plan-layout.ts'
@@ -161,8 +153,9 @@ function TrayChip({ node, words, colour, dragging, onDragStart, onOpen, onColour
             onPointerDown={(event) => onDragStart(event, node)}
             onClick={(event) => event.detail === 0 && onOpen(node)}
             className={cn(
-              'flex h-8 max-w-72 cursor-grab touch-none items-center gap-1.5 rounded-md border border-dashed px-2.5 text-[0.8125rem] font-medium select-none hover:border-solid',
+              'flex h-8 max-w-72 cursor-grab touch-none items-center gap-1.5 rounded-md px-2.5 text-[0.8125rem] font-medium shadow-xs transition-[background-color,box-shadow] select-none hover:shadow-md',
               planColours[colour].bar,
+              planHover,
               dragging && 'opacity-40',
             )}
           />
@@ -175,10 +168,6 @@ function TrayChip({ node, words, colour, dragging, onDragStart, onOpen, onColour
       </ContextMenuTrigger>
       {/* React events bubble out of the portal to the chip, which would drag it. */}
       <ContextMenuContent className="w-52" onPointerDown={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
-        <ContextMenuGroup>
-          <ContextMenuLabel className="truncate">{node.title}</ContextMenuLabel>
-        </ContextMenuGroup>
-        <ContextMenuSeparator />
         <ContextMenuItem className="cursor-pointer" onClick={() => onOpen(node)}>
           <ExternalLink />
           Open

@@ -5,8 +5,10 @@ import { cn } from '@/lib/utils'
 import { Logo } from './Logo.tsx'
 import { SidebarToggle } from './SidebarToggle.tsx'
 import { ThemeToggle } from './ThemeToggle.tsx'
+import { UserMenu, type UserMenuClient } from './UserMenu.tsx'
 
 interface SiteHeaderProps {
+  client: UserMenuClient
   // The home page has no sidebar, so its toggle is hidden there, keeping its space
   // so the logo doesn't move between pages (D64).
   home: boolean
@@ -14,11 +16,13 @@ interface SiteHeaderProps {
   refreshing: boolean
   onRefresh: () => void
   onHome: () => void
+  onSignOut: () => void
 }
 
 // Follows the header in shadcn's sidebar-16 block, which sits above the sidebar.
 // The team is chosen at the top of the sidebar (D46). The logo opens the home page.
-export function SiteHeader({ home, refreshLabel, refreshing, onRefresh, onHome }: SiteHeaderProps) {
+// The signed-in user and Sign out are at the top right, on every page (D73).
+export function SiteHeader({ client, home, refreshLabel, refreshing, onRefresh, onHome, onSignOut }: SiteHeaderProps) {
   return (
     <header className="flex h-(--header-height) w-full shrink-0 items-center gap-2 px-4">
       <SidebarToggle className={home ? 'invisible' : undefined} />
@@ -43,6 +47,7 @@ export function SiteHeader({ home, refreshLabel, refreshing, onRefresh, onHome }
           <TooltipContent side="bottom">{refreshLabel}</TooltipContent>
         </Tooltip>
         <ThemeToggle />
+        <UserMenu client={client} onSignOut={onSignOut} />
       </div>
     </header>
   )
