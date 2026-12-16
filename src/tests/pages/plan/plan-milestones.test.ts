@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Plan } from '../../../lib/azure-devops.ts'
 import { dayOf } from '../../../pages/plan/plan-layout.ts'
 import {
+  defaultMilestonePlan,
   includesTeam,
   isRevisionConflict,
   milestoneLabelMax,
@@ -84,6 +85,30 @@ describe('includesTeam', () => {
     expect(includesTeam(withTeam, 't2')).toBe(false)
     expect(includesTeam(withTeam, undefined)).toBe(false)
     expect(includesTeam(undefined, 't1')).toBe(false)
+  })
+})
+
+describe('defaultMilestonePlan', () => {
+  const mapped = (id: string, name: string, teamId: string): Plan =>
+    ({ ...plan({ teamBacklogMappings: [{ teamId, categoryReferenceName: 'Microsoft.FeatureCategory' }] }), id, name }) as Plan
+  const a = mapped('a', 'Roadmap', 't1')
+  const b = mapped('b', 'Release train', 't1')
+  const other = mapped('c', 'Other team', 't2')
+
+  it('takes the plan named after the team, without reading details', () => {
+    const own = { id: 'own', name: 'Lynx delivery plan' }
+    expect(defaultMilestonePlan([a, own], 'Lynx', undefined, undefined)).toBe('own')
+  })
+
+  it('takes the one plan that includes the team', () => {
+    expect(defaultMilestonePlan([a, other], 'Lynx', 't1', [a, other])).toBe('a')
+  })
+
+  it('takes none with several, or while details or the team load', () => {
+    expect(defaultMilestonePlan([a, b], 'Lynx', 't1', [a, b])).toBeUndefined()
+    expect(defaultMilestonePlan([a], 'Lynx', 't1', undefined)).toBeUndefined()
+    expect(defaultMilestonePlan([a], 'Lynx', undefined, [a])).toBeUndefined()
+    expect(defaultMilestonePlan(undefined, 'Lynx', 't1', undefined)).toBeUndefined()
   })
 })
 

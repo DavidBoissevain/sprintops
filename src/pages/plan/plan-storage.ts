@@ -59,15 +59,15 @@ export const saveRows = (team: string, rows: Record<number, number>) => saveTeam
 export const loadColours = (): Record<number, PlanColour> => byItem(read(keys.colours), isPlanColour)
 export const saveColours = (colours: Record<number, PlanColour>) => write(keys.colours, colours)
 
-// The id of the Delivery Plan whose milestones the team's plan shows.
-export function loadMilestonePlan(team: string) {
+// The id of the Delivery Plan whose milestones the team's plan shows; null when
+// "Don't show milestones" was picked, undefined when nothing was picked here.
+export function loadMilestonePlan(team: string): string | null | undefined {
   const id = read(keys.milestones)[team]
-  return typeof id === 'string' && id ? id : undefined
+  return id === null ? null : typeof id === 'string' && id ? id : undefined
 }
 
-export function saveMilestonePlan(team: string, id: string | undefined) {
-  const { [team]: _, ...rest } = read(keys.milestones)
-  write(keys.milestones, id ? { ...rest, [team]: id } : rest)
+export function saveMilestonePlan(team: string, id: string | null) {
+  saveTeam(keys.milestones, team, id)
 }
 
 export function loadSnap(): Snap {

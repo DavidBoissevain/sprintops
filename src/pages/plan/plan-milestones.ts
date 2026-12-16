@@ -1,4 +1,4 @@
-import type { Plan, PlanCreate, PlanMarker, PlanUpdate } from '../../lib/azure-devops.ts'
+import type { Plan, PlanCreate, PlanMarker, PlanSummary, PlanUpdate } from '../../lib/azure-devops.ts'
 import { dayOf, isoOf, type Day } from './plan-layout.ts'
 
 // Azure DevOps refuses a marker label of 50 characters or more (checked 2026-12-14).
@@ -42,5 +42,21 @@ export function newMilestonePlan(teamName: string, teamId: string): PlanCreate {
 
 export const includesTeam = (plan: Plan | undefined, teamId: string | undefined) =>
   !!teamId && !!plan?.properties.teamBacklogMappings?.some((mapping) => mapping.teamId === teamId)
+
+// The plan a team's milestones come from when none was picked in this browser,
+// so the whole team sees the same ones (David, 2026-12-16): the plan "Create a
+// plan for this team" makes, else the one plan that includes the team. With
+// several, none until someone picks. `details` is undefined while still loading.
+export function defaultMilestonePlan(
+  plans: PlanSummary[] | undefined,
+  teamName: string,
+  teamId: string | undefined,
+  details: (Plan | undefined)[] | undefined,
+): string | undefined {
+  const own = plans?.find((plan) => plan.name === newMilestonePlan(teamName, '').name)
+  if (own) return own.id
+  const mine = details?.filter((plan): plan is Plan => includesTeam(plan, teamId)) ?? []
+  return mine.length === 1 ? mine[0].id : undefined
+}
 
 export const isRevisionConflict = (message: string | undefined) => /VS403179/.test(message ?? '')
