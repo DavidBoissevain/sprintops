@@ -40,6 +40,8 @@ interface PlanBarProps {
   segments: BarSegment[]
   // Being dragged: shown lifted, and the menu and percentages are out of reach.
   lifted?: boolean
+  // Slides to a new place instead of jumping: just dropped, or pushed aside by a bar being dragged.
+  animated?: boolean
   onDragStart: (event: PointerEvent, mode: BarDragMode) => void
   onOpen: () => void
   onColour: (colour: PlanColour) => void
@@ -63,6 +65,7 @@ export function PlanBar({
   dates,
   segments,
   lifted,
+  animated,
   onDragStart,
   onOpen,
   onColour,
@@ -88,7 +91,8 @@ export function PlanBar({
             onKeyDown={keyDown}
             className={cn(
               'group absolute flex cursor-grab touch-none items-center justify-center rounded-lg border px-4 select-none',
-              'shadow-xs transition-shadow outline-none hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring',
+              'shadow-xs outline-none hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring',
+              animated ? 'transition-[left,top,width,box-shadow] duration-150 ease-out motion-reduce:transition-none' : 'transition-shadow',
               planColours[colour].bar,
               lifted && 'z-20 shadow-lg ring-2 ring-primary/40',
             )}
@@ -116,7 +120,7 @@ export function PlanBar({
             event.stopPropagation()
             onDragStart(event, 'from')
           }}
-          className="absolute inset-y-0 left-0 flex w-2.5 cursor-ew-resize items-center justify-center"
+          className="absolute inset-y-0 left-0 flex w-3.5 cursor-ew-resize items-center justify-center"
         >
           <span className="h-5 w-1 rounded-full bg-foreground/25 opacity-0 group-hover:opacity-100" />
         </span>
@@ -126,7 +130,7 @@ export function PlanBar({
             event.stopPropagation()
             onDragStart(event, 'to')
           }}
-          className="absolute inset-y-0 right-0 flex w-2.5 cursor-ew-resize items-center justify-center"
+          className="absolute inset-y-0 right-0 flex w-3.5 cursor-ew-resize items-center justify-center"
         >
           <span className="h-5 w-1 rounded-full bg-foreground/25 opacity-0 group-hover:opacity-100" />
         </span>

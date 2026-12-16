@@ -5,6 +5,7 @@ import {
   datedSprints,
   dayAtX,
   dayOf,
+  insertRow,
   isoOf,
   keyOf,
   layoutRows,
@@ -138,6 +139,16 @@ describe('moving and resizing', () => {
     expect(resizeSpan(grid, sprint2, 'from', -210, 'sprint')).toEqual({ from: d('2026-11-02'), to: sprint2.to })
   })
 
+  it('resizes to the nearest sprint edge', () => {
+    const twoSprints = { from: sprint2.from, to: d('2027-01-04') }
+    expect(resizeSpan(grid, sprint2, 'to', 100, 'sprint')).toEqual(sprint2)
+    expect(resizeSpan(grid, sprint2, 'to', 110, 'sprint')).toEqual(twoSprints)
+    expect(resizeSpan(grid, twoSprints, 'to', -100, 'sprint')).toEqual(twoSprints)
+    expect(resizeSpan(grid, twoSprints, 'to', -110, 'sprint')).toEqual(sprint2)
+    expect(resizeSpan(grid, sprint2, 'from', -100, 'sprint')).toEqual(sprint2)
+    expect(resizeSpan(grid, sprint2, 'from', -110, 'sprint')).toEqual({ from: d('2026-11-02'), to: sprint2.to })
+  })
+
   it('resizes by days, never below one day', () => {
     expect(resizeSpan(grid, sprint2, 'to', -20, 'day')).toEqual({ from: sprint2.from, to: d('2026-12-12') })
     expect(resizeSpan(grid, sprint2, 'to', -999, 'day')).toEqual({ from: sprint2.from, to: sprint2.from + 1 })
@@ -163,6 +174,33 @@ describe('layoutRows', () => {
   it('puts new bars in the first free row from the top', () => {
     const rows = layoutRows([bar(1, '2026-11-02', '2026-12-14'), bar(2, '2026-11-23', '2027-01-04')], { 1: 2 })
     expect(Object.fromEntries(rows)).toEqual({ 1: 2, 2: 0 })
+  })
+})
+
+describe('insertRow', () => {
+  const bar = (id: number, from: string, to: string, row: number) => ({ id, span: { from: d(from), to: d(to) }, row })
+  const a = bar(1, '2026-11-02', '2026-12-14', 0)
+  const b = bar(2, '2026-11-02', '2026-12-14', 1)
+  const c = bar(3, '2026-11-23', '2026-12-14', 2)
+
+  it('puts a bar above others, pushing the ones it overlaps down', () => {
+    expect(Object.fromEntries(insertRow([a, b, c], c.id, c.span, 0))).toEqual({ 3: 0, 1: 1, 2: 2 })
+  })
+
+  it('puts a bar below the last one, leaving the others alone', () => {
+    expect(Object.fromEntries(insertRow([a, b, c], a.id, a.span, 3))).toEqual({ 1: 3, 2: 1, 3: 2 })
+  })
+
+  it('leaves a bar in the target row alone when they do not overlap', () => {
+    const later = bar(4, '2027-01-04', '2027-01-25', 0)
+    expect(Object.fromEntries(insertRow([a, later], a.id, a.span, 0))).toEqual({ 1: 0, 4: 0 })
+    expect(Object.fromEntries(insertRow([b, later], b.id, b.span, 0))).toEqual({ 2: 0, 4: 0 })
+  })
+
+  it('only pushes bars that overlap down the chain', () => {
+    // C overlaps A; A pushed into row 1 overlaps B, which moves on; D in row 1 is clear of A.
+    const d4 = bar(4, '2027-01-04', '2027-01-25', 1)
+    expect(Object.fromEntries(insertRow([a, b, c, d4], c.id, c.span, 0))).toEqual({ 3: 0, 1: 1, 2: 2, 4: 1 })
   })
 })
 
