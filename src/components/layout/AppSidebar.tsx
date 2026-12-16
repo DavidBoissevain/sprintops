@@ -1,8 +1,7 @@
-import { ChartGantt, LogOut } from 'lucide-react'
+import { ChartGantt } from 'lucide-react'
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarHeader,
   SidebarMenu,
@@ -24,10 +23,10 @@ interface AppSidebarProps {
   onTeamChange: (team: TeamRef) => void
   width: number
   onWidthChange: (width: number) => void
-  onSignOut: () => void
 }
 
-export function AppSidebar({ client, team, page, onNavigate, onTeamChange, width, onWidthChange, onSignOut }: AppSidebarProps) {
+// Sign out is in the account menu at the top right (D73).
+export function AppSidebar({ client, team, page, onNavigate, onTeamChange, width, onWidthChange }: AppSidebarProps) {
   return (
     <Sidebar
       variant="inset"
@@ -55,16 +54,6 @@ export function AppSidebar({ client, team, page, onNavigate, onTeamChange, width
           </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton className="text-muted-foreground" tooltip="Sign out" onClick={onSignOut}>
-              <LogOut />
-              <span>Sign out</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarFooter>
       <SidebarResizeRail width={width} onWidthChange={onWidthChange} />
     </Sidebar>
   )

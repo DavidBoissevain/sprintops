@@ -29,9 +29,10 @@ function tintOf(name: string) {
   return tints[Math.abs(hash) % tints.length]
 }
 
-// The person's photo, with their initials until it loads or if it can't.
-export function PersonAvatar({ name, imageUrl, className }: PersonProps) {
-  const src = useAvatar(imageUrl)
+// The person's photo, with their initials until it loads or if it can't. `src` is a
+// photo already loaded elsewhere, such as the signed-in user's.
+export function PersonAvatar({ name, imageUrl, src: loaded, className }: PersonProps & { src?: string }) {
+  const src = useAvatar(imageUrl) ?? loaded
   return (
     <Avatar size="sm" className={cn('shrink-0 data-[size=sm]:size-5', className)}>
       {src && <AvatarImage src={src} alt="" />}

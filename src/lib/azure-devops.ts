@@ -150,12 +150,14 @@ export function createClient(tokens: TokenProvider, connection: Connection) {
     // Only the single project carries its default team; the list doesn't.
     project: (projectId: string) =>
       request<ProjectDetails>(`${organization}/_apis/projects/${encodeURIComponent(projectId)}?${apiVersion}`),
-    // A team's picture, or nothing when Azure DevOps only has a generated one. A
-    // project's picture is its default team's (D64). Without `format`, the answer is
-    // JSON that says whether the picture is generated.
-    teamPicture: async (teamId: string) => {
+    // The signed-in user: id, name and email.
+    connectionData: () => request<ConnectionData>(`${organization}/_apis/connectionData`),
+    // A team's or a person's picture by their id, or nothing when Azure DevOps only has
+    // a generated one. A project's picture is its default team's (D64). Without
+    // `format`, the answer is JSON that says whether the picture is generated.
+    picture: async (id: string) => {
       const { value: descriptor } = await retryOnReset(() =>
-        request<{ value: string }>(`${identities}/_apis/graph/descriptors/${encodeURIComponent(teamId)}?${graphApiVersion}`),
+        request<{ value: string }>(`${identities}/_apis/graph/descriptors/${encodeURIComponent(id)}?${graphApiVersion}`),
       )
       const picture = await retryOnReset(() =>
         request<GraphAvatar>(`${identities}/_apis/graph/Subjects/${encodeURIComponent(descriptor)}/avatars?size=large&${graphApiVersion}`, {
@@ -240,6 +242,15 @@ export function createClient(tokens: TokenProvider, connection: Connection) {
 }
 
 export type AzureDevOpsClient = ReturnType<typeof createClient>
+
+// Only the parts the app reads. The email sits in `properties.Account.$value`.
+export interface ConnectionData {
+  authenticatedUser: {
+    id: string
+    providerDisplayName?: string
+    properties?: { Account?: { $value?: string } }
+  }
+}
 
 export interface Project {
   id: string

@@ -176,11 +176,13 @@ export default function App() {
         style={{ '--sidebar-width': `${sidebarWidth}px` } as CSSProperties}
       >
         <SiteHeader
+          client={client}
           home={page === 'home'}
           refreshLabel={refresh.label}
           refreshing={refresh.fetching}
           onRefresh={() => void refresh.run()}
           onHome={goHome}
+          onSignOut={signOut}
         />
         {page === 'home' ? (
           <main className="min-h-0 flex-1 overflow-auto border-t bg-background md:mx-4 md:mb-2 md:rounded-lg md:border md:shadow-sm">
@@ -196,7 +198,6 @@ export default function App() {
               onTeamChange={changeTeam}
               width={sidebarWidth}
               onWidthChange={changeSidebarWidth}
-              onSignOut={signOut}
             />
             <SidebarInset className="min-h-0 min-w-0 bg-transparent md:peer-data-[variant=inset]:mt-0 md:peer-data-[variant=inset]:mr-6 md:peer-data-[variant=inset]:shadow-none">
               {page === 'plan' ? (

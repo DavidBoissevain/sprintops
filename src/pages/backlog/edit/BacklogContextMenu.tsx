@@ -5,9 +5,7 @@ import { PersonName } from '@/components/person/Person'
 import {
   ContextMenu,
   ContextMenuContent,
-  ContextMenuGroup,
   ContextMenuItem,
-  ContextMenuLabel,
   ContextMenuRadioGroup,
   ContextMenuRadioItem,
   ContextMenuSeparator,
@@ -206,10 +204,6 @@ export function BacklogContextMenu({
       >
         <ContextMenuTrigger render={children} className="select-auto" />
         <ContextMenuContent className="w-52">
-          <ContextMenuGroup>
-            <ContextMenuLabel className="truncate">{selected.length === 1 ? selected[0].title : `${selected.length} items`}</ContextMenuLabel>
-          </ContextMenuGroup>
-          <ContextMenuSeparator />
           {childType && (
             <>
               <ContextMenuItem className={item} onClick={() => onAdd(only, childType)}>

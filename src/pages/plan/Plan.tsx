@@ -259,7 +259,7 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
     settleTimer.current = window.setTimeout(() => setSettling(undefined), settleMs)
   }
 
-  function dragBar(event: ReactPointerEvent, { node, span }: PlacedItem, mode: BarDragMode) {
+  function dragBar(event: ReactPointerEvent, { node, span }: PlacedItem, mode: BarDragMode, opens = false) {
     const element = scroller.current
     if (!element) return
     const row = layout.get(node.id) ?? 0
@@ -297,7 +297,7 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
           place(node, span, next.span, next.row, mode)
         }
       },
-      click: () => onOpen(node),
+      click: opens ? () => onOpen(node) : undefined,
       cancel: () => setPreview(undefined),
     })
   }
@@ -392,7 +392,7 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
         segments={segmentsOf(node.id, span, left, right)}
         lifted={!!lifted}
         animated={!ghost && !lifted && (settling?.id === node.id || !!preview)}
-        onDragStart={(event, mode) => dragBar(event, placedItem, mode)}
+        onDragStart={(event, mode, opens) => dragBar(event, placedItem, mode, opens)}
         onOpen={() => onOpen(node)}
         onColour={(colour) => changeColour(node.id, colour)}
         onRemove={() => unplan(node)}

@@ -1,15 +1,26 @@
-// Soft colours like sticky notes, in light and dark. Work items have no colour of
-// their own in Azure DevOps, so each bar's colour is kept in the browser.
+// Preset 5 from design/plan-bar-options.html at 60% fill (David, 2026-12-16):
+// the colour mixed 60% with the page, no border, a faint light line along the
+// top edge, and the title in a deep shade of the same colour. Each colour sets
+// --plan; the look is shared. Work items have no colour of their own in Azure
+// DevOps, so each bar's colour is kept in the browser.
+const surface =
+  '[--plan-fill:color-mix(in_oklch,var(--plan)_60%,var(--background))] bg-[color:var(--plan-fill)] text-[color:color-mix(in_oklch,var(--plan)_48%,black)] dark:text-[color:color-mix(in_oklch,var(--plan)_30%,white)] inset-shadow-[0_1px_0_rgb(255_255_255/35%)]'
+
 export const planColours = {
-  yellow: { label: 'Yellow', bar: 'bg-[#fdf2a6] border-[#e9d86a] dark:bg-[#4f4a22] dark:border-[#6e6630]' },
-  blue: { label: 'Blue', bar: 'bg-[#cddcfb] border-[#9fb9ef] dark:bg-[#26375a] dark:border-[#38507f]' },
-  red: { label: 'Red', bar: 'bg-[#fbcdd0] border-[#efa1a7] dark:bg-[#5a2a2e] dark:border-[#7d3a40]' },
-  green: { label: 'Green', bar: 'bg-[#ccefcd] border-[#99d89b] dark:bg-[#264a2b] dark:border-[#356a3c]' },
-  purple: { label: 'Purple', bar: 'bg-[#e2d3fb] border-[#c3a8f0] dark:bg-[#3d2f5e] dark:border-[#56427f]' },
-  orange: { label: 'Orange', bar: 'bg-[#fddcb8] border-[#f2b77a] dark:bg-[#5a3c20] dark:border-[#7d532c]' },
-  teal: { label: 'Teal', bar: 'bg-[#c3ede6] border-[#8fd5c9] dark:bg-[#1f4a45] dark:border-[#2c6861]' },
-  grey: { label: 'Grey', bar: 'bg-[#e6e6ea] border-[#c9c9d0] dark:bg-[#36373e] dark:border-[#4b4c55]' },
+  yellow: { label: 'Yellow', bar: `${surface} [--plan:#e5ac00]` },
+  blue: { label: 'Blue', bar: `${surface} [--plan:#2f6fe4]` },
+  red: { label: 'Red', bar: `${surface} [--plan:#dc3a3a]` },
+  green: { label: 'Green', bar: `${surface} [--plan:#1f9d4f]` },
+  purple: { label: 'Purple', bar: `${surface} [--plan:#8a46b8]` },
+  orange: { label: 'Orange', bar: `${surface} [--plan:#e8700c]` },
+  teal: { label: 'Teal', bar: `${surface} [--plan:#0f9488]` },
+  grey: { label: 'Grey', bar: `${surface} [--plan:#6b6e78]` },
 } as const
+
+// A bar or tray chip goes a shade darker under the pointer, and stays so while
+// its menu is open.
+export const planHover =
+  'hover:bg-[color:color-mix(in_oklch,var(--plan-fill)_94%,black)] data-popup-open:bg-[color:color-mix(in_oklch,var(--plan-fill)_94%,black)]'
 
 export type PlanColour = keyof typeof planColours
 

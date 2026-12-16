@@ -1,12 +1,9 @@
-import { Check, ExternalLink, Undo2 } from 'lucide-react'
+import { Check, X } from 'lucide-react'
 import type { KeyboardEvent, PointerEvent } from 'react'
 import {
   ContextMenu,
   ContextMenuContent,
-  ContextMenuGroup,
   ContextMenuItem,
-  ContextMenuLabel,
-  ContextMenuSeparator,
   ContextMenuSub,
   ContextMenuSubContent,
   ContextMenuSubTrigger,
@@ -15,7 +12,7 @@ import {
 import { cn } from '@/lib/utils'
 import type { BacklogNode } from '../backlog/backlog-tree.ts'
 import { TypeIcon } from '../backlog/BacklogIcons.tsx'
-import { colourNames, planColours, type PlanColour } from './plan-colours.ts'
+import { colourNames, planColours, planHover, type PlanColour } from './plan-colours.ts'
 import { PercentPopover } from './PercentPopover.tsx'
 
 export type BarDragMode = 'move' | 'from' | 'to'
@@ -42,7 +39,8 @@ interface PlanBarProps {
   lifted?: boolean
   // Slides to a new place instead of jumping: just dropped, or pushed aside by a bar being dragged.
   animated?: boolean
-  onDragStart: (event: PointerEvent, mode: BarDragMode) => void
+  // `opens`: released without moving, the press opens the item.
+  onDragStart: (event: PointerEvent, mode: BarDragMode, opens?: boolean) => void
   onOpen: () => void
   onColour: (colour: PlanColour) => void
   onRemove: () => void
@@ -54,7 +52,7 @@ const segmentLabelMin = 44
 
 // A Feature or Epic on the plan: big, soft and simple, like a sticky note
 // stretched over the sprints it runs in. Drag it to move it, drag an edge to
-// change its dates, click it to open the item.
+// change its dates, click its name to open the item.
 export function PlanBar({
   node,
   left,
@@ -90,10 +88,13 @@ export function PlanBar({
             onPointerDown={(event) => onDragStart(event, 'move')}
             onKeyDown={keyDown}
             className={cn(
-              'group absolute flex cursor-grab touch-none items-center justify-center rounded-lg border px-4 select-none',
+              'group absolute flex cursor-grab touch-none items-center justify-center rounded-lg px-4 select-none',
               'shadow-xs outline-none hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring',
-              animated ? 'transition-[left,top,width,box-shadow] duration-150 ease-out motion-reduce:transition-none' : 'transition-shadow',
+              animated
+                ? 'transition-[left,top,width,background-color,box-shadow] duration-150 ease-out motion-reduce:transition-none'
+                : 'transition-[background-color,box-shadow]',
               planColours[colour].bar,
+              planHover,
               lifted && 'z-20 shadow-lg ring-2 ring-primary/40',
             )}
             style={{ left, top, width, height }}
@@ -112,7 +113,16 @@ export function PlanBar({
         )}
         <span className="flex min-w-0 items-center gap-1.5 pt-2 text-[0.9375rem] leading-tight font-medium">
           <TypeIcon type={node.type} />
-          <span className="line-clamp-2 text-center">{node.title}</span>
+          {/* Only the name opens the item, as in the backlog: the rest of the bar drags. */}
+          <span
+            onPointerDown={(event) => {
+              event.stopPropagation()
+              onDragStart(event, 'move', true)
+            }}
+            className={cn('-mx-1 line-clamp-2 cursor-pointer rounded-md px-1 text-center transition-colors', !lifted && 'hover:bg-foreground/10')}
+          >
+            {node.title}
+          </span>
         </span>
         <span
           aria-hidden
@@ -137,18 +147,9 @@ export function PlanBar({
       </ContextMenuTrigger>
       {/* React events bubble out of the portal to the bar, which would drag or open the item. */}
       <ContextMenuContent className="w-52" onPointerDown={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
-        <ContextMenuGroup>
-          <ContextMenuLabel className="truncate">{node.title}</ContextMenuLabel>
-        </ContextMenuGroup>
-        <ContextMenuSeparator />
-        <ContextMenuItem className={item} onClick={onOpen}>
-          <ExternalLink />
-          Open
-        </ContextMenuItem>
         <ColourMenu colour={colour} onColour={onColour} />
-        <ContextMenuSeparator />
         <ContextMenuItem className={item} onClick={onRemove}>
-          <Undo2 />
+          <X />
           Remove from plan
         </ContextMenuItem>
       </ContextMenuContent>
