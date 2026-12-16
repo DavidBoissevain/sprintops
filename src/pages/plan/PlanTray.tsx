@@ -1,13 +1,18 @@
 import { Inbox, Search } from 'lucide-react'
-import { useState, type PointerEvent, type Ref } from 'react'
+import { useState, type PointerEvent, type ReactNode, type Ref } from 'react'
 import { cn } from '@/lib/utils'
 import type { BacklogNode } from '../backlog/backlog-tree.ts'
 import { TypeIcon } from '../backlog/BacklogIcons.tsx'
 import { planColours, type PlanColour } from './plan-colours.ts'
+import { spanOf } from './plan-dates.ts'
+import { formatSpan } from './plan-layout.ts'
+import { filterGroups, groupKeyOf, wordsOf, type TrayGroup } from './plan-tray.ts'
 
 interface PlanTrayProps {
   ref: Ref<HTMLDivElement>
-  items: BacklogNode[]
+  groups: TrayGroup[]
+  // The top portfolio level, such as "Epic".
+  topType: string
   colourOf: (id: number) => PlanColour
   // A bar is being dragged over the tray, to take it off the plan.
   over: boolean
@@ -16,58 +21,154 @@ interface PlanTrayProps {
   onOpen: (node: BacklogNode) => void
 }
 
-// Epics and Features without both a start and a target date. Drag one onto the
-// plan to give it dates, or drop a bar here to clear them.
-export function PlanTray({ ref, items, colourOf, over, dragging, onDragStart, onOpen }: PlanTrayProps) {
+// Epics on the left, the picked Epic's Features still to plan on the right
+// (David, 2026-12-16). Drag one onto the plan to give it dates, or drop a bar
+// here to clear them.
+export function PlanTray({ ref, groups, topType, colourOf, over, dragging, onDragStart, onOpen }: PlanTrayProps) {
   const [query, setQuery] = useState('')
-  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
-  const shown = items.filter((node) => words.every((word) => `${node.title} ${node.id}`.toLowerCase().includes(word)))
+  const [selected, setSelected] = useState<number>()
+  const words = wordsOf(query)
+  const shown = filterGroups(groups, words)
+  const current = shown.find((group) => groupKeyOf(group) === selected) ?? shown[0]
+  const chip = (node: BacklogNode) => (
+    <TrayChip
+      key={node.id}
+      node={node}
+      words={words}
+      colour={colourOf(node.id)}
+      dragging={dragging === node.id}
+      onDragStart={onDragStart}
+      onOpen={onOpen}
+    />
+  )
 
   return (
-    <div
-      ref={ref}
-      className={cn('flex max-h-44 shrink-0 flex-col gap-2 border-t bg-muted/30 px-3 py-2.5 transition-colors', over && 'bg-primary/10')}
-    >
+    <div ref={ref} className={cn('flex h-full flex-col gap-2 bg-muted/30 px-3 py-2.5 transition-colors', over && 'bg-primary/10')}>
       <div className="flex items-center gap-3">
-        <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <Inbox className="size-3.5" />
-          {over ? 'Drop to remove from the plan' : `Not planned · ${items.length}`}
-        </span>
+        {over && (
+          <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+            <Inbox className="size-3.5" />
+            Drop to remove from the plan
+          </span>
+        )}
         <label className="relative ml-auto">
           <Search className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Find"
-            aria-label="Find an item that is not planned"
-            className="h-7 w-44 rounded-md border bg-background pr-2 pl-7 text-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+            aria-label={`Find among the ${topType}s and Features`}
+            className="h-7 w-52 rounded-md border bg-background pr-2 pl-7 text-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
           />
         </label>
       </div>
-      <div className="flex min-h-0 flex-wrap gap-1.5 overflow-auto">
-        {shown.length === 0 && (
-          <span className="text-xs text-muted-foreground">
-            {items.length === 0 ? 'Every Epic and Feature is on the plan.' : 'Nothing matches.'}
-          </span>
-        )}
-        {shown.map((node) => (
-          <button
-            key={node.id}
-            type="button"
-            title={`${node.title}\nDrag onto the plan, or click to open`}
-            onPointerDown={(event) => onDragStart(event, node)}
-            onClick={(event) => event.detail === 0 && onOpen(node)}
-            className={cn(
-              'flex h-8 max-w-72 cursor-grab touch-none items-center gap-1.5 rounded-md border border-dashed px-2.5 text-[0.8125rem] font-medium select-none hover:border-solid',
-              planColours[colourOf(node.id)].bar,
-              dragging === node.id && 'opacity-40',
+      {!current ? (
+        <span className="text-xs text-muted-foreground">{groups.length === 0 ? 'Nothing to plan yet.' : 'Nothing matches.'}</span>
+      ) : (
+        <div className="grid min-h-0 flex-1 grid-cols-[17rem_1fr] overflow-hidden rounded-lg border bg-background">
+          <div role="listbox" aria-label={`${topType}s`} className="min-h-0 overflow-auto border-r p-1">
+            {shown.map((group) => {
+              const key = groupKeyOf(group)
+              const span = group.epic && spanOf(group.epic)
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  role="option"
+                  aria-selected={group === current}
+                  title={span ? `On the plan · ${formatSpan(span)}` : undefined}
+                  onClick={() => setSelected(key)}
+                  className={cn(
+                    'flex h-8 w-full min-w-0 items-center gap-1.5 rounded-md px-2 text-left text-[0.8125rem] hover:bg-muted',
+                    group === current && 'bg-primary/10 hover:bg-primary/10',
+                  )}
+                >
+                  {group.epic && <TypeIcon type={group.epic.type} />}
+                  <span className={cn('truncate font-medium', (span || !group.epic) && 'text-muted-foreground')}>
+                    {group.epic ? <Highlight text={group.epic.title} words={words} /> : `No ${topType}`}
+                  </span>
+                  {group.open.length > 0 && (
+                    <span className="ml-auto shrink-0 rounded-full bg-muted px-1.5 text-[0.6875rem] leading-4 font-semibold text-muted-foreground tabular-nums">
+                      {group.open.length}
+                    </span>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+          <div className="flex min-h-0 flex-col gap-2.5 overflow-auto p-3">
+            {current.epic && <EpicLine epic={current.epic} chip={chip} />}
+            <span className="text-xs font-medium text-muted-foreground">
+              Features to plan
+              {current.plannedCount > 0 && ` · ${current.plannedCount} already on the plan`}
+            </span>
+            {current.open.length > 0 ? (
+              <div className="flex flex-wrap content-start gap-1.5">{current.open.map(chip)}</div>
+            ) : (
+              <span className="text-xs text-muted-foreground">
+                {current.plannedCount > 0 ? 'Every Feature is on the plan.' : `This ${topType} has no Features.`}
+              </span>
             )}
-          >
-            <TypeIcon type={node.type} />
-            <span className="truncate">{node.title}</span>
-          </button>
-        ))}
-      </div>
+          </div>
+        </div>
+      )}
     </div>
+  )
+}
+
+// The picked Epic: a chip to drag while it is off the plan, else its dates.
+function EpicLine({ epic, chip }: { epic: BacklogNode; chip: (node: BacklogNode) => ReactNode }) {
+  const span = spanOf(epic)
+  if (!span) return <div className="flex">{chip(epic)}</div>
+  return (
+    <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+      <TypeIcon type={epic.type} />
+      On the plan · {formatSpan(span)}
+    </span>
+  )
+}
+
+interface TrayChipProps {
+  node: BacklogNode
+  words: string[]
+  colour: PlanColour
+  dragging: boolean
+  onDragStart: (event: PointerEvent, node: BacklogNode) => void
+  onOpen: (node: BacklogNode) => void
+}
+
+function TrayChip({ node, words, colour, dragging, onDragStart, onOpen }: TrayChipProps) {
+  return (
+    <button
+      type="button"
+      title={`${node.title}\nDrag onto the plan, or click to open`}
+      onPointerDown={(event) => onDragStart(event, node)}
+      onClick={(event) => event.detail === 0 && onOpen(node)}
+      className={cn(
+        'flex h-8 max-w-72 cursor-grab touch-none items-center gap-1.5 rounded-md border border-dashed px-2.5 text-[0.8125rem] font-medium select-none hover:border-solid',
+        planColours[colour].bar,
+        dragging && 'opacity-40',
+      )}
+    >
+      <TypeIcon type={node.type} />
+      <span className="truncate">
+        <Highlight text={node.title} words={words} />
+      </span>
+    </button>
+  )
+}
+
+// The search words marked in a title.
+function Highlight({ text, words }: { text: string; words: string[] }) {
+  if (words.length === 0) return text
+  const pattern = new RegExp(`(${words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'gi')
+  return text.split(pattern).map((part, index) =>
+    index % 2 ? (
+      <mark key={index} className="rounded-xs bg-primary/20 text-inherit">
+        {part}
+      </mark>
+    ) : (
+      part
+    ),
   )
 }

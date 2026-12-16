@@ -1,6 +1,8 @@
 import { ChevronsLeft, Flag, Plus } from 'lucide-react'
 import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useDefaultLayout } from 'react-resizable-panels'
 import { Button } from '@/components/ui/button'
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { cn } from '@/lib/utils'
 import type { AzureDevOpsClient, Iteration } from '../../lib/azure-devops.ts'
 import type { Backlog } from '../backlog/backlog-api.ts'
@@ -12,6 +14,7 @@ import {
   dayAtX,
   formatDay,
   formatPercent,
+  formatSpan,
   freeRow,
   insertRow,
   layoutRows,
@@ -32,6 +35,7 @@ import { MilestoneDialog } from './MilestoneDialog.tsx'
 import { MilestonePicker } from './MilestonePicker.tsx'
 import type { Milestone } from './plan-milestones.ts'
 import { PlanBar, type BarDragMode, type BarSegment } from './PlanBar.tsx'
+import { trayGroups } from './plan-tray.ts'
 import { PlanTray } from './PlanTray.tsx'
 import { useCreateSprint } from './use-create-sprint.ts'
 import { useMilestones } from './use-milestones.ts'
@@ -96,7 +100,7 @@ const weeks = (span: Span) => {
   return days < 14 ? `${days} ${days === 1 ? 'day' : 'days'}` : `${Math.round(days / 7)} weeks`
 }
 
-const datesOf = (span: Span) => `${formatDay(span.from)} – ${formatDay(span.to - 1)}`
+const datesOf = formatSpan
 
 // The bar moved or stretched by the pointer, before it snaps. A dragged edge
 // stops one minimum bar width from the other edge, and at the plan's ends.
@@ -153,7 +157,12 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
     const span = spanOf(node)
     return span ? [{ node, span }] : []
   })
-  const unplanned = items.filter((node) => !spanOf(node))
+  const groups = useMemo(
+    () => trayGroups(backlog.tree, backlog.portfolioTypes, backlog.topType, (node) => !!spanOf(node)),
+    [backlog],
+  )
+  // The tray's height, kept in this browser once it is dragged.
+  const trayLayout = useDefaultLayout({ id: 'sprintops.plan-tray', panelIds: ['plan', 'tray'], onlySaveAfterUserInteractions: true })
   const layout = layoutRows(
     placed.map(({ node, span }) => ({ id: node.id, span })),
     rows,
@@ -494,145 +503,158 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
           dragging && (resizing ? '**:cursor-ew-resize!' : '**:cursor-grabbing!'),
         )}
       >
-        {sprints.length === 0 ? (
-          <p className="p-3 text-muted-foreground">This team has no sprints with dates yet. Add one in Azure DevOps to plan against it.</p>
-        ) : (
-          <div ref={scroller} className="relative min-h-0 flex-1 overflow-auto">
-            <div className="relative" style={{ width }}>
-              <div className="sticky top-0 z-30 border-b bg-background">
-                <div className="flex">
-                  {sprints.map((sprint) => {
-                    const current = sprint.start <= today && today <= sprint.end
-                    const upcoming = !sprint.iteration
-                    return (
+        <ResizablePanelGroup
+          orientation="vertical"
+          className="min-h-0 flex-1"
+          defaultLayout={trayLayout.defaultLayout}
+          onLayoutChanged={trayLayout.onLayoutChanged}
+        >
+          <ResizablePanel id="plan" minSize={120}>
+            {sprints.length === 0 ? (
+              <p className="p-3 text-muted-foreground">This team has no sprints with dates yet. Add one in Azure DevOps to plan against it.</p>
+            ) : (
+              <div ref={scroller} className="relative h-full overflow-auto">
+                <div className="relative" style={{ width }}>
+                  <div className="sticky top-0 z-30 border-b bg-background">
+                    <div className="flex">
+                      {sprints.map((sprint) => {
+                        const current = sprint.start <= today && today <= sprint.end
+                        const upcoming = !sprint.iteration
+                        return (
+                          <div
+                            key={sprint.key}
+                            className={cn(
+                              'flex h-14 shrink-0 flex-col justify-center gap-0.5 border-l px-3 first:border-l-0',
+                              current && 'bg-primary/5',
+                              upcoming && 'bg-[repeating-linear-gradient(135deg,transparent_0_7px,var(--border)_7px_8px)]',
+                            )}
+                            style={{ width: columnWidth }}
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className={cn('truncate text-base font-semibold', current && 'text-primary', upcoming && 'text-muted-foreground')}>
+                                {sprint.name}
+                              </span>
+                              {totals[sprint.key] !== undefined && <SprintTotal total={totals[sprint.key]} />}
+                              {sprint === nextSprint && (
+                                <Button
+                                  variant="outline"
+                                  size="xs"
+                                  className="ml-auto bg-background"
+                                  disabled={createSprint.isPending}
+                                  title={`Create ${sprint.name} (${formatDay(sprint.start)} – ${formatDay(sprint.end)}) in Azure DevOps and add it to this team`}
+                                  onClick={() => createSprint.mutate(sprint)}
+                                >
+                                  <Plus />
+                                  {createSprint.isPending ? 'Creating…' : 'Create'}
+                                </Button>
+                              )}
+                            </div>
+                            <span className="truncate text-xs text-muted-foreground">
+                              {formatDay(sprint.start)} – {formatDay(sprint.end)}
+                              {current && ' · now'}
+                              {upcoming && ' · not created'}
+                            </span>
+                          </div>
+                        )
+                      })}
+                    </div>
+                    {milestones.plan.data && (
+                      <div className="relative h-7 border-t">
+                        {shownMilestones.map((milestone) => (
+                          <button
+                            key={milestone.index}
+                            type="button"
+                            title={`${milestone.label} · ${formatDay(milestone.day)}\nDrag to move, click to edit`}
+                            onPointerDown={(event) => dragMilestone(event, milestone.index)}
+                            onClick={(event) => event.detail === 0 && setMilestoneDialog({ index: milestone.index })}
+                            className="absolute top-1 flex h-5 max-w-48 cursor-grab touch-none items-center gap-1 rounded-r-full pr-2 pl-1 text-[0.6875rem] font-medium text-white shadow-xs select-none"
+                            style={{
+                              left: middleOf(milestone.day) - 1,
+                              backgroundColor: milestone.color,
+                            }}
+                          >
+                            <Flag className="size-3 shrink-0" />
+                            <span className="truncate">{milestone.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div ref={body} className="relative" style={{ height: rowCount * rowHeight + barTop * 2 }}>
+                    {sprints.map((sprint, index) => (
                       <div
                         key={sprint.key}
-                        className={cn(
-                          'flex h-14 shrink-0 flex-col justify-center gap-0.5 border-l px-3 first:border-l-0',
-                          current && 'bg-primary/5',
-                          upcoming && 'bg-[repeating-linear-gradient(135deg,transparent_0_7px,var(--border)_7px_8px)]',
-                        )}
-                        style={{ width: columnWidth }}
-                      >
-                        <div className="flex items-center gap-2">
-                          <span className={cn('truncate text-base font-semibold', current && 'text-primary', upcoming && 'text-muted-foreground')}>
-                            {sprint.name}
-                          </span>
-                          {totals[sprint.key] !== undefined && <SprintTotal total={totals[sprint.key]} />}
-                          {sprint === nextSprint && (
-                            <Button
-                              variant="outline"
-                              size="xs"
-                              className="ml-auto bg-background"
-                              disabled={createSprint.isPending}
-                              title={`Create ${sprint.name} (${formatDay(sprint.start)} – ${formatDay(sprint.end)}) in Azure DevOps and add it to this team`}
-                              onClick={() => createSprint.mutate(sprint)}
-                            >
-                              <Plus />
-                              {createSprint.isPending ? 'Creating…' : 'Create'}
-                            </Button>
-                          )}
-                        </div>
-                        <span className="truncate text-xs text-muted-foreground">
-                          {formatDay(sprint.start)} – {formatDay(sprint.end)}
-                          {current && ' · now'}
-                          {upcoming && ' · not created'}
-                        </span>
-                      </div>
-                    )
-                  })}
-                </div>
-                {milestones.plan.data && (
-                  <div className="relative h-7 border-t">
-                    {shownMilestones.map((milestone) => (
-                      <button
-                        key={milestone.index}
-                        type="button"
-                        title={`${milestone.label} · ${formatDay(milestone.day)}\nDrag to move, click to edit`}
-                        onPointerDown={(event) => dragMilestone(event, milestone.index)}
-                        onClick={(event) => event.detail === 0 && setMilestoneDialog({ index: milestone.index })}
-                        className="absolute top-1 flex h-5 max-w-48 cursor-grab touch-none items-center gap-1 rounded-r-full pr-2 pl-1 text-[0.6875rem] font-medium text-white shadow-xs select-none"
-                        style={{
-                          left: middleOf(milestone.day) - 1,
-                          backgroundColor: milestone.color,
-                        }}
-                      >
-                        <Flag className="size-3 shrink-0" />
-                        <span className="truncate">{milestone.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-              <div ref={body} className="relative" style={{ height: rowCount * rowHeight + barTop * 2 }}>
-                {sprints.map((sprint, index) => (
-                  <div
-                    key={sprint.key}
-                    aria-hidden
-                    className={cn(
-                      'absolute inset-y-0 border-l first:border-l-0',
-                      sprint.start <= today && today <= sprint.end && 'bg-primary/3',
-                      !sprint.iteration && 'bg-[repeating-linear-gradient(135deg,transparent_0_7px,var(--border)_7px_8px)] opacity-60',
-                    )}
-                    style={{ left: index * columnWidth, width: columnWidth }}
-                  />
-                ))}
-                {sprints.map(
-                  (sprint, index) =>
-                    tinted.has(sprint.key) && (
-                      <div
-                        key={`target-${sprint.key}`}
                         aria-hidden
-                        className="pointer-events-none absolute inset-y-0 bg-primary/5"
+                        className={cn(
+                          'absolute inset-y-0 border-l first:border-l-0',
+                          sprint.start <= today && today <= sprint.end && 'bg-primary/3',
+                          !sprint.iteration && 'bg-[repeating-linear-gradient(135deg,transparent_0_7px,var(--border)_7px_8px)] opacity-60',
+                        )}
                         style={{ left: index * columnWidth, width: columnWidth }}
                       />
-                    ),
-                )}
-                {shownMilestones.map((milestone) => (
-                  <div
-                    key={milestone.index}
-                    aria-hidden
-                    className="pointer-events-none absolute inset-y-0 z-10 border-l-2 border-dashed opacity-70"
-                    style={{
-                      left: middleOf(milestone.day) - 1,
-                      borderColor: milestone.color,
-                    }}
-                  />
-                ))}
-                {showToday && (
-                  <div aria-hidden className="pointer-events-none absolute inset-y-0 z-10 w-0.5 bg-primary/60" style={{ left: todayX }} />
-                )}
-                {landing && (
-                  <div
-                    aria-hidden
-                    className="pointer-events-none absolute z-10 rounded-lg border-2 border-dashed border-primary/50 bg-primary/5"
-                    style={{
-                      left: xOfDay(grid, landing.span.from),
-                      top: landing.row * rowHeight + barTop,
-                      width: Math.max(xOfDay(grid, landing.span.to) - xOfDay(grid, landing.span.from), barMinWidth),
-                      height: barHeight,
-                    }}
-                  />
-                )}
-                {bars.map(({ item, span, row, lifted }) => renderBar(item.node, span, row, { lifted }))}
-                {incoming?.span &&
-                  renderBar(incoming.node, incoming.span, previewRows?.get(incoming.node.id) ?? incoming.row, {
-                    lifted: incoming,
-                    ghost: true,
-                  })}
+                    ))}
+                    {sprints.map(
+                      (sprint, index) =>
+                        tinted.has(sprint.key) && (
+                          <div
+                            key={`target-${sprint.key}`}
+                            aria-hidden
+                            className="pointer-events-none absolute inset-y-0 bg-primary/5"
+                            style={{ left: index * columnWidth, width: columnWidth }}
+                          />
+                        ),
+                    )}
+                    {shownMilestones.map((milestone) => (
+                      <div
+                        key={milestone.index}
+                        aria-hidden
+                        className="pointer-events-none absolute inset-y-0 z-10 border-l-2 border-dashed opacity-70"
+                        style={{
+                          left: middleOf(milestone.day) - 1,
+                          borderColor: milestone.color,
+                        }}
+                      />
+                    ))}
+                    {showToday && (
+                      <div aria-hidden className="pointer-events-none absolute inset-y-0 z-10 w-0.5 bg-primary/60" style={{ left: todayX }} />
+                    )}
+                    {landing && (
+                      <div
+                        aria-hidden
+                        className="pointer-events-none absolute z-10 rounded-lg border-2 border-dashed border-primary/50 bg-primary/5"
+                        style={{
+                          left: xOfDay(grid, landing.span.from),
+                          top: landing.row * rowHeight + barTop,
+                          width: Math.max(xOfDay(grid, landing.span.to) - xOfDay(grid, landing.span.from), barMinWidth),
+                          height: barHeight,
+                        }}
+                      />
+                    )}
+                    {bars.map(({ item, span, row, lifted }) => renderBar(item.node, span, row, { lifted }))}
+                    {incoming?.span &&
+                      renderBar(incoming.node, incoming.span, previewRows?.get(incoming.node.id) ?? incoming.row, {
+                        lifted: incoming,
+                        ghost: true,
+                      })}
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
-        )}
-        <PlanTray
-          ref={tray}
-          items={unplanned}
-          colourOf={colourOf}
-          over={!!preview?.overTray}
-          dragging={preview?.node.id}
-          onDragStart={dragNew}
-          onOpen={onOpen}
-        />
+            )}
+          </ResizablePanel>
+          <ResizableHandle withHandle />
+          <ResizablePanel id="tray" defaultSize={260} minSize={110} groupResizeBehavior="preserve-pixel-size">
+            <PlanTray
+              ref={tray}
+              groups={groups}
+              topType={backlog.topType ?? 'Epic'}
+              colourOf={colourOf}
+              over={!!preview?.overTray}
+              dragging={preview?.node.id}
+              onDragStart={dragNew}
+              onOpen={onOpen}
+            />
+          </ResizablePanel>
+        </ResizablePanelGroup>
       </div>
       {movingMilestone && (
         <div

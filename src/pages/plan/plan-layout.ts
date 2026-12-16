@@ -41,6 +41,9 @@ export interface Span {
   to: Day
 }
 
+// "4 Jan – 24 Jan": the start and target dates.
+export const formatSpan = (span: Span) => `${formatDay(span.from)} – ${formatDay(span.to - 1)}`
+
 export type Snap = 'sprint' | 'day'
 
 export function datedSprints(iterations: Iteration[]): Sprint[] {
