@@ -145,8 +145,8 @@ export function moveSpan(grid: Grid, span: Span, dx: number, snap: Snap): Span {
   return { from: edgeDay(grid, first), to: edgeDay(grid, Math.min(first + count, grid.sprints.length)) }
 }
 
-// The span with one edge dragged by `dx` pixels. It never gets shorter than one
-// day, or one sprint when snapping to sprints.
+// The span with one edge dragged by `dx` pixels, snapped to the nearest edge. It
+// never gets shorter than one day, or one sprint when snapping to sprints.
 export function resizeSpan(grid: Grid, span: Span, edge: 'from' | 'to', dx: number, snap: Snap): Span {
   const x = xOfDay(grid, span[edge]) + dx
   if (snap === 'day') {
@@ -185,6 +185,22 @@ export function freeRow(others: { span: Span; row: number }[], span: Span, row: 
   let candidate = Math.max(0, row)
   while (others.some((other) => other.row === candidate && overlaps(other.span, span))) candidate++
   return candidate
+}
+
+// The rows after bar `id` is put in `row` with `span`. A bar it overlaps there
+// slides down a row, and so does any bar that one then overlaps; the rest keep
+// their row. A row the bar leaves stays empty.
+export function insertRow(bars: (PlacedBar & { row: number })[], id: number, span: Span, row: number) {
+  const target = Math.max(0, row)
+  const placed = [{ span, row: target }]
+  const rows = new Map([[id, target]])
+  const others = bars.filter((bar) => bar.id !== id).sort((a, b) => a.row - b.row || a.span.from - b.span.from || a.id - b.id)
+  for (const bar of others) {
+    const next = freeRow(placed, bar.span, bar.row)
+    placed.push({ span: bar.span, row: next })
+    rows.set(bar.id, next)
+  }
+  return rows
 }
 
 // Each bar's row. Bars with a saved row go first, top to bottom, and keep it

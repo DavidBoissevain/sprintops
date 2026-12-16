@@ -13,6 +13,7 @@ import {
   formatDay,
   formatPercent,
   freeRow,
+  insertRow,
   layoutRows,
   moveSpan,
   reallocate,
@@ -44,12 +45,25 @@ const barTop = 10
 const minRows = 5
 const scrollEdge = 48
 const scrollStep = 18
+const barMinWidth = 24
+// How long a dropped bar takes to slide onto where it landed.
+const settleMs = 160
+
+// Where a bar is drawn, in pixels.
+interface BarBox {
+  left: number
+  right: number
+  top: number
+}
 
 // A bar being dragged, or an item dragged in from the tray (`span` is missing
-// while it isn't over the plan).
+// while it isn't over the plan). `span` and `row` are where it will land; a
+// dragged bar is drawn at `live`, under the pointer.
 interface Preview {
   node: BacklogNode
+  mode: BarDragMode | 'new'
   span?: Span
+  live?: BarBox
   row: number
   overTray: boolean
   x: number
@@ -84,6 +98,14 @@ const weeks = (span: Span) => {
 
 const datesOf = (span: Span) => `${formatDay(span.from)} – ${formatDay(span.to - 1)}`
 
+// The bar moved or stretched by the pointer, before it snaps. A dragged edge
+// stops one minimum bar width from the other edge, and at the plan's ends.
+function followPointer(mode: BarDragMode, box: BarBox, dx: number, dy: number, planWidth: number): BarBox {
+  if (mode === 'move') return { left: box.left + dx, right: box.right + dx, top: Math.max(0, box.top + dy) }
+  if (mode === 'from') return { ...box, left: Math.min(box.right - barMinWidth, Math.max(0, box.left + dx)) }
+  return { ...box, right: Math.max(box.left + barMinWidth, Math.min(planWidth, box.right + dx)) }
+}
+
 // The team's Epics and Features over its sprints, like the team's Miro board
 // (David, 2026-12-14). Bars write only Start and Target dates to Azure DevOps.
 // Rows, colours and the share per sprint are kept in this browser.
@@ -95,6 +117,9 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
   const [allocations, setAllocations] = useState(() => loadAllocations(team))
   const [colours, setColours] = useState(loadColours)
   const [preview, setPreview] = useState<Preview>()
+  // A bar just dropped, sliding onto the span it landed on.
+  const [settling, setSettling] = useState<{ id: number; span: Span }>()
+  const settleTimer = useRef<number>(undefined)
   const [dragging, setDragging] = useState(false)
   // A milestone being dragged, by its index, and the day it would land on.
   const [movingMilestone, setMovingMilestone] = useState<{
@@ -141,7 +166,9 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
     })),
   )
   const outside = placed.filter(({ span }) => sprints.length > 0 && (span.to <= sprints[0].start || span.from > (sprints.at(-1)?.end ?? 0))).length
-  const lastRow = Math.max(-1, ...layout.values(), preview?.span ? preview.row : -1)
+  // Every bar's row once the bar being dragged lands.
+  const previewRows = preview?.span && !preview.overTray ? rowsAfter(preview.node.id, preview.span, preview.row, preview.mode) : undefined
+  const lastRow = Math.max(-1, ...layout.values(), ...(previewRows?.values() ?? []))
   const rowCount = Math.max(minRows, lastRow + 3)
   const colourOf = (id: number): PlanColour => colours[id] ?? defaultColour(id)
 
@@ -174,13 +201,19 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
     })
   }
 
-  // Every bar keeps the row it shows now, so nothing else shifts.
-  function place(node: BacklogNode, before: Span | undefined, span: Span, row: number, move: boolean) {
-    const others = placed.filter((item) => item.node.id !== node.id).map((item) => ({ span: item.span, row: layout.get(item.node.id) ?? 0 }))
-    changeRows({
-      ...Object.fromEntries(layout),
-      [node.id]: freeRow(others, span, row),
-    })
+  // Every bar's row after bar `id` lands on `span` in `row`. A moved or new bar
+  // takes that row and pushes the bars it overlaps down (David, 2026-12-16); a
+  // resized one moves down itself when it overlaps a neighbour.
+  function rowsAfter(id: number, span: Span, row: number, mode: Preview['mode']) {
+    if (mode === 'from' || mode === 'to') return new Map(layout).set(id, freeRowFor(id, span, row))
+    const bars = placed.map((item) => ({ id: item.node.id, span: item.span, row: layout.get(item.node.id) ?? 0 }))
+    return insertRow(bars, id, span, row)
+  }
+
+  // Every bar keeps the row it shows now, so nothing shifts on a reload.
+  function place(node: BacklogNode, before: Span | undefined, span: Span, row: number, mode: Preview['mode']) {
+    const move = mode === 'move'
+    changeRows(Object.fromEntries(rowsAfter(node.id, span, row, mode)))
     const allocation = allocations[node.id]
     if (before && allocation)
       changeAllocations({
@@ -209,10 +242,19 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
     else if (event.clientY < rect.top + scrollEdge && event.clientY > rect.top) element.scrollTop -= scrollStep
   }
 
+  // Keeps a dropped bar on its new span while it slides there, until the backlog
+  // cache has the new dates.
+  function settle(id: number, span: Span) {
+    window.clearTimeout(settleTimer.current)
+    setSettling({ id, span })
+    settleTimer.current = window.setTimeout(() => setSettling(undefined), settleMs)
+  }
+
   function dragBar(event: ReactPointerEvent, { node, span }: PlacedItem, mode: BarDragMode) {
     const element = scroller.current
     if (!element) return
     const row = layout.get(node.id) ?? 0
+    const box = { left: xOfDay(grid, span.from), right: xOfDay(grid, span.to), top: row * rowHeight + barTop }
     const start = {
       x: event.clientX,
       y: event.clientY,
@@ -227,7 +269,9 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
         const dy = pointer.clientY - start.y + element.scrollTop - start.top
         next = {
           node,
+          mode,
           span: mode === 'move' ? moveSpan(grid, span, dx, snap) : resizeSpan(grid, span, mode, dx, snap),
+          live: followPointer(mode, box, dx, dy, width),
           row: mode === 'move' ? Math.max(0, Math.round(row + dy / rowHeight)) : row,
           overTray: mode === 'move' && isOver(tray.current, pointer),
           x: pointer.clientX,
@@ -239,7 +283,10 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
         setPreview(undefined)
         if (!next?.span) return
         if (next.overTray) unplan(node)
-        else place(node, span, next.span, next.row, mode === 'move')
+        else {
+          settle(node.id, next.span)
+          place(node, span, next.span, next.row, mode)
+        }
       },
       click: () => onOpen(node),
       cancel: () => setPreview(undefined),
@@ -255,6 +302,7 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
         const onPlan = rect && isOver(scroller.current, pointer) && !isOver(tray.current, pointer)
         next = {
           node,
+          mode: 'new',
           span: onPlan ? spanAtX(grid, pointer.clientX - rect.left, snap) : undefined,
           row: rect ? Math.max(0, Math.floor((pointer.clientY - rect.top) / rowHeight)) : 0,
           overTray: false,
@@ -265,7 +313,7 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
       },
       end() {
         setPreview(undefined)
-        if (next?.span) place(node, undefined, next.span, next.row, false)
+        if (next?.span) place(node, undefined, next.span, next.row, 'new')
       },
       click: () => onOpen(node),
       cancel: () => setPreview(undefined),
@@ -287,14 +335,18 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
     })
   }
 
+  // `span` and `row` are where each bar is, or where it will be once the dragged
+  // bar lands: bars it pushes down slide there while it is dragged.
   const bars = placed.map((item) => {
     const lifted = preview?.node.id === item.node.id && preview.span ? preview : undefined
-    const span = lifted?.span ?? item.span
-    const row = lifted ? freeRowFor(item.node.id, span, lifted.row) : (layout.get(item.node.id) ?? 0)
-    return { item, span, row, lifted: !!lifted }
+    const span = lifted?.span ?? (settling?.id === item.node.id ? settling.span : item.span)
+    const row = previewRows?.get(item.node.id) ?? layout.get(item.node.id) ?? 0
+    return { item, span, row, lifted }
   })
+  const landing = bars.find((bar) => bar.lifted && !bar.lifted.overTray)
 
-  // While dragging, the bar shows where it will land.
+  // The first free row at or below `row` for bar `id`. A resized bar stays in its
+  // own row while dragged, so only its outline shows that it will move down.
   function freeRowFor(id: number, span: Span, row: number) {
     const others = placed.filter((item) => item.node.id !== id).map((item) => ({ span: item.span, row: layout.get(item.node.id) ?? 0 }))
     return freeRow(others, span, row)
@@ -303,10 +355,18 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
   const incoming = preview?.span && !placed.some((item) => item.node.id === preview.node.id) ? preview : undefined
   const todayX = xOfDay(grid, today) + (xOfDay(grid, today + 1) - xOfDay(grid, today)) / 2
   const showToday = sprints.length > 0 && today >= sprints[0].start && today <= (sprints.at(-1)?.end ?? 0)
+  const resizing = preview?.mode === 'from' || preview?.mode === 'to'
 
-  function renderBar(node: BacklogNode, span: Span, row: number, lifted: boolean, ghost = false) {
-    const left = xOfDay(grid, span.from)
-    const right = xOfDay(grid, span.to)
+  // The sprints a drop lands in, tinted: the one at a dragged edge, or all of them.
+  const target = preview?.span && !preview.overTray ? coveredSprints(sprints, preview.span) : []
+  const tinted = new Set(
+    (preview?.mode === 'from' ? target.slice(0, 1) : preview?.mode === 'to' ? target.slice(-1) : target).map((sprint) => sprint.key),
+  )
+
+  function renderBar(node: BacklogNode, span: Span, row: number, options: { lifted?: Preview; ghost?: boolean } = {}) {
+    const { lifted, ghost } = options
+    const left = lifted?.live?.left ?? xOfDay(grid, span.from)
+    const right = lifted?.live?.right ?? xOfDay(grid, span.to)
     // Wholly before or after the sprints shown: the toolbar counts it instead.
     if (right <= left) return null
     const placedItem = { node, span }
@@ -315,13 +375,14 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
         key={ghost ? `incoming-${node.id}` : node.id}
         node={node}
         left={left}
-        top={row * rowHeight + barTop}
-        width={Math.max(right - left, 24)}
+        top={lifted?.live?.top ?? row * rowHeight + barTop}
+        width={Math.max(right - left, barMinWidth)}
         height={barHeight}
         colour={colourOf(node.id)}
         dates={datesOf(span)}
         segments={segmentsOf(node.id, span, left, right)}
-        lifted={lifted}
+        lifted={!!lifted}
+        animated={!ghost && !lifted && (settling?.id === node.id || !!preview)}
         onDragStart={(event, mode) => dragBar(event, placedItem, mode)}
         onOpen={() => onOpen(node)}
         onColour={(colour) => changeColour(node.id, colour)}
@@ -429,7 +490,8 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
       <div
         className={cn(
           'flex min-h-0 flex-1 flex-col overflow-hidden border-t bg-background md:rounded-lg md:border md:shadow-sm',
-          dragging && 'select-none **:cursor-grabbing!',
+          dragging && 'select-none',
+          dragging && (resizing ? '**:cursor-ew-resize!' : '**:cursor-grabbing!'),
         )}
       >
         {sprints.length === 0 ? (
@@ -515,6 +577,17 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
                     style={{ left: index * columnWidth, width: columnWidth }}
                   />
                 ))}
+                {sprints.map(
+                  (sprint, index) =>
+                    tinted.has(sprint.key) && (
+                      <div
+                        key={`target-${sprint.key}`}
+                        aria-hidden
+                        className="pointer-events-none absolute inset-y-0 bg-primary/5"
+                        style={{ left: index * columnWidth, width: columnWidth }}
+                      />
+                    ),
+                )}
                 {shownMilestones.map((milestone) => (
                   <div
                     key={milestone.index}
@@ -529,8 +602,24 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
                 {showToday && (
                   <div aria-hidden className="pointer-events-none absolute inset-y-0 z-10 w-0.5 bg-primary/60" style={{ left: todayX }} />
                 )}
-                {bars.map(({ item, span, row, lifted }) => renderBar(item.node, span, row, lifted))}
-                {incoming?.span && renderBar(incoming.node, incoming.span, freeRowFor(incoming.node.id, incoming.span, incoming.row), true, true)}
+                {landing && (
+                  <div
+                    aria-hidden
+                    className="pointer-events-none absolute z-10 rounded-lg border-2 border-dashed border-primary/50 bg-primary/5"
+                    style={{
+                      left: xOfDay(grid, landing.span.from),
+                      top: landing.row * rowHeight + barTop,
+                      width: Math.max(xOfDay(grid, landing.span.to) - xOfDay(grid, landing.span.from), barMinWidth),
+                      height: barHeight,
+                    }}
+                  />
+                )}
+                {bars.map(({ item, span, row, lifted }) => renderBar(item.node, span, row, { lifted }))}
+                {incoming?.span &&
+                  renderBar(incoming.node, incoming.span, previewRows?.get(incoming.node.id) ?? incoming.row, {
+                    lifted: incoming,
+                    ghost: true,
+                  })}
               </div>
             </div>
           </div>
