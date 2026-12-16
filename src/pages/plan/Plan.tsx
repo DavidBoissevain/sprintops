@@ -179,7 +179,7 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
   const previewRows = preview?.span && !preview.overTray ? rowsAfter(preview.node.id, preview.span, preview.row, preview.mode) : undefined
   const lastRow = Math.max(-1, ...layout.values(), ...(previewRows?.values() ?? []))
   const rowCount = Math.max(minRows, lastRow + 3)
-  const colourOf = (id: number): PlanColour => colours[id] ?? defaultColour(id)
+  const colourOf = (node: BacklogNode): PlanColour => colours[node.id] ?? defaultColour(node.type)
 
   function changeSnap(next: typeof snap) {
     setSnap(next)
@@ -387,7 +387,7 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
         top={lifted?.live?.top ?? row * rowHeight + barTop}
         width={Math.max(right - left, barMinWidth)}
         height={barHeight}
-        colour={colourOf(node.id)}
+        colour={colourOf(node)}
         dates={datesOf(span)}
         segments={segmentsOf(node.id, span, left, right)}
         lifted={!!lifted}
@@ -648,6 +648,7 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
               groups={groups}
               topType={backlog.topType ?? 'Epic'}
               colourOf={colourOf}
+              onColour={changeColour}
               over={!!preview?.overTray}
               dragging={preview?.node.id}
               onDragStart={dragNew}

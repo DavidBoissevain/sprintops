@@ -1,10 +1,20 @@
-import { Inbox, Search } from 'lucide-react'
+import { ExternalLink, Inbox, Search } from 'lucide-react'
 import { useState, type PointerEvent, type ReactNode, type Ref } from 'react'
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuGroup,
+  ContextMenuItem,
+  ContextMenuLabel,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from '@/components/ui/context-menu'
 import { cn } from '@/lib/utils'
 import type { BacklogNode } from '../backlog/backlog-tree.ts'
 import { TypeIcon } from '../backlog/BacklogIcons.tsx'
 import { planColours, type PlanColour } from './plan-colours.ts'
 import { spanOf } from './plan-dates.ts'
+import { ColourMenu } from './PlanBar.tsx'
 import { formatSpan } from './plan-layout.ts'
 import { filterGroups, groupKeyOf, wordsOf, type TrayGroup } from './plan-tray.ts'
 
@@ -13,7 +23,8 @@ interface PlanTrayProps {
   groups: TrayGroup[]
   // The top portfolio level, such as "Epic".
   topType: string
-  colourOf: (id: number) => PlanColour
+  colourOf: (node: BacklogNode) => PlanColour
+  onColour: (id: number, colour: PlanColour) => void
   // A bar is being dragged over the tray, to take it off the plan.
   over: boolean
   dragging?: number
@@ -24,7 +35,7 @@ interface PlanTrayProps {
 // Epics on the left, the picked Epic's Features still to plan on the right
 // (David, 2026-12-16). Drag one onto the plan to give it dates, or drop a bar
 // here to clear them.
-export function PlanTray({ ref, groups, topType, colourOf, over, dragging, onDragStart, onOpen }: PlanTrayProps) {
+export function PlanTray({ ref, groups, topType, colourOf, onColour, over, dragging, onDragStart, onOpen }: PlanTrayProps) {
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<number>()
   const words = wordsOf(query)
@@ -35,10 +46,11 @@ export function PlanTray({ ref, groups, topType, colourOf, over, dragging, onDra
       key={node.id}
       node={node}
       words={words}
-      colour={colourOf(node.id)}
+      colour={colourOf(node)}
       dragging={dragging === node.id}
       onDragStart={onDragStart}
       onOpen={onOpen}
+      onColour={onColour}
     />
   )
 
@@ -135,26 +147,45 @@ interface TrayChipProps {
   dragging: boolean
   onDragStart: (event: PointerEvent, node: BacklogNode) => void
   onOpen: (node: BacklogNode) => void
+  onColour: (id: number, colour: PlanColour) => void
 }
 
-function TrayChip({ node, words, colour, dragging, onDragStart, onOpen }: TrayChipProps) {
+function TrayChip({ node, words, colour, dragging, onDragStart, onOpen, onColour }: TrayChipProps) {
   return (
-    <button
-      type="button"
-      title={`${node.title}\nDrag onto the plan, or click to open`}
-      onPointerDown={(event) => onDragStart(event, node)}
-      onClick={(event) => event.detail === 0 && onOpen(node)}
-      className={cn(
-        'flex h-8 max-w-72 cursor-grab touch-none items-center gap-1.5 rounded-md border border-dashed px-2.5 text-[0.8125rem] font-medium select-none hover:border-solid',
-        planColours[colour].bar,
-        dragging && 'opacity-40',
-      )}
-    >
-      <TypeIcon type={node.type} />
-      <span className="truncate">
-        <Highlight text={node.title} words={words} />
-      </span>
-    </button>
+    <ContextMenu>
+      <ContextMenuTrigger
+        render={
+          <button
+            type="button"
+            title={`${node.title}\nDrag onto the plan, click to open, or right-click to pick a colour`}
+            onPointerDown={(event) => onDragStart(event, node)}
+            onClick={(event) => event.detail === 0 && onOpen(node)}
+            className={cn(
+              'flex h-8 max-w-72 cursor-grab touch-none items-center gap-1.5 rounded-md border border-dashed px-2.5 text-[0.8125rem] font-medium select-none hover:border-solid',
+              planColours[colour].bar,
+              dragging && 'opacity-40',
+            )}
+          />
+        }
+      >
+        <TypeIcon type={node.type} />
+        <span className="truncate">
+          <Highlight text={node.title} words={words} />
+        </span>
+      </ContextMenuTrigger>
+      {/* React events bubble out of the portal to the chip, which would drag it. */}
+      <ContextMenuContent className="w-52" onPointerDown={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
+        <ContextMenuGroup>
+          <ContextMenuLabel className="truncate">{node.title}</ContextMenuLabel>
+        </ContextMenuGroup>
+        <ContextMenuSeparator />
+        <ContextMenuItem className="cursor-pointer" onClick={() => onOpen(node)}>
+          <ExternalLink />
+          Open
+        </ContextMenuItem>
+        <ColourMenu colour={colour} onColour={(next) => onColour(node.id, next)} />
+      </ContextMenuContent>
+    </ContextMenu>
   )
 }
 

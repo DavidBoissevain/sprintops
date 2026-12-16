@@ -49,7 +49,11 @@ describe('plan storage', () => {
   it('keeps colours for all teams', () => {
     saveColours({ 12: 'red' })
     expect(loadColours()).toEqual({ 12: 'red' })
-    expect(defaultColour(12)).toBe(defaultColour(12))
+  })
+
+  it('colours Epics orange and Features purple until one is picked', () => {
+    expect(defaultColour('Epic')).toBe('orange')
+    expect(defaultColour('Feature')).toBe('purple')
   })
 
   it('keeps the milestone plan per team and forgets it when cleared', () => {

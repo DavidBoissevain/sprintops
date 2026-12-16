@@ -17,5 +17,6 @@ export const colourNames = Object.keys(planColours) as PlanColour[]
 
 export const isPlanColour = (value: unknown): value is PlanColour => typeof value === 'string' && value in planColours
 
-// Until one is picked, each item gets a colour from its id, so it stays the same.
-export const defaultColour = (id: number): PlanColour => colourNames[id % colourNames.length]
+// Until one is picked, an item takes its type's colour from the backlog: Epics
+// orange, Features purple (David, 2026-12-16).
+export const defaultColour = (type: string): PlanColour => (type === 'Epic' ? 'orange' : 'purple')
