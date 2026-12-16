@@ -145,21 +145,7 @@ export function PlanBar({
           <ExternalLink />
           Open
         </ContextMenuItem>
-        <ContextMenuSub>
-          <ContextMenuSubTrigger className={item}>
-            <span className={cn('size-4 rounded border', planColours[colour].bar)} />
-            Colour
-          </ContextMenuSubTrigger>
-          <ContextMenuSubContent className="w-40">
-            {colourNames.map((name) => (
-              <ContextMenuItem key={name} className={item} onClick={() => onColour(name)}>
-                <span className={cn('size-4 rounded border', planColours[name].bar)} />
-                {planColours[name].label}
-                {name === colour && <Check className="ml-auto" />}
-              </ContextMenuItem>
-            ))}
-          </ContextMenuSubContent>
-        </ContextMenuSub>
+        <ColourMenu colour={colour} onColour={onColour} />
         <ContextMenuSeparator />
         <ContextMenuItem className={item} onClick={onRemove}>
           <Undo2 />
@@ -167,5 +153,26 @@ export function PlanBar({
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>
+  )
+}
+
+// The colour choice in a bar's or tray chip's menu.
+export function ColourMenu({ colour, onColour }: { colour: PlanColour; onColour: (colour: PlanColour) => void }) {
+  return (
+    <ContextMenuSub>
+      <ContextMenuSubTrigger className={item}>
+        <span className={cn('size-4 rounded border', planColours[colour].bar)} />
+        Colour
+      </ContextMenuSubTrigger>
+      <ContextMenuSubContent className="w-40">
+        {colourNames.map((name) => (
+          <ContextMenuItem key={name} className={item} onClick={() => onColour(name)}>
+            <span className={cn('size-4 rounded border', planColours[name].bar)} />
+            {planColours[name].label}
+            {name === colour && <Check className="ml-auto" />}
+          </ContextMenuItem>
+        ))}
+      </ContextMenuSubContent>
+    </ContextMenuSub>
   )
 }
