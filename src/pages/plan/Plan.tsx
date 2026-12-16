@@ -1,7 +1,8 @@
-import { ChevronsLeft, Flag, Plus } from 'lucide-react'
+import { ChevronsLeft, Flag, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { useDefaultLayout } from 'react-resizable-panels'
 import { Button } from '@/components/ui/button'
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { cn } from '@/lib/utils'
 import type { AzureDevOpsClient, Iteration } from '../../lib/azure-devops.ts'
@@ -416,6 +417,10 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
     milestones.save(index === undefined ? [...list, milestone] : list.map((old, position) => (position === index ? milestone : old)))
   }
 
+  function deleteMilestone(index: number) {
+    milestones.save(milestones.milestones.filter((_, position) => position !== index))
+  }
+
   // Drag a flag to move the milestone, by days. A click opens it.
   function dragMilestone(event: ReactPointerEvent, index: number) {
     const element = scroller.current
@@ -500,7 +505,7 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
         className={cn(
           'flex min-h-0 flex-1 flex-col overflow-hidden border-t bg-background md:rounded-lg md:border md:shadow-sm',
           dragging && 'select-none',
-          dragging && (resizing ? '**:cursor-ew-resize!' : '**:cursor-grabbing!'),
+          dragging && (resizing || movingMilestone ? '**:cursor-ew-resize!' : '**:cursor-grabbing!'),
         )}
       >
         <ResizablePanelGroup
@@ -561,21 +566,41 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
                     {milestones.plan.data && (
                       <div className="relative h-7 border-t">
                         {shownMilestones.map((milestone) => (
-                          <button
-                            key={milestone.index}
-                            type="button"
-                            title={`${milestone.label} · ${formatDay(milestone.day)}\nDrag to move, click to edit`}
-                            onPointerDown={(event) => dragMilestone(event, milestone.index)}
-                            onClick={(event) => event.detail === 0 && setMilestoneDialog({ index: milestone.index })}
-                            className="absolute top-1 flex h-5 max-w-48 cursor-grab touch-none items-center gap-1 rounded-r-full pr-2 pl-1 text-[0.6875rem] font-medium text-white shadow-xs select-none"
-                            style={{
-                              left: middleOf(milestone.day) - 1,
-                              backgroundColor: milestone.color,
-                            }}
-                          >
-                            <Flag className="size-3 shrink-0" />
-                            <span className="truncate">{milestone.label}</span>
-                          </button>
+                          <ContextMenu key={milestone.index}>
+                            <ContextMenuTrigger
+                              render={
+                                <button
+                                  type="button"
+                                  title={`${milestone.label} · ${formatDay(milestone.day)}\nDrag to move, click to edit`}
+                                  onPointerDown={(event) => dragMilestone(event, milestone.index)}
+                                  onClick={(event) => event.detail === 0 && setMilestoneDialog({ index: milestone.index })}
+                                  className="absolute top-1 flex h-5 max-w-48 cursor-ew-resize touch-none items-center gap-1 rounded-r-full pr-2 pl-1 text-[0.6875rem] font-medium text-white shadow-xs select-none"
+                                  style={{
+                                    left: middleOf(milestone.day) - 1,
+                                    backgroundColor: milestone.color,
+                                  }}
+                                />
+                              }
+                            >
+                              <Flag className="size-3 shrink-0" />
+                              <span className="truncate">{milestone.label}</span>
+                            </ContextMenuTrigger>
+                            {/* React events bubble out of the portal to the flag, which would start a drag. */}
+                            <ContextMenuContent
+                              className="w-44"
+                              onPointerDown={(event) => event.stopPropagation()}
+                              onKeyDown={(event) => event.stopPropagation()}
+                            >
+                              <ContextMenuItem className="cursor-pointer" onClick={() => setMilestoneDialog({ index: milestone.index })}>
+                                <Pencil />
+                                Edit
+                              </ContextMenuItem>
+                              <ContextMenuItem className="cursor-pointer" variant="destructive" onClick={() => deleteMilestone(milestone.index)}>
+                                <Trash2 />
+                                Remove
+                              </ContextMenuItem>
+                            </ContextMenuContent>
+                          </ContextMenu>
                         ))}
                       </div>
                     )}
@@ -671,11 +696,7 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
           day={today}
           planName={milestones.plan.data.name}
           onSave={(milestone) => saveMilestone(milestoneDialog.index, milestone)}
-          onDelete={
-            milestoneDialog.index === undefined
-              ? undefined
-              : () => milestones.save(milestones.milestones.filter((_, position) => position !== milestoneDialog.index))
-          }
+          onDelete={milestoneDialog.index === undefined ? undefined : deleteMilestone.bind(null, milestoneDialog.index)}
           onClose={() => setMilestoneDialog(undefined)}
         />
       )}

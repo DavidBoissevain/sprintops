@@ -1,5 +1,5 @@
 import { useQueries } from '@tanstack/react-query'
-import { Check, Flag, Plus } from 'lucide-react'
+import { Check, EyeOff, Flag, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -9,7 +9,8 @@ import type { MilestoneClient, Milestones } from './use-milestones.ts'
 
 const row = 'flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent'
 
-// Which Delivery Plan holds the milestones. Plans that include this team come first.
+// Which Delivery Plan holds the milestones. Plans that include this team come
+// first; a new plan is offered only while none includes the team (D75).
 export function MilestonePicker({ client, milestones }: { client: MilestoneClient; milestones: Milestones }) {
   const [open, setOpen] = useState(false)
   const list = milestones.plans.data ?? []
@@ -23,7 +24,10 @@ export function MilestonePicker({ client, milestones }: { client: MilestoneClien
   })
   const mine = new Set(list.filter((_, index) => includesTeam(details[index]?.data, milestones.teamId)).map((plan) => plan.id))
   const sorted = [...list].sort((a, b) => Number(mine.has(b.id)) - Number(mine.has(a.id)))
-  const chosen = list.find((plan) => plan.id === milestones.planId)
+  // "this team" only tells plans apart when other teams' plans are listed too.
+  const markMine = mine.size > 0 && mine.size < list.length
+  const checked = milestones.plans.isSuccess && milestones.teamId !== undefined && details.every((detail) => detail.isSuccess)
+  const canCreate = checked && mine.size === 0
 
   function pick(id: string | undefined) {
     milestones.choose(id)
@@ -32,31 +36,32 @@ export function MilestonePicker({ client, milestones }: { client: MilestoneClien
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<Button variant="ghost" size="sm" className="max-w-64" />}>
+      <PopoverTrigger render={<Button variant="ghost" size="sm" />}>
         <Flag />
-        <span className="truncate">{chosen ? `Milestones: ${chosen.name}` : 'Milestones'}</span>
+        Milestones
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 gap-1 p-1.5">
-        <p className="px-2 pt-1 pb-1.5 text-xs text-muted-foreground">
-          Milestones are kept in a Delivery Plan in Azure DevOps. Pick the one to show and edit here.
-        </p>
+      <PopoverContent align="end" className="w-72 gap-1 p-1.5">
+        <p className="px-2 pt-1 pb-0.5 text-xs text-muted-foreground">Show milestones from</p>
         {milestones.plans.isPending && <p className="px-2 py-1.5 text-sm text-muted-foreground">Loading plans…</p>}
         {milestones.plans.isError && <p className="px-2 py-1.5 text-sm text-destructive">Could not load the plans.</p>}
         {sorted.map((plan) => (
           <button key={plan.id} type="button" className={row} onClick={() => pick(plan.id)}>
             <span className="min-w-0 flex-1 truncate">{plan.name}</span>
-            {mine.has(plan.id) && <span className="shrink-0 text-xs text-muted-foreground">this team</span>}
+            {markMine && mine.has(plan.id) && <span className="shrink-0 text-xs text-muted-foreground">this team</span>}
             {plan.id === milestones.planId && <Check className="size-4 shrink-0" />}
           </button>
         ))}
-        <div className="my-1 h-px bg-border" />
-        <button type="button" className={row} disabled={milestones.creating} onClick={() => { milestones.create(); setOpen(false) }}>
-          <Plus className="size-4" />
-          Create a plan for this team
-        </button>
+        {(canCreate || milestones.planId) && <div className="my-1 h-px bg-border" />}
+        {canCreate && (
+          <button type="button" className={row} disabled={milestones.creating} onClick={() => { milestones.create(); setOpen(false) }}>
+            <Plus className="size-4" />
+            New Delivery Plan for this team
+          </button>
+        )}
         {milestones.planId && (
           <button type="button" className={`${row} text-muted-foreground`} onClick={() => pick(undefined)}>
-            Don't show milestones
+            <EyeOff className="size-4" />
+            Hide milestones
           </button>
         )}
       </PopoverContent>

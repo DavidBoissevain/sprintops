@@ -56,11 +56,12 @@ describe('plan storage', () => {
     expect(defaultColour('Feature')).toBe('purple')
   })
 
-  it('keeps the milestone plan per team and forgets it when cleared', () => {
+  it('keeps the milestone plan per team, and "none" apart from not picked', () => {
+    expect(loadMilestonePlan(team)).toBeUndefined()
     saveMilestonePlan(team, 'plan-1')
     expect(loadMilestonePlan(team)).toBe('plan-1')
-    saveMilestonePlan(team, undefined)
-    expect(loadMilestonePlan(team)).toBeUndefined()
+    saveMilestonePlan(team, null)
+    expect(loadMilestonePlan(team)).toBeNull()
   })
 
   it('snaps to sprints until days are chosen', () => {

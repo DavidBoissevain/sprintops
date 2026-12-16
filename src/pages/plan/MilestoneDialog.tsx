@@ -1,12 +1,24 @@
-import { Check } from 'lucide-react'
+import { CalendarIcon, Check } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
+import { Calendar } from '@/components/ui/calendar'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
-import { dayOf, keyOf, type Day } from './plan-layout.ts'
+import type { Day } from './plan-layout.ts'
 import { milestoneColours, milestoneLabelMax, type Milestone } from './plan-milestones.ts'
+
+const dayMs = 86_400_000
+const longDate = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+
+// The calendar picks local dates; a Day is a UTC midnight. Keep the same date across both.
+const localDateOf = (day: Day) => {
+  const utc = new Date(day * dayMs)
+  return new Date(utc.getUTCFullYear(), utc.getUTCMonth(), utc.getUTCDate())
+}
+const dayOfLocal = (date: Date): Day => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / dayMs
 
 interface MilestoneDialogProps {
   // Editing an existing milestone, or adding one on `day`.
@@ -20,17 +32,18 @@ interface MilestoneDialogProps {
 
 export function MilestoneDialog({ milestone, day, planName, onSave, onDelete, onClose }: MilestoneDialogProps) {
   const [label, setLabel] = useState(milestone?.label ?? '')
-  const [date, setDate] = useState(keyOf(milestone?.day ?? day))
+  const [date, setDate] = useState<Day>(milestone?.day ?? day)
+  const [picking, setPicking] = useState(false)
   const [color, setColor] = useState(milestone?.color ?? milestoneColours[0])
   const [invalid, setInvalid] = useState(false)
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (!label.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    if (!label.trim()) {
       setInvalid(true)
       return
     }
-    onSave({ label: label.trim(), day: dayOf(`${date}T00:00:00Z`), color })
+    onSave({ label: label.trim(), day: date, color })
     onClose()
   }
 
@@ -40,7 +53,7 @@ export function MilestoneDialog({ milestone, day, planName, onSave, onDelete, on
         <form onSubmit={submit} className="contents">
           <DialogHeader>
             <DialogTitle>{milestone ? 'Edit milestone' : 'New milestone'}</DialogTitle>
-            <DialogDescription>Saved in the Delivery Plan "{planName}" in Azure DevOps.</DialogDescription>
+            <DialogDescription>For the Delivery Plan <span className="font-semibold">{planName}</span>.</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="milestone-label">Name</Label>
@@ -58,7 +71,29 @@ export function MilestoneDialog({ milestone, day, planName, onSave, onDelete, on
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="milestone-date">Date</Label>
-            <Input id="milestone-date" type="date" required value={date} onChange={(event) => setDate(event.target.value)} />
+            <Popover open={picking} onOpenChange={setPicking}>
+              <PopoverTrigger
+                render={
+                  <Button id="milestone-date" type="button" variant="outline" className="justify-start font-normal">
+                    <CalendarIcon />
+                    {longDate.format(new Date(date * dayMs))}
+                  </Button>
+                }
+              />
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="single"
+                  required
+                  weekStartsOn={1}
+                  selected={localDateOf(date)}
+                  defaultMonth={localDateOf(date)}
+                  onSelect={(picked) => {
+                    setDate(dayOfLocal(picked))
+                    setPicking(false)
+                  }}
+                />
+              </PopoverContent>
+            </Popover>
           </div>
           <div className="flex flex-col gap-1.5">
             <span className="text-sm font-medium">Colour</span>
@@ -79,7 +114,7 @@ export function MilestoneDialog({ milestone, day, planName, onSave, onDelete, on
               ))}
             </div>
           </div>
-          {invalid && <span className="text-xs text-destructive">Give the milestone a name and a date.</span>}
+          {invalid && <span className="text-xs text-destructive">Give the milestone a name.</span>}
           <DialogFooter>
             {onDelete && (
               <Button
