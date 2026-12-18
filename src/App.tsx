@@ -9,7 +9,7 @@ import { SiteHeader } from './components/layout/SiteHeader.tsx'
 import { AvatarLoaderContext } from './components/person/use-avatar.ts'
 import { connection } from './config.ts'
 import { AzureDevOpsError, createClient, type Iteration } from './lib/azure-devops.ts'
-import { loadSidebarWidth, saveSidebarWidth } from './lib/sidebar-width.ts'
+import { loadSidebarOpen, loadSidebarWidth, saveSidebarOpen, saveSidebarWidth } from './lib/sidebar-width.ts'
 import { loadSelectedTeam, saveLastTeam, saveSelectedTeam, type TeamRef } from './lib/teams.ts'
 import { PatTokenProvider } from './lib/token-provider.ts'
 import { lastSiblingId, loadBacklog } from './pages/backlog/backlog-api.ts'
@@ -35,20 +35,24 @@ import { Home } from './pages/home/Home.tsx'
 import { Plan } from './pages/plan/Plan.tsx'
 import { sprintsKey } from './pages/sprints/sprints-api.ts'
 import { Sprints } from './pages/sprints/Sprints.tsx'
+import { taskboardKey } from './pages/taskboard/taskboard-api.ts'
+import { Taskboard } from './pages/taskboard/Taskboard.tsx'
 import type { Page } from './router.tsx'
 
 const tokens = new PatTokenProvider()
 const noIterations: Iteration[] = []
+const noTree: BacklogNode[] = []
 const homeStaleTime = 60 * 60 * 1000
 
 const pagePaths = {
   backlog: '/$project/$team/backlog',
+  taskboard: '/$project/$team/taskboard',
   plan: '/$project/$team/plan',
   sprints: '/$project/$team/sprints',
 } as const
 
 // The page and the team come from the address (D80): /<project>/<team>/backlog,
-// /plan or /sprints. The app starts on the backlog, and the logo opens the home
+// /taskboard, /plan or /sprints. The app starts on the backlog, and the logo opens the home
 // page at /projects (D64). The home page has no team in its address, so it uses
 // the team chosen last. An unknown address matches no page; the router's
 // not-found component then sends it to /, so its words are never taken as a team.
@@ -57,6 +61,7 @@ export default function App() {
   const navigate = useNavigate()
   const [signedIn, setSignedIn] = useState(() => tokens.hasToken())
   const [sidebarWidth, setSidebarWidth] = useState(loadSidebarWidth)
+  const [sidebarOpen, setSidebarOpen] = useState(loadSidebarOpen)
   const matchedPage = useMatches({ select: (matches) => matches.at(-1)?.staticData.page })
   const page: Page = matchedPage ?? 'backlog'
   const teamInUrl = matchedPage !== undefined && matchedPage !== 'home'
@@ -77,6 +82,7 @@ export default function App() {
   const client = useMemo(() => createClient(tokens, { organization: connection.organization, ...team }), [team])
   const teamKey = `${team.project}/${team.team}`
   const sprintsFetching = useIsFetching({ queryKey: sprintsKey(client) })
+  const taskboardFetching = useIsFetching({ queryKey: taskboardKey(client) })
   // Ctrl+Z undoes deletes, right-click edits and moves, for this team and visit (D62).
   const undo = useUndo(runUndo)
   const moveItem = useMoveItem(client, undo)
@@ -157,6 +163,11 @@ export default function App() {
       fetching: backlog.isFetching || iterations.isFetching,
       run: () => Promise.all([backlog.refetch(), iterations.refetch(), queryClient.invalidateQueries({ queryKey: ['plan-milestones'] })]),
     },
+    taskboard: {
+      label: 'Refresh taskboard',
+      fetching: iterations.isFetching || taskboardFetching > 0,
+      run: () => Promise.all([iterations.refetch(), queryClient.invalidateQueries({ queryKey: taskboardKey(client) })]),
+    },
     sprints: {
       label: 'Refresh sprints',
       fetching: iterations.isFetching || sprintsFetching > 0,
@@ -196,12 +207,19 @@ export default function App() {
     saveSidebarWidth(width)
   }
 
+  function changeSidebarOpen(open: boolean) {
+    setSidebarOpen(open)
+    saveSidebarOpen(open)
+  }
+
   if (!matchedPage) return <Outlet />
   if (!signedIn || rejected) return <SignIn expired={rejected} onSubmit={signIn} />
 
   return (
     <AvatarLoaderContext value={client.avatar}>
       <SidebarProvider
+        open={sidebarOpen}
+        onOpenChange={changeSidebarOpen}
         className="h-svh flex-col [--header-height:3rem]"
         style={{ '--sidebar-width': `${sidebarWidth}px` } as CSSProperties}
       >
@@ -230,6 +248,8 @@ export default function App() {
             <SidebarInset className="min-h-0 min-w-0 bg-transparent md:peer-data-[variant=inset]:mt-0 md:peer-data-[variant=inset]:mr-6 md:peer-data-[variant=inset]:shadow-none">
               {page === 'sprints' ? (
                 <Sprints key={client.teamKey.join('/')} client={client} />
+              ) : page === 'taskboard' ? (
+                <Taskboard key={client.teamKey.join('/')} client={client} backlogTree={backlog.data?.tree ?? noTree} />
               ) : page === 'plan' ? (
                 <>
                   {!(backlog.data && iterations.data) && <PageHeader title="Delivery plan" />}

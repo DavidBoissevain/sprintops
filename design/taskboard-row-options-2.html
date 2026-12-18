@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>SprintWorks · Taskboard row options, round 2</title>
+<link rel="stylesheet" href="../node_modules/@fontsource-variable/inter/index.css">
+<style>
+/* Tokens copied from src/index.css */
+:root {
+  --bg: #ffffff; --fg: #1b1c21;
+  --primary: #5259d6;
+  --muted: #eeeef1; --muted-fg: #6b6e78; --accent: #f1f1f4;
+  --border: rgb(27 28 33 / 9%); --input: rgb(27 28 33 / 14%);
+  --radius: 0.5rem; --sidebar: #f4f4f6;
+  --item: #0098c7; --bug: #d13c3c; --task: #c98a00; --active: #c98a00;
+  --cell: color-mix(in srgb, var(--muted) 50%, transparent);
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 5%);
+  --tint: 6%;
+}
+.dark {
+  --bg: #222328; --fg: #e6e7eb;
+  --primary: #6c72e8;
+  --muted: #32333a; --muted-fg: #9396a0; --accent: #2b2c32;
+  --border: rgb(255 255 255 / 7%); --input: rgb(255 255 255 / 12%);
+  --sidebar: #1a1b1f;
+  --item: #38b6de; --bug: #eb6060; --task: #e8b339; --active: #e8b339;
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 30%);
+  --tint: 11%;
+}
+* { box-sizing: border-box; }
+html { font-size: 110%; font-family: 'Inter Variable', Inter, ui-sans-serif, system-ui, sans-serif; color-scheme: light; }
+html.dark { color-scheme: dark; }
+body { margin: 0; background: var(--sidebar); color: var(--fg); font-size: .8125rem; letter-spacing: -.006em; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+.i { width: 1rem; height: 1rem; flex-shrink: 0; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* Page */
+.top { position: sticky; top: 0; z-index: 40; background: color-mix(in srgb, var(--sidebar) 90%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+.top-inner { max-width: 1280px; margin: 0 auto; padding: .625rem 1.5rem; display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; }
+.top h1 { font-size: .9375rem; margin: 0; font-weight: 600; }
+.eyebrow { font-size: .6875rem; color: var(--muted-fg); }
+nav.jump { display: flex; gap: .125rem; margin-left: auto; flex-wrap: wrap; }
+nav.jump a { color: var(--muted-fg); text-decoration: none; padding: .25rem .5rem; border-radius: calc(var(--radius) * .8); }
+nav.jump a:hover { background: var(--accent); color: var(--fg); }
+.btn { display: inline-flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; border-radius: calc(var(--radius) * .8); }
+.btn:hover { background: var(--accent); }
+main { max-width: 1280px; margin: 0 auto; padding: 1.5rem 1.5rem 8rem; }
+.lede { max-width: 54rem; line-height: 1.6; margin: .5rem 0 0; }
+.lede b { font-weight: 600; }
+section { margin-top: 2.5rem; scroll-margin-top: 4rem; }
+.option-head { display: flex; gap: .75rem; align-items: flex-start; margin-bottom: .625rem; }
+.letter { font-weight: 600; font-size: .75rem; background: var(--fg); color: var(--bg); border-radius: 6px; padding: .125rem .4rem; margin-top: .0625rem; white-space: nowrap; }
+.option-name { font-weight: 600; }
+.option-head p { margin: .125rem 0 0; color: var(--muted-fg); line-height: 1.5; max-width: 56rem; }
+.option-head .tradeoff { color: var(--fg); }
+.questions { margin: .75rem 0 0; padding-left: 1.25rem; line-height: 1.6; max-width: 56rem; }
+.questions li { margin-bottom: .5rem; }
+.questions b { font-weight: 600; }
+
+/* Stage: a slice of the taskboard */
+.stage { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); overflow-x: auto; padding: 0 .5rem .75rem; }
+.board { min-width: 54rem; display: flex; flex-direction: column; gap: .5rem; }
+.grid { display: grid; grid-template-columns: 15rem repeat(4, minmax(9rem, 1fr)); gap: .5rem; }
+.colheads { padding: .625rem 0; border-bottom: 1px solid var(--border); align-items: baseline; }
+.colheads .lbl { font-size: .75rem; color: var(--muted-fg); font-weight: 500; padding: 0 .25rem; }
+.colheads .col { font-weight: 600; padding: 0 .25rem; }
+
+/* Shared parts, as in the app */
+.type-pbi { --type: var(--item); }
+.type-bug { --type: var(--bug); }
+.type-task { --type: var(--task); }
+.idline { display: flex; align-items: center; gap: .375rem; font-size: .75rem; color: var(--muted-fg); }
+.tile { width: 1rem; height: 1rem; flex-shrink: 0; color: var(--type); }
+.title { line-height: 1.35; cursor: pointer; }
+.title:hover { text-decoration: underline; text-underline-offset: 2px; }
+.head .title { font-weight: 500; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: .125rem .375rem; font-size: .75rem; color: var(--muted-fg); }
+.who { display: flex; align-items: center; gap: .375rem; font-size: .75rem; color: var(--muted-fg); min-width: 0; }
+.who .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.av { width: 1.25rem; height: 1.25rem; border-radius: 50%; display: inline-grid; place-items: center; flex-shrink: 0; font-size: .5625rem; font-weight: 600; color: #fff; }
+.rem { margin-left: auto; color: var(--fg); flex-shrink: 0; }
+.chev { width: 1.25rem; height: 1.25rem; border-radius: 4px; display: grid; place-items: center; color: var(--muted-fg); flex-shrink: 0; }
+.chev:hover { background: var(--accent); color: var(--fg); }
+.chev .i { width: .875rem; height: .875rem; }
+
+.row { position: relative; }
+.head { position: relative; display: flex; flex-direction: column; gap: .5rem; padding: .5rem .625rem .5rem .375rem; border-radius: var(--radius); }
+.head-top { display: flex; align-items: flex-start; gap: .375rem; }
+.head-main { display: flex; flex-direction: column; gap: .25rem; min-width: 0; }
+.head .who { margin-left: 1.625rem; }
+.cell { display: flex; flex-direction: column; gap: .375rem; min-height: 4rem; padding: .375rem; border-radius: var(--radius); background: var(--cell); }
+.card { position: relative; display: flex; flex-direction: column; gap: .375rem; padding: .5rem .625rem; border-radius: var(--radius); background: var(--bg); border: 1px solid var(--border); }
+.card .st { margin-left: auto; }
+
+/* ---------- A: square edge ----------
+   Small radius so the stripe runs straight, borders instead of shadows. */
+.opt-A .head, .opt-A .card { border-radius: 3px; border: 1px solid var(--input); background: var(--bg); overflow: hidden; }
+.opt-A .cell { border-radius: 3px; }
+.opt-A .head::before, .opt-A .card::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--type); }
+.opt-A .head { padding-left: .5rem; }
+.opt-A .card { padding-left: .75rem; }
+.opt-A .head .title { font-weight: 600; }
+
+/* ---------- B: inset marker ----------
+   The colour is a short bar inside the card, not its edge. */
+.opt-B .head, .opt-B .card { border: 1px solid var(--border); background: var(--bg); }
+.opt-B .head::before, .opt-B .card::before { content: ''; position: absolute; left: .375rem; top: .5625rem; width: 3px; height: .875rem; border-radius: 2px; background: var(--type); }
+.opt-B .head { padding-left: .75rem; }
+.opt-B .card { padding-left: 1rem; }
+.opt-B .card .tile, .opt-B .head .tile { display: none; }
+
+/* ---------- C: row gutter ----------
+   One line down the whole row; the backlog item is not a card. */
+.opt-C .board { gap: .75rem; }
+.opt-C .row { padding-left: .625rem; }
+.opt-C .row::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; border-radius: 2px; background: var(--type); }
+.opt-C .head { padding: .25rem .25rem .25rem 0; }
+.opt-C .head .title { font-weight: 600; }
+.opt-C .card { border-color: var(--input); }
+
+/* ---------- D: tinted band ----------
+   The row is one band in its type's colour, flat on the left. */
+.opt-D .row { background: color-mix(in srgb, var(--type) var(--tint), var(--bg)); border-left: 3px solid var(--type); border-radius: 0 var(--radius) var(--radius) 0; padding: .375rem; }
+.opt-D .head .title { font-weight: 600; }
+.opt-D .cell { background: color-mix(in srgb, var(--bg) 65%, transparent); }
+.opt-D .card { border-color: var(--input); }
+
+/* ---------- E: coloured ID ----------
+   No stripes. The ID carries the colour; the backlog item sits in a cell like the tasks. */
+.opt-E .tile { display: none; }
+.opt-E .id { color: var(--type); background: color-mix(in srgb, var(--type) 12%, transparent); padding: 0 .3125rem; border-radius: 4px; font-weight: 500; line-height: 1.125rem; }
+.opt-E .head { background: var(--cell); }
+.opt-E .head .title { font-weight: 600; font-size: .875rem; letter-spacing: -.011em; }
+.opt-E .card { border-color: var(--input); }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-inner">
+    <div>
+      <div class="eyebrow">SprintWorks · design options, round 2</div>
+      <h1>Taskboard rows, built on C</h1>
+    </div>
+    <nav class="jump" id="jump"></nav>
+    <button id="theme" class="btn" aria-label="Toggle dark mode"></button>
+  </div>
+</header>
+
+<main>
+  <p class="lede">All five keep C's idea from the <a href="taskboard-row-options.html#C">first page</a>: <b>colour by work item type</b> (backlog item blue, bug red, task amber). What made C look generated is a rounded card with a coloured left border that bends around the corner, plus the same soft shadow on every card. These options use <b>borders instead of shadows</b> and put the colour somewhere else each time: a straight edge, a short bar, a line down the row, a tinted band, or the ID. Same made-up rows as before. <b>Pick a letter</b>, or mix parts.</p>
+
+  <div id="options"></div>
+
+  <section id="questions">
+    <h2 style="font-size:1.0625rem;font-weight:600;margin:0 0 .375rem">Open questions</h2>
+    <ol class="questions">
+      <li><b>Type icon.</b> B and E drop the small type icon because the colour already says the type. Keep the icon anyway, or let the colour do it?</li>
+      <li><b>Task colour.</b> Every task card is a Task, so its amber stripe says little. In C and D only the row gets colour. Should task cards stay neutral?</li>
+    </ol>
+  </section>
+</main>
+
+<script>
+const ICONS = {
+  chevronDown: '<path d="m6 9 6 6 6-6"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+}
+const icon = (name) => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+
+/* Type and state icons, as in src/pages/backlog/BacklogIcons.tsx */
+const GLYPHS = {
+  pbi: '<path d="M4.6 5.2h6.8M4.6 8h6.8M4.6 10.8h6.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+  task: '<path d="M4.9 8.3 7 10.4l4.1-4.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
+  bug: '<g stroke="currentColor" stroke-linecap="round"><ellipse cx="8" cy="9" rx="2.3" ry="2.9" fill="currentColor" stroke-width=".6"/><path d="M6.6 5.6 5.4 4.4M9.4 5.6l1.2-1.2M5.7 8.6H4.2M10.3 8.6h1.5M5.9 10.9l-1.2.9M10.1 10.9l1.2.9" fill="none" stroke-width="1.1"/></g>',
+}
+const typeIcon = (t) => `<svg viewBox="0 0 16 16" class="tile" aria-hidden="true"><rect width="16" height="16" rx="4.5" fill="currentColor" fill-opacity=".18"/>${GLYPHS[t]}</svg>`
+const PROGRESS = { 'New': 0, 'To Do': 0, 'Approved': 0.25, 'Committed': 0.5, 'In Progress': 0.5, 'Done': 1 }
+function stateIcon(state) {
+  const p = PROGRESS[state] ?? 0, r = 2.5, c = 2 * Math.PI * r
+  const color = p === 0 ? 'var(--muted-fg)' : p < 0.5 ? 'var(--primary)' : 'var(--active)'
+  return `<svg viewBox="0 0 14 14" style="width:.875rem;height:.875rem;flex-shrink:0;fill:none;stroke:${color}" role="img" aria-label="${state}"><circle cx="7" cy="7" r="5.75" stroke-width="1.5" ${p === 0 ? 'stroke-dasharray="2.2 2.3"' : ''}/>${p > 0 ? `<circle cx="7" cy="7" r="${r}" stroke-width="${r * 2}" stroke-dasharray="${p * c} ${c}" transform="rotate(-90 7 7)"/>` : ''}</svg>`
+}
+const PEOPLE = { AV: ['Anna de Vries', '#2f7d6d'], BJ: ['Bram Jansen', '#7a5bc4'], SK: ['Sanne Kok', '#c0603a'], TM: ['Tim Mulder', '#3a73c0'] }
+const person = (k) => k
+  ? `<span class="av" style="background:${PEOPLE[k][1]}">${k}</span><span class="name">${PEOPLE[k][0]}</span>`
+  : `<span class="av" style="background:none;border:1px dashed var(--input)"></span><span class="name">Unassigned</span>`
+
+/* Made-up sprint, same as the first page */
+const ROWS = [
+  { id: 463585, type: 'pbi', title: 'Tech debt: replacement year, simplify acceptance tests', state: 'Committed', effort: 89, who: 'AV', cells: [
+    [{ id: 470112, type: 'task', title: 'Remove old year switch', state: 'To Do', who: 'SK', rem: 6 }, { id: 470113, type: 'task', title: 'Rewrite acceptance tests for W&K', state: 'To Do', who: null }],
+    [{ id: 470110, type: 'task', title: 'Merge the two replacement year tables', state: 'In Progress', who: 'AV', rem: 4 }],
+    [],
+    [{ id: 470108, type: 'task', title: 'Inventory of open bugs', state: 'Done', who: 'BJ' }],
+  ] },
+  { id: 464607, type: 'pbi', title: 'Changes to blocks after the 2026 delivery', state: 'Done', effort: 21, who: 'BJ', cells: [
+    [], [], [],
+    [{ id: 469870, type: 'task', title: 'Update block parts import', state: 'Done', who: 'BJ' }, { id: 469871, type: 'task', title: 'Check totals with finance', state: 'Done', who: 'TM' }],
+  ] },
+  { id: 465120, type: 'bug', title: 'Export fails when a sprint has no items', state: 'Approved', effort: 3, who: null, cells: [
+    [{ id: 471002, type: 'task', title: 'Reproduce on test', state: 'To Do', who: 'TM', rem: 2 }], [], [], [],
+  ] },
+]
+const COLS = ['To Do', 'In Progress', 'Review', 'Done']
+
+const card = (t) => `<div class="card type-${t.type}">
+  <span class="idline">${typeIcon(t.type)}<span class="id num">${t.id}</span><span class="st">${stateIcon(t.state)}</span></span>
+  <span class="title">${esc(t.title)}</span>
+  <span class="who">${person(t.who)}${t.rem != null ? `<span class="rem num">${t.rem}h</span>` : ''}</span>
+</div>`
+
+const head = (r) => `<div class="head type-${r.type}">
+  <div class="head-top">
+    <button class="chev" aria-label="Collapse">${icon('chevronDown')}</button>
+    <div class="head-main">
+      <span class="idline">${typeIcon(r.type)}<span class="id num">${r.id}</span></span>
+      <span class="title">${esc(r.title)}</span>
+      <span class="meta">${stateIcon(r.state)}<span>${r.state}</span><span aria-hidden="true">·</span><span>Effort ${r.effort}</span></span>
+    </div>
+  </div>
+  <span class="who">${person(r.who)}</span>
+</div>`
+
+const board = () => `<div class="board">
+  <div class="grid colheads"><span class="lbl">Backlog item</span>${COLS.map((c) => `<span class="col">${c}</span>`).join('')}</div>
+  ${ROWS.map((r) => `<div class="grid row type-${r.type}">${head(r)}${r.cells.map((ts) => `<div class="cell">${ts.map(card).join('')}</div>`).join('')}</div>`).join('')}
+</div>`
+
+const OPTIONS = [
+  { id: 'A', name: 'Square edge', desc: 'C, but with a 3px corner radius, so the stripe runs straight from top to bottom instead of bending. Borders instead of shadows, and the backlog item title is a step bolder.', trade: 'Crisp and close to Azure DevOps. Very square cards next to the rounded rest of the app (buttons, menus) may feel out of place.' },
+  { id: 'B', name: 'Inset marker', desc: 'The colour is a short bar inside the card, next to the ID, instead of the card\'s edge. The bar replaces the type icon. Cards keep the normal radius and have no shadow.', trade: 'Quiet, and the cards stay rounded like the rest of the app. The colour is small, so bugs stand out less than in A.' },
+  { id: 'C', name: 'Row gutter', desc: 'One coloured line runs down the left of the whole row, beside the backlog item. The backlog item is no longer a card, just bold text at the start of the row. Task cards stay neutral.', trade: 'Each row reads as one unit, and the colour appears once per row instead of on every card. Without a card, the backlog item needs its bolder title to hold the column.' },
+  { id: 'D', name: 'Tinted band', desc: 'The whole row is one band, lightly tinted in its type\'s colour, with a straight coloured edge on the left. The backlog item sits on the band; task cells are lighter boxes inside it.', trade: 'The strongest colour of the five, and the closest to the swimlane band from the first page. A board full of bugs gets a lot of red.' },
+  { id: 'E', name: 'Coloured ID', desc: 'No stripes. The ID becomes a small tinted label in the type\'s colour and replaces the type icon. The backlog item sits in a grey box like the task cells, with a larger, bolder title.', trade: 'The most restrained. Colour is only on the ID, so type stands out least, but the grid of grey boxes looks tidy and even.' },
+]
+
+const host = document.getElementById('options')
+document.getElementById('jump').innerHTML = OPTIONS.map((o) => `<a href="#${o.id}">${o.id}</a>`).join('') + '<a href="#questions">Open questions</a>'
+for (const o of OPTIONS) {
+  host.insertAdjacentHTML('beforeend', `<section id="${o.id}"><div class="option-head"><span class="letter">${o.id}</span><div><div class="option-name">${o.name}</div><p>${o.desc}</p><p class="tradeoff">${o.trade}</p></div></div><div class="stage opt-${o.id}">${board()}</div></section>`)
+}
+
+const themeBtn = document.getElementById('theme')
+const setTheme = (dark) => { document.documentElement.classList.toggle('dark', dark); themeBtn.innerHTML = icon(dark ? 'sun' : 'moon') }
+setTheme(matchMedia('(prefers-color-scheme: dark)').matches)
+themeBtn.addEventListener('click', () => setTheme(!document.documentElement.classList.contains('dark')))
+</script>
+</body>
+</html>

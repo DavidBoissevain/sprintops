@@ -5,7 +5,18 @@ import { parseEffort } from '../edit/item-edits.ts'
 import { Empty } from './DialogParts.tsx'
 import { editableValue, useInlineEdit, useSavedValue } from './inline-edit.ts'
 
-export function EffortField({ effort: loaded, editable, onSave }: { effort?: number; editable: boolean; onSave: (effort: number | undefined) => void }) {
+export function EffortField({
+  effort: loaded,
+  editable,
+  label = 'Effort',
+  onSave,
+}: {
+  effort?: number
+  editable: boolean
+  // What the number is, such as Effort or Remaining work.
+  label?: string
+  onSave: (effort: number | undefined) => void
+}) {
   const [effort, showSaved] = useSavedValue(loaded)
   const [invalid, setInvalid] = useState(false)
   const edit = useInlineEdit((draft) => {
@@ -24,7 +35,7 @@ export function EffortField({ effort: loaded, editable, onSave }: { effort?: num
   if (edit.draft === undefined) {
     return (
       <button type="button" disabled={!editable} onClick={() => edit.start(effort?.toString() ?? '')} className={cn(editableValue, 'tabular-nums')}>
-        {effort ?? <Empty>No effort</Empty>}
+        {effort ?? <Empty>No {label.toLowerCase()}</Empty>}
       </button>
     )
   }
@@ -33,7 +44,7 @@ export function EffortField({ effort: loaded, editable, onSave }: { effort?: num
     <>
       <Input
         autoFocus
-        aria-label="Effort"
+        aria-label={label}
         inputMode="decimal"
         aria-invalid={invalid}
         value={edit.draft}

@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { CalendarRange, ChartGantt } from 'lucide-react'
+import { CalendarRange, ChartGantt, SquareKanban } from 'lucide-react'
 import {
   Sidebar,
   SidebarContent,
@@ -14,7 +14,7 @@ import { BacklogIcon } from './BacklogIcon.tsx'
 import { SidebarResizeRail } from './SidebarResizeRail.tsx'
 import { TeamSwitcher } from './TeamSwitcher.tsx'
 
-export type SidebarPage = 'backlog' | 'plan' | 'sprints'
+export type SidebarPage = 'backlog' | 'taskboard' | 'plan' | 'sprints'
 
 interface AppSidebarProps {
   client: TeamsClient
@@ -49,6 +49,16 @@ export function AppSidebar({ client, team, page, onTeamChange, width, onWidthCha
               >
                 <BacklogIcon />
                 <span>Backlog</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                isActive={page === 'taskboard'}
+                tooltip="Taskboard"
+                render={<Link to="/$project/$team/taskboard" params={params} />}
+              >
+                <SquareKanban />
+                <span>Taskboard</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>

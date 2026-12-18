@@ -247,7 +247,7 @@ export interface ItemFailure {
   reason: string
 }
 
-const reasonOf = (error: unknown) =>
+export const reasonOf = (error: unknown) =>
   error instanceof AzureDevOpsError ? (error.detail ?? error.message) : error instanceof Error ? error.message : String(error)
 
 // To the Recycle Bin, in batches. Never retried, as a reset delete may have landed (D35).
