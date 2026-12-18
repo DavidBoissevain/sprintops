@@ -1,6 +1,7 @@
 import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Outlet, useMatches, useNavigate, useParams } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
-import { useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Button } from '@/components/ui/button'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { AppSidebar } from './components/layout/AppSidebar.tsx'
@@ -9,7 +10,7 @@ import { AvatarLoaderContext } from './components/person/use-avatar.ts'
 import { connection } from './config.ts'
 import { AzureDevOpsError, createClient, type Iteration } from './lib/azure-devops.ts'
 import { loadSidebarWidth, saveSidebarWidth } from './lib/sidebar-width.ts'
-import { isSameTeam, loadSelectedTeam, saveLastTeam, saveSelectedTeam, type TeamRef } from './lib/teams.ts'
+import { loadSelectedTeam, saveLastTeam, saveSelectedTeam, type TeamRef } from './lib/teams.ts'
 import { PatTokenProvider } from './lib/token-provider.ts'
 import { lastSiblingId, loadBacklog } from './pages/backlog/backlog-api.ts'
 import { NewItemDialog, type NewItemDraft } from './pages/backlog/create/NewItemDialog.tsx'
@@ -34,26 +35,36 @@ import { Home } from './pages/home/Home.tsx'
 import { Plan } from './pages/plan/Plan.tsx'
 import { sprintsKey } from './pages/sprints/sprints-api.ts'
 import { Sprints } from './pages/sprints/Sprints.tsx'
+import type { Page } from './router.tsx'
 
 const tokens = new PatTokenProvider()
 const noIterations: Iteration[] = []
 const homeStaleTime = 60 * 60 * 1000
 
-// No router (D17): the app starts on the backlog, and the logo opens the home page (D64).
-// The sidebar switches between the backlog, the delivery plan and the sprints.
-type Page = 'home' | 'backlog' | 'plan' | 'sprints'
+const pagePaths = {
+  backlog: '/$project/$team/backlog',
+  plan: '/$project/$team/plan',
+  sprints: '/$project/$team/sprints',
+} as const
 
+// The page and the team come from the address (D80): /<project>/<team>/backlog,
+// /plan or /sprints. The app starts on the backlog, and the logo opens the home
+// page at /projects (D64). The home page has no team in its address, so it uses
+// the team chosen last. An unknown address matches no page; the router's
+// not-found component then sends it to /, so its words are never taken as a team.
 export default function App() {
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
   const [signedIn, setSignedIn] = useState(() => tokens.hasToken())
   const [sidebarWidth, setSidebarWidth] = useState(loadSidebarWidth)
-  // The team the app starts on counts as opened, for the home page (D66).
-  const [team, setTeam] = useState(() => {
-    const selected = loadSelectedTeam()
-    saveLastTeam(selected)
-    return selected
-  })
-  const [page, setPage] = useState<Page>('backlog')
+  const matchedPage = useMatches({ select: (matches) => matches.at(-1)?.staticData.page })
+  const page: Page = matchedPage ?? 'backlog'
+  const teamInUrl = matchedPage !== undefined && matchedPage !== 'home'
+  const { project = '', team: teamName = '' } = useParams({ strict: false })
+  const team = useMemo<TeamRef>(
+    () => (teamInUrl && project && teamName ? { project, team: teamName } : loadSelectedTeam()),
+    [teamInUrl, project, teamName],
+  )
   // A copy of the row, so the dialog stays open if a refresh drops the item from the tree.
   const [openItem, setOpenItem] = useState<BacklogItem>()
   // The item being made in the new-item dialog, before it exists (D63).
@@ -64,12 +75,35 @@ export default function App() {
   const [columnSettings, setColumnSettings] = useState(loadColumnSettings)
   const scrollContainer = useRef<HTMLDivElement>(null)
   const client = useMemo(() => createClient(tokens, { organization: connection.organization, ...team }), [team])
+  const teamKey = `${team.project}/${team.team}`
   const sprintsFetching = useIsFetching({ queryKey: sprintsKey(client) })
   // Ctrl+Z undoes deletes, right-click edits and moves, for this team and visit (D62).
   const undo = useUndo(runUndo)
   const moveItem = useMoveItem(client, undo)
   const editItems = useEditItems(client, undo)
   const deleteItems = useDeleteItems(client, undo)
+
+  // Leaving a page or team, also with Back or a typed address, closes the dialogs;
+  // a new team also starts with no filter (D51).
+  const [shown, setShown] = useState({ teamKey, page })
+  if (shown.teamKey !== teamKey || shown.page !== page) {
+    setShown({ teamKey, page })
+    setOpenItem(undefined)
+    setNewItem(undefined)
+    if (shown.teamKey !== teamKey) setFilter(emptyFilter)
+  }
+
+  // The team shown is the team chosen, and counts as opened for the home page,
+  // the team the app starts on included (D66). A new team empties the undo stack (D62).
+  const undoneTeam = useRef(teamKey)
+  useEffect(() => {
+    saveSelectedTeam(team)
+    saveLastTeam(team)
+    if (undoneTeam.current === teamKey) return
+    undoneTeam.current = teamKey
+    undo.clear()
+    scrollContainer.current?.scrollTo({ top: 0 })
+  }, [team, teamKey, undo])
 
   function runUndo(entry: UndoEntry) {
     if (entry.kind === 'edit') return editItems.mutateAsync({ changes: entry.changes, isUndo: true })
@@ -143,27 +177,13 @@ export default function App() {
     setSignedIn(false)
   }
 
-  function goHome() {
-    setOpenItem(undefined)
-    setNewItem(undefined)
-    setPage('home')
-  }
-
   function openProject(next: TeamRef) {
-    if (isSameTeam(next, team)) saveLastTeam(next)
-    else changeTeam(next)
-    setPage('backlog')
+    void navigate({ to: pagePaths.backlog, params: { project: next.project, team: next.team } })
   }
 
   function changeTeam(next: TeamRef) {
-    saveSelectedTeam(next)
-    saveLastTeam(next)
-    undo.clear()
-    setOpenItem(undefined)
-    setNewItem(undefined)
-    setFilter(emptyFilter)
-    setTeam(next)
-    scrollContainer.current?.scrollTo({ top: 0 })
+    const to = page === 'home' ? pagePaths.backlog : pagePaths[page]
+    void navigate({ to, params: { project: next.project, team: next.team } })
   }
 
   function changeColumns(next: ColumnSettings) {
@@ -176,6 +196,7 @@ export default function App() {
     saveSidebarWidth(width)
   }
 
+  if (!matchedPage) return <Outlet />
   if (!signedIn || rejected) return <SignIn expired={rejected} onSubmit={signIn} />
 
   return (
@@ -190,7 +211,6 @@ export default function App() {
           refreshLabel={refresh.label}
           refreshing={refresh.fetching}
           onRefresh={() => void refresh.run()}
-          onHome={goHome}
           onSignOut={signOut}
         />
         {page === 'home' ? (
@@ -203,7 +223,6 @@ export default function App() {
               client={client}
               team={team}
               page={page}
-              onNavigate={setPage}
               onTeamChange={changeTeam}
               width={sidebarWidth}
               onWidthChange={changeSidebarWidth}
