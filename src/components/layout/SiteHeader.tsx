@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import { RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -15,18 +16,23 @@ interface SiteHeaderProps {
   refreshLabel: string
   refreshing: boolean
   onRefresh: () => void
-  onHome: () => void
   onSignOut: () => void
 }
 
 // Follows the header in shadcn's sidebar-16 block, which sits above the sidebar.
-// The team is chosen at the top of the sidebar (D46). The logo opens the home page.
+// The team is chosen at the top of the sidebar (D46). The logo links to the home page (D80).
 // The signed-in user and Sign out are at the top right, on every page (D73).
-export function SiteHeader({ client, home, refreshLabel, refreshing, onRefresh, onHome, onSignOut }: SiteHeaderProps) {
+export function SiteHeader({ client, home, refreshLabel, refreshing, onRefresh, onSignOut }: SiteHeaderProps) {
   return (
     <header className="flex h-(--header-height) w-full shrink-0 items-center gap-2 px-4">
       <SidebarToggle className={home ? 'invisible' : undefined} />
-      <Button variant="ghost" aria-label="Home" className="px-1.5 text-lg font-bold" onClick={onHome}>
+      <Button
+        variant="ghost"
+        aria-label="Home"
+        className="px-1.5 text-lg font-bold"
+        nativeButton={false}
+        render={<Link to="/projects" />}
+      >
         <Logo />
       </Button>
       <div className="ml-auto flex items-center gap-1">

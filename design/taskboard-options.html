@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>SprintWorks · Taskboard options</title>
+<link rel="stylesheet" href="../node_modules/@fontsource-variable/inter/index.css">
+<style>
+:root {
+  --bg: #ffffff; --fg: #1b1c21; --popover: #ffffff;
+  --primary: #5259d6; --primary-fg: #ffffff;
+  --muted: #eeeef1; --muted-fg: #6b6e78; --accent: #f1f1f4;
+  --border: rgb(27 28 33 / 9%); --input: rgb(27 28 33 / 14%);
+  --radius: 0.5rem; --sidebar: #f4f4f6;
+  --warn: #c98a00; --danger: #d23b3b; --item: #0098c7;
+  --cell: #f6f6f8;
+  --shadow: 0 6px 24px rgb(0 0 0 / 8%), 0 1px 3px rgb(0 0 0 / 6%);
+}
+.dark {
+  --bg: #17181c; --fg: #e6e7eb; --popover: #1d1e23;
+  --primary: #6c72e8; --primary-fg: #ffffff;
+  --muted: #26272d; --muted-fg: #8e919b; --accent: #212228;
+  --border: rgb(255 255 255 / 7%); --input: rgb(255 255 255 / 12%);
+  --sidebar: #101114;
+  --warn: #e8b339; --danger: #f06a6a; --item: #38b6de;
+  --cell: #1d1e23;
+  --shadow: 0 6px 24px rgb(0 0 0 / 40%), 0 1px 3px rgb(0 0 0 / 30%);
+}
+* { box-sizing: border-box; }
+html { font-size: 110%; font-family: 'Inter Variable', Inter, ui-sans-serif, system-ui, sans-serif; color-scheme: light; }
+html.dark { color-scheme: dark; }
+body { margin: 0; background: var(--sidebar); color: var(--fg); font-size: .8125rem; letter-spacing: -.006em; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+.i { width: 1rem; height: 1rem; flex-shrink: 0; }
+.i.sm { width: .875rem; height: .875rem; }
+.muted { color: var(--muted-fg); }
+.num { font-variant-numeric: tabular-nums; }
+.trunc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+/* Page */
+.top { position: sticky; top: 0; z-index: 40; background: color-mix(in srgb, var(--sidebar) 90%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+.top-inner { max-width: 1280px; margin: 0 auto; padding: .625rem 1.5rem; display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; }
+.top h1 { font-size: .9375rem; margin: 0; font-weight: 600; }
+.eyebrow { font-size: .6875rem; color: var(--muted-fg); }
+nav.jump { display: flex; gap: .125rem; margin-left: auto; flex-wrap: wrap; }
+nav.jump a { color: var(--muted-fg); text-decoration: none; padding: .25rem .5rem; border-radius: calc(var(--radius) * .8); }
+nav.jump a:hover { background: var(--accent); color: var(--fg); }
+main { max-width: 1280px; margin: 0 auto; padding: 1.5rem 1.5rem 8rem; }
+.lede { max-width: 54rem; line-height: 1.6; margin: .5rem 0 0; }
+.lede b { font-weight: 600; }
+section { margin-top: 3rem; scroll-margin-top: 4rem; }
+h2.sec { font-size: 1.0625rem; font-weight: 600; margin: 0 0 .375rem; }
+.option-head { display: flex; gap: .75rem; align-items: flex-start; margin-bottom: .625rem; }
+.letter { font-weight: 600; font-size: .75rem; background: var(--fg); color: var(--bg); border-radius: 6px; padding: .125rem .4rem; margin-top: .0625rem; white-space: nowrap; }
+.option-name { font-weight: 600; }
+.option-head p { margin: .125rem 0 0; color: var(--muted-fg); line-height: 1.5; max-width: 56rem; }
+.option-head .tradeoff { color: var(--fg); }
+.built { font-size: .6875rem; }
+.questions { margin: .75rem 0 0; padding-left: 1.25rem; line-height: 1.6; max-width: 56rem; }
+.questions li { margin-bottom: .5rem; }
+.questions b { font-weight: 600; }
+
+/* Buttons */
+.btn { display: inline-flex; align-items: center; gap: .375rem; height: 1.75rem; padding: 0 .625rem; border-radius: calc(var(--radius) * .8); font-weight: 500; white-space: nowrap; }
+.btn.ghost:hover { background: var(--accent); }
+.btn.icon { width: 1.75rem; padding: 0; justify-content: center; }
+.btn.outline { border: 1px solid var(--input); background: var(--bg); }
+.btn.outline:hover { background: var(--accent); }
+.badge { display: inline-flex; align-items: center; height: 1.125rem; padding: 0 .45rem; border-radius: 99px; font-size: .6875rem; font-weight: 500; white-space: nowrap; }
+.badge.cur { background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary); }
+.toggle { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: calc(var(--radius) * .8); background: var(--muted); margin-left: .375rem; }
+.toggle button { height: 1.5rem; padding: 0 .625rem; border-radius: calc(var(--radius) * .6); color: var(--muted-fg); font-weight: 500; }
+.toggle button[aria-pressed="true"] { background: var(--bg); color: var(--fg); box-shadow: 0 1px 2px rgb(0 0 0 / 10%); }
+
+/* Stage: a slice of the app */
+.stage { position: relative; height: 660px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.app { display: flex; height: 100%; }
+.sb { width: 11.5rem; flex-shrink: 0; background: var(--sidebar); border-right: 1px solid var(--border); padding: .625rem .5rem; display: flex; flex-direction: column; gap: 1px; }
+.sb-team { display: flex; align-items: center; gap: .5rem; padding: .25rem .5rem .75rem; font-weight: 600; }
+.sb-team .tile { width: 1.375rem; height: 1.375rem; border-radius: 6px; background: var(--primary); color: var(--primary-fg); display: grid; place-items: center; font-size: .625rem; }
+.sb-item { display: flex; align-items: center; gap: .5rem; height: 1.875rem; padding: 0 .5rem; border-radius: calc(var(--radius) * .8); color: var(--muted-fg); }
+.sb-item.on { background: color-mix(in srgb, var(--fg) 7%, transparent); color: var(--fg); font-weight: 500; }
+.sb-item .new { margin-left: auto; font-size: .625rem; color: var(--primary); font-weight: 600; }
+.pg { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ph { padding: 1rem .75rem .5rem; display: flex; flex-direction: column; gap: .75rem; flex-shrink: 0; }
+.ph h3 { margin: 0; font-size: 1.25rem; font-weight: 600; letter-spacing: -.02em; }
+.ph-bar { display: flex; align-items: center; gap: .25rem; min-height: 2rem; flex-wrap: wrap; }
+.ph-bar .end { margin-left: auto; }
+.pg-body { flex: 1; min-height: 0; overflow: auto; padding: 0 .75rem 1rem; }
+.menu-host { position: relative; }
+.menu { position: absolute; left: 0; top: calc(100% + 2px); z-index: 20; background: var(--popover); border: 1px solid var(--border); box-shadow: var(--shadow); border-radius: var(--radius); padding: .25rem; min-width: 11rem; }
+.menu button { display: flex; align-items: center; gap: .5rem; width: 100%; height: 1.875rem; padding: 0 .5rem; border-radius: calc(var(--radius) * .7); white-space: nowrap; }
+.menu button:hover { background: var(--accent); }
+.menu .check { margin-left: auto; color: var(--primary); }
+
+/* Shared card parts */
+.mk { width: .5rem; height: .5rem; border-radius: 2px; flex-shrink: 0; display: inline-block; }
+.mk.task { background: var(--warn); }
+.mk.bug { background: var(--danger); border-radius: 50%; }
+.mk.pbi { background: var(--item); }
+.av { width: 1.25rem; height: 1.25rem; border-radius: 50%; display: inline-grid; place-items: center; flex-shrink: 0; font-size: .5625rem; font-weight: 600; background: color-mix(in srgb, var(--primary) 16%, var(--bg)); color: var(--primary); }
+.av.lg { width: 1.5rem; height: 1.5rem; font-size: .625rem; }
+.av.none { background: transparent; border: 1px dashed color-mix(in srgb, var(--fg) 30%, transparent); }
+.meta { display: flex; align-items: center; gap: .375rem; font-size: .75rem; color: var(--muted-fg); min-width: 0; }
+.rem { margin-left: auto; color: var(--fg); }
+.card { background: var(--bg); border: 1px solid var(--input); border-radius: var(--radius); padding: .5rem .625rem; display: flex; flex-direction: column; gap: .375rem; box-shadow: 0 1px 2px rgb(0 0 0 / 5%); }
+.card .t { line-height: 1.35; }
+.chev { width: 1.25rem; height: 1.25rem; border-radius: 4px; display: grid; place-items: center; color: var(--muted-fg); flex-shrink: 0; }
+.chev:hover { background: var(--accent); color: var(--fg); }
+.bar { width: 4.5rem; height: 4px; border-radius: 2px; background: var(--muted); overflow: hidden; display: inline-block; flex-shrink: 0; }
+.bar > span { display: block; height: 100%; background: var(--primary); }
+.colhead { font-weight: 600; display: flex; align-items: baseline; gap: .375rem; padding: 0 .25rem; }
+.colhead .n { font-size: .75rem; font-weight: 500; color: var(--muted-fg); }
+
+/* A: board */
+.a-board { min-width: 50rem; display: flex; flex-direction: column; gap: .5rem; }
+.a-grid { display: grid; grid-template-columns: 12.5rem repeat(4, minmax(8.5rem, 1fr)); gap: .5rem; }
+.a-head { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: .5rem 0; border-bottom: 1px solid var(--border); align-items: baseline; }
+.a-head .lbl { font-size: .75rem; color: var(--muted-fg); font-weight: 500; padding: 0 .25rem; }
+.a-rowhead { border: 1px solid var(--input); border-radius: var(--radius); padding: .5rem .625rem .625rem .375rem; display: flex; flex-direction: column; gap: .5rem; align-self: start; }
+.a-rowhead .top-line { display: flex; gap: .375rem; align-items: flex-start; }
+.a-rowhead .title { font-weight: 500; line-height: 1.35; }
+.a-rowhead .who { padding-left: 1.625rem; }
+.a-cell { background: var(--cell); border-radius: var(--radius); padding: .375rem; display: flex; flex-direction: column; gap: .375rem; min-height: 4rem; }
+.a-closed { display: flex; align-items: center; gap: .5rem; height: 2.25rem; padding: 0 .5rem; border-radius: var(--radius); background: var(--cell); width: 100%; }
+.a-closed:hover { background: var(--accent); }
+
+/* B: lanes */
+.b-board { min-width: 48rem; border: 1px solid var(--border); border-radius: var(--radius); }
+.b-cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--border); }
+.b-cols > div { background: var(--bg); }
+.b-head { position: sticky; top: 0; z-index: 2; border-bottom: 1px solid var(--border); border-radius: var(--radius) var(--radius) 0 0; overflow: hidden; }
+.b-head > div { padding: .625rem .75rem; }
+.b-lane + .b-lane { border-top: 1px solid var(--border); }
+.b-bar { width: 100%; display: flex; align-items: center; gap: .625rem; padding: .5rem .75rem; min-height: 2.5rem; background: color-mix(in srgb, var(--muted) 40%, var(--bg)); }
+.b-bar:hover { background: var(--accent); }
+.b-bar .title { font-weight: 600; }
+.b-bar .end { margin-left: auto; display: inline-flex; align-items: center; gap: .75rem; font-size: .75rem; color: var(--muted-fg); white-space: nowrap; }
+.b-lane .b-cols { border-top: 1px solid var(--border); }
+.b-lane .b-cols > div { padding: .5rem; display: flex; flex-direction: column; gap: .375rem; min-height: 2.75rem; }
+
+/* C: grid */
+.c-board { min-width: 50rem; border: 1px solid var(--border); border-radius: var(--radius); }
+.c-row { display: grid; grid-template-columns: 14rem repeat(4, minmax(8.5rem, 1fr)); border-bottom: 1px solid var(--border); }
+.c-row:last-child { border-bottom: 0; }
+.c-row > div { padding: .375rem; display: flex; flex-direction: column; gap: .25rem; min-width: 0; }
+.c-row > div + div { border-left: 1px solid var(--border); }
+.c-row:not(.c-head):hover > div { background: color-mix(in srgb, var(--muted) 35%, var(--bg)); }
+.c-first { position: sticky; left: 0; z-index: 1; background: var(--bg); flex-direction: row !important; gap: .375rem !important; padding: .5rem .625rem .5rem .375rem !important; }
+.c-head { position: sticky; top: 0; z-index: 2; background: var(--bg); }
+.c-head > div { padding: .625rem .625rem; background: var(--bg); }
+.c-head .lbl { font-size: .75rem; color: var(--muted-fg); font-weight: 500; }
+.c-first .title { font-weight: 500; line-height: 1.35; }
+.chip { display: flex; flex-direction: column; gap: .125rem; padding: .3125rem .5rem; border-radius: calc(var(--radius) * .8); background: var(--cell); border: 1px solid var(--border); }
+.chip:hover { border-color: var(--input); }
+.chip .line { display: flex; align-items: flex-start; gap: .375rem; min-width: 0; }
+.chip .line .mk { margin-top: .3125rem; }
+.chip .tt { flex: 1; min-width: 0; line-height: 1.35; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.chip .av { width: 1.125rem; height: 1.125rem; font-size: .5rem; }
+.c-count { color: var(--muted-fg); padding: .125rem .25rem; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-inner">
+    <div>
+      <div class="eyebrow">SprintWorks · design options</div>
+      <h1>Taskboard page</h1>
+    </div>
+    <nav class="jump">
+      <a href="#A">A</a>
+      <a href="#B">B</a>
+      <a href="#C">C</a>
+      <a href="#questions">Open questions</a>
+    </nav>
+    <button id="theme" class="btn ghost icon" aria-label="Toggle dark mode"></button>
+  </div>
+</header>
+
+<main>
+  <p class="lede">Each option is the same new <b>Taskboard</b> page, between Backlog and Delivery plan in the sidebar, showing the same made-up sprint. It <b>only shows</b> the board: no dragging and no capacity yet. The columns are DataTeam (Lynxx)'s real taskboard columns in KOS (To Do, In Progress, Review, Done). Each task sits in the column the taskboard API gives it, because In Progress and Review share one Task state. Try <b>Group by</b> (Backlog items or People), the <b>Person</b> filter, and folding rows open and closed. When grouped by people, each task card also shows its backlog item. <b>Pick a letter</b>, or mix parts (for example "B's lanes with A's cards").</p>
+
+  <div id="options"></div>
+
+  <section id="questions">
+    <h2 class="sec">Open questions</h2>
+    <p class="muted" style="margin:0 0 .5rem">Choices these demos made that are yours to decide.</p>
+    <ol class="questions">
+      <li><b>Number in the column header.</b> The demos show the number of cards. In your Azure DevOps screenshot it may be total remaining work instead. Which do you want?</li>
+      <li><b>What a card shows.</b> Now: type, ID, title, assignee and remaining work (only when it's filled in, which KOS doesn't do). Anything else, such as tags or state?</li>
+      <li><b>Grouped by people.</b> Each card shows its backlog item on one line. Keep that, or leave it off as Azure DevOps does?</li>
+      <li><b>Rows without tasks.</b> Backlog items in the sprint without tasks get an empty row, as in Azure DevOps. Keep them, or hide them or show them folded?</li>
+      <li><b>The sprint picker</b> opens on the current sprint. It isn't clickable in these demos. Is a dropdown of the team's sprints enough, or do you want previous/next arrows too?</li>
+    </ol>
+  </section>
+</main>
+
+<script>
+/* ---------- Icons (Lucide paths) ---------- */
+const ICONS = {
+  chevronRight: '<path d="m9 18 6-6-6-6"/>',
+  chevronDown: '<path d="m6 9 6 6 6-6"/>',
+  calendar: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+  list: '<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>',
+  kanban: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M8 7v7"/><path d="M12 7v4"/><path d="M16 7v9"/>',
+  gantt: '<path d="M8 6h10"/><path d="M6 12h9"/><path d="M11 18h7"/>',
+  range: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M3 10h18"/><path d="M8 2v4"/><path d="M17 14h-6"/><path d="M13 18H7"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+}
+const icon = (name, cls = '') =>
+  `<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+
+/* ---------- Made-up sprint ---------- */
+const COLS = ['To Do', 'In Progress', 'Review', 'Done']
+const PEOPLE = { sj: 'Sanne Jansen', rb: 'Ruben Bakker', lv: 'Lotte Visser', ds: 'Daan Smit' }
+const PARENTS = [
+  { id: 20481, title: 'Export van degeneratiecurves naar rapportage', state: 'Committed', effort: 8, who: 'sj' },
+  { id: 20502, title: 'Representatieve jaren kiezen voor degeneratiesnelheid', state: 'Committed', effort: 13, who: 'rb' },
+  { id: 20517, title: 'UIC-categorie toevoegen aan objectkaart', state: 'Committed', effort: 5, who: 'lv' },
+  { id: 20533, title: 'Validatie van invoerbestanden verbeteren', state: 'New', effort: 3, who: 'ds' },
+]
+// [id, title, bug, column, assignee, remaining work, parent]
+const TASKS = [
+  [20611, 'Query voor curves opzetten', 0, 3, 'sj', 0, 20481],
+  [20612, 'Rapportagelayout uitwerken', 0, 1, 'sj', 4, 20481],
+  [20613, 'Review met product owner', 0, 0, '', 2, 20481],
+  [20620, 'Beschikbare jaren analyseren', 0, 2, 'rb', 1, 20502],
+  [20621, 'Jaarselectie in het scherm', 0, 1, 'lv', 6, 20502],
+  [20622, 'Unit tests voor de rekenregel', 0, 0, 'rb', 3, 20502],
+  [20623, 'Verkeerd standaardjaar bij nieuw object', 1, 0, 'ds', 2, 20502],
+  [20624, 'Toelichting in de handleiding', 0, 0, '', 0, 20502],
+  [20630, 'Veld toevoegen aan datamodel', 0, 3, 'lv', 0, 20517],
+  [20631, 'Categorie tonen op objectkaart', 0, 0, 'lv', 3, 20517],
+  [20632, 'Migratie bestaande objecten', 0, 2, 'ds', 2, 20517],
+  [20640, 'Sprintdemo voorbereiden', 0, 0, 'sj', 1, 0],
+].map(([id, title, bug, col, who, rem, parent]) => ({ id, title, bug: !!bug, col, who, rem, parent }))
+
+const nameOf = (w) => (w ? PEOPLE[w] : 'Unassigned')
+const initials = (w) => (w ? PEOPLE[w].split(' ').map((x) => x[0]).join('') : '')
+const parentTitle = (t) => PARENTS.find((p) => p.id === t.parent)?.title ?? 'No backlog item'
+const hours = (list) => list.reduce((a, t) => a + t.rem, 0)
+const doneOf = (list) => list.filter((t) => t.col === 3).length
+const pct = (list) => (list.length ? Math.round((100 * doneOf(list)) / list.length) : 0)
+const progress = (list) => (list.length ? `${doneOf(list)} of ${list.length} done` : 'No tasks yet')
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+const mark = (t) => `<span class="mk ${t.bug ? 'bug' : 'task'}" title="${t.bug ? 'Bug' : 'Task'}"></span>`
+const avatar = (w, cls = '') =>
+  w ? `<span class="av ${cls}" title="${esc(PEOPLE[w])}">${initials(w)}</span>` : `<span class="av none ${cls}" title="Unassigned"></span>`
+const remaining = (t) => (t.rem ? `<span class="rem num" title="Remaining work">${t.rem}h</span>` : '')
+const parentLine = (t) => `<div class="meta"><span class="mk pbi"></span><span class="trunc">${esc(parentTitle(t))}</span></div>`
+const chev = (s, r) =>
+  `<button class="chev" data-act="toggle" data-arg="${r.key}" aria-expanded="${r.open}" aria-label="${r.open ? 'Collapse' : 'Expand'} ${esc(r.title)}">${icon(r.open ? 'chevronDown' : 'chevronRight', 'sm')}</button>`
+
+/* ---------- Rows: by backlog item or by person ---------- */
+function rowsOf(s) {
+  const tasks = TASKS.filter((t) => s.person === 'all' || t.who === s.person)
+  let rows
+  if (s.group === 'people') {
+    const who = s.person === 'all' ? [...Object.keys(PEOPLE), ''] : [s.person]
+    rows = who
+      .map((w) => ({ key: 'p' + w, kind: w ? 'person' : 'none', who: w, title: nameOf(w), tasks: tasks.filter((t) => t.who === w) }))
+      .filter((r) => r.kind === 'person' || r.tasks.length)
+    rows.forEach((r) => (r.meta = `${plural(r.tasks.length, 'task')} · ${hours(r.tasks)}h remaining`))
+  } else {
+    rows = PARENTS.map((p) => ({ key: 'b' + p.id, kind: 'pbi', p, who: p.who, title: p.title, meta: `${p.state} · Effort ${p.effort}`, tasks: tasks.filter((t) => t.parent === p.id) }))
+    const loose = tasks.filter((t) => !t.parent)
+    if (loose.length) rows.push({ key: 'b0', kind: 'none', title: 'Unparented', meta: 'Tasks without a backlog item', tasks: loose })
+  }
+  rows.forEach((r) => {
+    r.open = !s.closed.has(r.key)
+    r.cells = COLS.map((_, i) => r.tasks.filter((t) => t.col === i))
+  })
+  return { rows, counts: COLS.map((_, i) => tasks.filter((t) => t.col === i).length) }
+}
+
+/* ---------- A: board, close to Azure DevOps ---------- */
+const cardA = (t, s) =>
+  `<div class="card"><div class="meta">${mark(t)}<span class="num">${t.id}</span></div><div class="t">${esc(t.title)}</div>${s.group === 'people' ? parentLine(t) : ''}<div class="meta">${avatar(t.who)}<span class="trunc">${esc(nameOf(t.who))}</span>${remaining(t)}</div></div>`
+
+function boardA(s, { rows, counts }) {
+  const head = `<div class="a-grid a-head"><div class="lbl">${s.group === 'people' ? 'Person' : 'Backlog item'}</div>${COLS.map((c, i) => `<div class="colhead">${c}<span class="n num">${counts[i]}</span></div>`).join('')}</div>`
+  const body = rows
+    .map((r) => {
+      const lead = r.kind === 'pbi' ? `<div class="meta"><span class="mk pbi"></span><span class="num">${r.p.id}</span></div>` : ''
+      const face = r.kind === 'person' ? avatar(r.who, 'lg') : r.kind === 'none' && s.group === 'people' ? avatar('', 'lg') : ''
+      if (!r.open)
+        return `<button class="a-closed" data-act="toggle" data-arg="${r.key}" aria-expanded="false">${icon('chevronRight', 'sm muted')}${r.kind === 'pbi' ? '<span class="mk pbi"></span>' : face}<span style="font-weight:500" class="trunc">${esc(r.title)}</span><span class="meta" style="flex-shrink:0">${progress(r.tasks)}</span></button>`
+      return `<div class="a-grid">
+        <div class="a-rowhead">
+          <div class="top-line">${chev(s, r)}${face}<div style="display:flex;flex-direction:column;gap:.1875rem;min-width:0">${lead}<span class="title">${esc(r.title)}</span><span class="meta">${r.meta}</span></div></div>
+          ${r.kind === 'pbi' ? `<div class="meta who">${avatar(r.who)}<span class="trunc">${esc(nameOf(r.who))}</span></div>` : ''}
+        </div>
+        ${r.cells.map((list) => `<div class="a-cell">${list.map((t) => cardA(t, s)).join('')}</div>`).join('')}
+      </div>`
+    })
+    .join('')
+  return `<div class="a-board">${head}${body}</div>`
+}
+
+/* ---------- B: lanes with a full-width header ---------- */
+const cardB = (t, s) =>
+  `<div class="card"><div class="t">${esc(t.title)}</div>${s.group === 'people' ? parentLine(t) : ''}<div class="meta">${mark(t)}<span class="num">${t.id}</span><span style="margin-left:auto;display:inline-flex;align-items:center;gap:.5rem">${t.rem ? `<span class="num" style="color:var(--fg)" title="Remaining work">${t.rem}h</span>` : ''}${s.group === 'people' ? '' : avatar(t.who)}</span></div></div>`
+
+function boardB(s, { rows, counts }) {
+  const head = `<div class="b-cols b-head">${COLS.map((c, i) => `<div class="colhead">${c}<span class="n num">${counts[i]}</span></div>`).join('')}</div>`
+  const body = rows
+    .map((r) => {
+      const lead =
+        r.kind === 'pbi' ? `<span class="meta"><span class="mk pbi"></span><span class="num">${r.p.id}</span></span>` : r.kind === 'person' ? avatar(r.who, 'lg') : s.group === 'people' ? avatar('', 'lg') : ''
+      const bar = `<button class="b-bar" data-act="toggle" data-arg="${r.key}" aria-expanded="${r.open}">${icon(r.open ? 'chevronDown' : 'chevronRight', 'sm muted')}${lead}<span class="title trunc">${esc(r.title)}</span><span class="meta" style="flex-shrink:0">${r.meta}</span><span class="end"><span style="display:inline-flex;align-items:center;gap:.5rem"><span class="bar"><span style="width:${pct(r.tasks)}%"></span></span>${progress(r.tasks)}</span>${r.kind === 'pbi' ? avatar(r.who) : ''}</span></button>`
+      const cells = r.open ? `<div class="b-cols">${r.cells.map((list) => `<div>${list.map((t) => cardB(t, s)).join('')}</div>`).join('')}</div>` : ''
+      return `<div class="b-lane">${bar}${cells}</div>`
+    })
+    .join('')
+  return `<div class="b-board">${head}${body}</div>`
+}
+
+/* ---------- C: compact grid ---------- */
+const chipC = (t, s) =>
+  `<div class="chip" title="${t.id} · ${esc(t.title)} · ${esc(nameOf(t.who))}"><div class="line">${mark(t)}<span class="tt">${esc(t.title)}</span>${t.rem ? `<span class="num muted" style="font-size:.75rem">${t.rem}h</span>` : ''}${s.group === 'people' ? '' : avatar(t.who)}</div>${s.group === 'people' ? `<div class="meta" style="padding-left:.875rem"><span class="trunc">${esc(parentTitle(t))}</span></div>` : ''}</div>`
+
+function boardC(s, { rows, counts }) {
+  const head = `<div class="c-row c-head"><div class="c-first"><span class="lbl">${s.group === 'people' ? 'Person' : 'Backlog item'}</span></div>${COLS.map((c, i) => `<div><span class="colhead">${c}<span class="n num">${counts[i]}</span></span></div>`).join('')}</div>`
+  const body = rows
+    .map((r) => {
+      const face = r.kind === 'person' ? avatar(r.who) : r.kind === 'none' && s.group === 'people' ? avatar('') : ''
+      const sub = r.kind === 'pbi' ? `<span class="num">${r.p.id}</span> · ${r.meta}` : r.meta
+      const first = `<div class="c-first">${chev(s, r)}<div style="display:flex;flex-direction:column;gap:.25rem;min-width:0;flex:1"><span class="title" style="display:flex;gap:.375rem;align-items:flex-start">${face}<span>${esc(r.title)}</span></span><span class="meta">${r.kind === 'pbi' ? '<span class="mk pbi"></span>' : ''}<span class="trunc">${sub}</span></span><span class="meta"><span class="bar"><span style="width:${pct(r.tasks)}%"></span></span>${progress(r.tasks)}${r.kind === 'pbi' ? `<span style="margin-left:auto">${avatar(r.who)}</span>` : ''}</span></div></div>`
+      const cells = r.cells.map((list) => `<div>${r.open ? list.map((t) => chipC(t, s)).join('') : list.length ? `<span class="c-count num">${list.length}</span>` : ''}</div>`).join('')
+      return `<div class="c-row">${first}${cells}</div>`
+    })
+    .join('')
+  return `<div class="c-board">${head}${body}</div>`
+}
+
+/* ---------- Options ---------- */
+const OPTIONS = [
+  {
+    id: 'A',
+    name: 'Board, close to Azure DevOps',
+    desc: 'The backlog item (or person) is a card in a fixed left column. Each column is a shaded well of full cards showing type, ID, title, assignee and remaining work. A folded row turns into one line with its progress.',
+    trade: 'The most familiar for the team, as it reads like the Azure DevOps board. The left column takes about 12.5rem of width, and a row is as tall as its fullest column.',
+    built: 'ToggleGroup, DropdownMenu, Collapsible, Avatar, Badge',
+    board: boardA,
+  },
+  {
+    id: 'B',
+    name: 'Lanes with a full-width header',
+    desc: 'Each backlog item (or person) is a bar across the whole width with its state, effort, a progress bar and assignee. Its tasks sit below it in four full-width columns. Cards put the title first, with ID, hours and avatar on one line under it.',
+    trade: 'The columns get all the width, so cards are wider and titles wrap less. Folded, the board becomes a compact list of backlog items with progress. A long backlog item title gets cut off in its bar.',
+    built: 'ToggleGroup, DropdownMenu, Collapsible, Avatar, Badge, Progress',
+    board: boardB,
+  },
+  {
+    id: 'C',
+    name: 'Compact grid',
+    desc: 'A table like the Backlog and Sprints pages: a first column that stays put when you scroll sideways, with the backlog item, its effort and progress. Tasks are small chips with the title on at most two lines. The ID and full name show on hover. A folded row shows only the number of tasks per column.',
+    trade: 'Fits the most on screen, which suits a sprint with 35 tasks in To Do. Each card shows less, and long task titles are cut after two lines.',
+    built: 'ToggleGroup, DropdownMenu, Avatar, Badge, Tooltip',
+    board: boardC,
+  },
+]
+
+/* ---------- Render ---------- */
+function render(s) {
+  const data = rowsOf(s)
+  const anyOpen = data.rows.some((r) => r.open)
+  const personLabel = s.person === 'all' ? 'All' : nameOf(s.person)
+  const menu = s.menu
+    ? `<div class="menu">${['all', ...Object.keys(PEOPLE), ''].map((w) => `<button data-act="person" data-arg="${w}">${w === 'all' ? 'All' : `${avatar(w)}${esc(nameOf(w))}`}${s.person === w ? icon('check', 'sm check') : ''}</button>`).join('')}</div>`
+    : ''
+  s.el.innerHTML = `<div class="app">
+    <aside class="sb">
+      <div class="sb-team"><span class="tile">DL</span>DataTeam (Lynxx)</div>
+      <div class="sb-item">${icon('list')}Backlog</div>
+      <div class="sb-item on">${icon('kanban')}Taskboard<span class="new">NEW</span></div>
+      <div class="sb-item">${icon('gantt')}Delivery plan</div>
+      <div class="sb-item">${icon('range')}Sprints</div>
+    </aside>
+    <div class="pg">
+      <div class="ph">
+        <h3>Taskboard</h3>
+        <div class="ph-bar">
+          <button class="btn outline">${icon('calendar', 'sm')}Sprint 26_24<span class="badge cur">Current</span><span class="muted" style="font-weight:400">7 – 18 Dec</span>${icon('chevronDown', 'sm muted')}</button>
+          <div class="menu-host"><button class="btn outline" data-act="menu" aria-expanded="${!!s.menu}"><span class="muted" style="font-weight:400">Person:</span>${esc(personLabel)}${icon('chevronDown', 'sm muted')}</button>${menu}</div>
+          <div class="toggle" role="group" aria-label="Group by">
+            <button data-act="group" data-arg="backlog" aria-pressed="${s.group === 'backlog'}">Backlog items</button>
+            <button data-act="group" data-arg="people" aria-pressed="${s.group === 'people'}">People</button>
+          </div>
+          <button class="btn ghost end" data-act="${anyOpen ? 'collapseAll' : 'expandAll'}">${anyOpen ? 'Collapse all' : 'Expand all'}</button>
+        </div>
+      </div>
+      <div class="pg-body">${s.opt.board(s, data)}</div>
+    </div>
+  </div>`
+}
+
+function act(s, action, arg) {
+  if (action !== 'menu') s.menu = false
+  switch (action) {
+    case 'menu': s.menu = !s.menu; break
+    case 'person': s.person = arg; break
+    case 'group': s.group = arg; break
+    case 'toggle': s.closed.has(arg) ? s.closed.delete(arg) : s.closed.add(arg); break
+    case 'collapseAll': rowsOf(s).rows.forEach((r) => s.closed.add(r.key)); break
+    case 'expandAll': s.closed.clear(); break
+  }
+  const scroll = s.el.querySelector('.pg-body')?.scrollTop ?? 0
+  render(s)
+  s.el.querySelector('.pg-body').scrollTop = scroll
+}
+
+const stages = []
+const host = document.getElementById('options')
+for (const opt of OPTIONS) {
+  host.insertAdjacentHTML('beforeend', `<section id="${opt.id}"><div class="option-head"><span class="letter">${opt.id}</span><div><div class="option-name">${opt.name}</div><p>${opt.desc}</p><p class="tradeoff">${opt.trade}</p><p class="built">shadcn: ${opt.built}</p></div></div><div class="stage"></div></section>`)
+  const s = { opt, el: host.lastElementChild.querySelector('.stage'), group: 'backlog', person: 'all', closed: new Set(), menu: false }
+  s.el.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-act]')
+    if (!t) { if (s.menu) { s.menu = false; render(s) } return }
+    act(s, t.dataset.act, t.dataset.arg)
+  })
+  stages.push(s)
+  render(s)
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') stages.forEach((s) => { if (s.menu) { s.menu = false; render(s) } })
+})
+
+/* ---------- Theme ---------- */
+const themeBtn = document.getElementById('theme')
+const setTheme = (dark) => { document.documentElement.classList.toggle('dark', dark); themeBtn.innerHTML = icon(dark ? 'sun' : 'moon') }
+setTheme(matchMedia('(prefers-color-scheme: dark)').matches)
+themeBtn.addEventListener('click', () => setTheme(!document.documentElement.classList.contains('dark')))
+</script>
+</body>
+</html>
