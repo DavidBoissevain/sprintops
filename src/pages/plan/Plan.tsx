@@ -1,4 +1,5 @@
 import { ChevronsLeft, Flag, Pencil, Plus, Trash2 } from 'lucide-react'
+import { PageHeader } from '@/components/layout/PageHeader'
 import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { useDefaultLayout } from 'react-resizable-panels'
 import { Button } from '@/components/ui/button'
@@ -481,50 +482,50 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
 
   return (
     <>
-      <div className="flex h-11 shrink-0 items-center gap-2 px-3">
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs text-muted-foreground">Snap to</span>
-          <div className="flex rounded-md bg-muted p-0.5" role="radiogroup" aria-label="Snap to">
-            {(['sprint', 'day'] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                role="radio"
-                aria-checked={snap === option}
-                onClick={() => changeSnap(option)}
-                className={cn(
-                  'h-6 rounded px-2.5 text-xs font-medium text-muted-foreground',
-                  snap === option && 'bg-background text-foreground shadow-xs',
-                )}
-              >
-                {option === 'sprint' ? 'Sprints' : 'Days'}
-              </button>
-            ))}
-          </div>
-        </div>
-        <Button variant="ghost" size="sm" disabled={!hasEarlier} onClick={() => setEarlier(earlier + 3)}>
-          <ChevronsLeft />
-          Earlier sprints
-        </Button>
-        {outside > 0 && (
-          <span className="text-xs text-muted-foreground">
-            {outside === 1 ? '1 planned item falls' : `${outside} planned items fall`} outside these sprints
-          </span>
-        )}
-        <div className="ml-auto flex items-center gap-1">
-          <MilestonePicker client={client} milestones={milestones} />
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!milestones.plan.data}
-            title={milestones.plan.data ? undefined : 'Pick a Delivery Plan to keep milestones in first'}
-            onClick={() => setMilestoneDialog({})}
-          >
-            <Plus />
-            Milestone
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Delivery plan"
+        actions={
+          <>
+            <MilestonePicker client={client} milestones={milestones} />
+            <Button
+              variant="outline"
+              disabled={!milestones.plan.data}
+              title={milestones.plan.data ? undefined : 'Pick a Delivery Plan to keep milestones in first'}
+              onClick={() => setMilestoneDialog({})}
+            >
+              <Plus />
+              Milestone
+            </Button>
+          </>
+        }
+        toolbar={
+          <>
+            <span className="mr-1 text-sm text-muted-foreground">Snap to</span>
+            <div className="flex h-8 rounded-lg bg-muted p-0.5" role="radiogroup" aria-label="Snap to">
+              {(['sprint', 'day'] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  role="radio"
+                  aria-checked={snap === option}
+                  onClick={() => changeSnap(option)}
+                  className={cn(
+                    'rounded-md px-3 text-sm font-medium text-muted-foreground',
+                    snap === option && 'bg-background text-foreground shadow-xs',
+                  )}
+                >
+                  {option === 'sprint' ? 'Sprints' : 'Days'}
+                </button>
+              ))}
+            </div>
+            {outside > 0 && (
+              <span className="ml-3 text-sm text-muted-foreground">
+                {outside === 1 ? '1 planned item falls' : `${outside} planned items fall`} outside these sprints
+              </span>
+            )}
+          </>
+        }
+      />
       <div
         className={cn(
           'flex min-h-0 flex-1 flex-col overflow-hidden border-t bg-background md:rounded-lg md:border md:shadow-sm',
@@ -546,7 +547,7 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
                 <div className="relative" style={{ width }}>
                   <div className="sticky top-0 z-30 border-b bg-background">
                     <div className="flex">
-                      {sprints.map((sprint) => {
+                      {sprints.map((sprint, index) => {
                         const current = sprint.start <= today && today <= sprint.end
                         const upcoming = !sprint.iteration
                         return (
@@ -560,6 +561,18 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
                             style={{ width: columnWidth }}
                           >
                             <div className="flex items-center gap-2">
+                              {index === 0 && hasEarlier && (
+                                <Button
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  className="-ml-1.5 text-muted-foreground"
+                                  aria-label="Show three earlier sprints"
+                                  title="Show three earlier sprints"
+                                  onClick={() => setEarlier(earlier + 3)}
+                                >
+                                  <ChevronsLeft />
+                                </Button>
+                              )}
                               <span className={cn('truncate text-base font-semibold', current && 'text-primary', upcoming && 'text-muted-foreground')}>
                                 {sprint.name}
                               </span>

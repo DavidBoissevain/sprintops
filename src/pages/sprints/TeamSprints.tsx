@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { cn } from '@/lib/utils'
 import type { AzureDevOpsClient } from '../../lib/azure-devops.ts'
 import { formatRange, type Day } from '../../lib/sprint-dates.ts'
-import { EarlierRow, Incomplete } from './ProjectSprints.tsx'
+import { EarlierRow } from './ProjectSprints.tsx'
 import type { SprintsData } from './sprints-api.ts'
 import { isCurrent, isPast, teamOrder, tickChanges, type SprintRow } from './sprints-logic.ts'
 import { useTeamAssign } from './use-team-assign.ts'
@@ -57,13 +57,6 @@ export function TeamSprints({ client, data, rows, today, folded, showEarlier, on
 
   return (
     <>
-      <div className="flex h-12 shrink-0 items-center gap-3 px-3">
-        <Incomplete teams={data.incomplete} />
-        <span className="ml-auto text-xs text-muted-foreground">
-          <kbd className="mr-1 rounded border border-b-2 px-1 font-sans">⇧ Shift</kbd>
-          click to tick a range
-        </span>
-      </div>
       <div ref={scroller} className="min-h-0 flex-1 overflow-auto border-t bg-background md:rounded-lg md:border md:shadow-sm">
         <table className="min-w-full border-separate border-spacing-0 text-sm">
           <thead className="sticky top-0 z-20">

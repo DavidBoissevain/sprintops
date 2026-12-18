@@ -18,6 +18,7 @@ import { loadColumnSettings, saveColumnSettings, type ColumnSettings } from './p
 import { emptyFilter } from './pages/backlog/filter/backlog-filter.ts'
 import type { BacklogItem, BacklogNode } from './pages/backlog/backlog-tree.ts'
 import { Backlog } from './pages/backlog/Backlog.tsx'
+import { PageHeader } from './components/layout/PageHeader.tsx'
 import { BacklogColumnsMenu } from './pages/backlog/table/BacklogColumnsMenu.tsx'
 import { BacklogFilterBar, BacklogFilterToggle } from './pages/backlog/filter/BacklogFilterBar.tsx'
 import { ItemDialog } from './pages/backlog/item-dialog/ItemDialog.tsx'
@@ -209,13 +210,10 @@ export default function App() {
             />
             <SidebarInset className="min-h-0 min-w-0 bg-transparent md:peer-data-[variant=inset]:mt-0 md:peer-data-[variant=inset]:mr-6 md:peer-data-[variant=inset]:shadow-none">
               {page === 'sprints' ? (
-                <>
-                  <h1 className="sr-only">Sprints</h1>
-                  <Sprints key={client.teamKey.join('/')} client={client} />
-                </>
+                <Sprints key={client.teamKey.join('/')} client={client} />
               ) : page === 'plan' ? (
                 <>
-                  <h1 className="sr-only">Delivery plan</h1>
+                  {!(backlog.data && iterations.data) && <PageHeader title="Delivery plan" />}
                   {(backlog.isPending || iterations.isPending) && <p className="p-3 text-muted-foreground">Loading the plan…</p>}
                   {(backlog.isError || iterations.isError) && (
                     <p role="alert" className="p-3">
@@ -234,21 +232,25 @@ export default function App() {
                 </>
               ) : (
               <>
-              <h1 className="sr-only">Backlog</h1>
-              <div className="flex h-11 shrink-0 items-center gap-1 px-3">
-                {backlog.data && (
-                  <>
-                    {backlog.data.topType && (
-                      <Button className="mr-1" onClick={() => startNew(backlog.data.topType as string)}>
-                        <Plus />
-                        New {backlog.data.topType}
-                      </Button>
-                    )}
-                    <BacklogFilterToggle open={filtersOpen} filter={filter} onOpenChange={setFiltersOpen} />
-                    <BacklogColumnsMenu columns={backlog.data.columns} settings={columnSettings} onChange={changeColumns} />
-                  </>
-                )}
-              </div>
+              <PageHeader
+                title="Backlog"
+                actions={
+                  backlog.data?.topType && (
+                    <Button onClick={() => startNew(backlog.data.topType as string)}>
+                      <Plus />
+                      New {backlog.data.topType}
+                    </Button>
+                  )
+                }
+                toolbar={
+                  backlog.data && (
+                    <>
+                      <BacklogFilterToggle open={filtersOpen} filter={filter} onOpenChange={setFiltersOpen} />
+                      <BacklogColumnsMenu columns={backlog.data.columns} settings={columnSettings} onChange={changeColumns} />
+                    </>
+                  )
+                }
+              />
               <div className="flex min-h-0 flex-1 flex-col overflow-hidden border-t bg-background md:rounded-lg md:border md:shadow-sm">
                 {backlog.data && (
                   <BacklogFilterBar
