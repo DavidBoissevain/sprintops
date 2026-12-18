@@ -36,7 +36,7 @@ export function MilestonePicker({ client, milestones }: { client: MilestoneClien
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<Button variant="ghost" size="sm" />}>
+      <PopoverTrigger render={<Button variant="ghost" className="text-muted-foreground" />}>
         <Flag />
         Milestones
       </PopoverTrigger>

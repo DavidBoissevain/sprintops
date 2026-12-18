@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Plus } from 'lucide-react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { AzureDevOpsClient } from '../../lib/azure-devops.ts'
@@ -7,29 +7,39 @@ import type { Day } from '../../lib/sprint-dates.ts'
 import { DeleteSprintDialog } from './DeleteSprintDialog.tsx'
 import { EditSprintDialog } from './EditSprintDialog.tsx'
 import { NewSprintsDialog } from './NewSprintsDialog.tsx'
-import type { SprintsData } from './sprints-api.ts'
 import { deletable, folderOf, isCurrent, isPast, newSprintsDefaults, type SprintRow } from './sprints-logic.ts'
 import { SprintRowView } from './SprintRow.tsx'
 import { useSprintWrites } from './use-sprint-writes.ts'
 
 interface ProjectSprintsProps {
   client: AzureDevOpsClient
-  data: SprintsData
   rows: SprintRow[]
   today: Day
   folded: number
   showEarlier: boolean
   onShowEarlier: (show: boolean) => void
+  // Whether the New sprints dialog is open; its button is in the page header.
+  creating: boolean
+  onCreatingChange: (creating: boolean) => void
   // Opens Team sprints on this sprint.
   onAssign: (id: string) => void
 }
 
 // Every sprint of the project: make, rename, re-date and delete them (D77).
-export function ProjectSprints({ client, data, rows, today, folded, showEarlier, onShowEarlier, onAssign }: ProjectSprintsProps) {
+export function ProjectSprints({
+  client,
+  rows,
+  today,
+  folded,
+  showEarlier,
+  onShowEarlier,
+  creating,
+  onCreatingChange: setCreating,
+  onAssign,
+}: ProjectSprintsProps) {
   const [project, myTeam] = client.teamKey
   const writes = useSprintWrites(client, onAssign)
   const [editing, setEditing] = useState<SprintRow>()
-  const [creating, setCreating] = useState(false)
   // The sprints the delete dialog asks about, kept while it is open, and the past ones left out.
   const [deleting, setDeleting] = useState<{ rows: SprintRow[]; skipped: number }>()
   const shown = useMemo(() => (showEarlier ? rows : rows.slice(folded)), [rows, folded, showEarlier])
@@ -69,13 +79,6 @@ export function ProjectSprints({ client, data, rows, today, folded, showEarlier,
 
   return (
     <>
-      <div className="flex h-12 shrink-0 items-center gap-3 px-3">
-        <Button onClick={() => setCreating(true)} className="cursor-pointer">
-          <Plus />
-          New sprints
-        </Button>
-        <Incomplete teams={data.incomplete} />
-      </div>
       <div className="min-h-0 flex-1 overflow-auto border-t bg-background md:rounded-lg md:border md:shadow-sm">
         <table className="w-full table-fixed border-collapse text-sm">
           <colgroup>

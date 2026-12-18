@@ -1,9 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
+import { Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { PageHeader } from '@/components/layout/PageHeader'
+import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { AzureDevOpsClient } from '../../lib/azure-devops.ts'
 import { todayOf } from '../../lib/sprint-dates.ts'
-import { ProjectSprints } from './ProjectSprints.tsx'
+import { Incomplete, ProjectSprints } from './ProjectSprints.tsx'
 import { loadSprints, sprintsKey } from './sprints-api.ts'
 import { foldCount } from './sprints-logic.ts'
 import { TeamSprints } from './TeamSprints.tsx'
@@ -12,12 +15,13 @@ type Tab = 'project' | 'teams'
 
 // The project's sprints, in two tabs (D77): "Project sprints" makes, edits and
 // deletes them; "Team sprints" ticks which team uses which. It always opens on the
-// first tab.
+// first tab. The tabs sit in the page header's toolbar row (D79).
 export function Sprints({ client }: { client: AzureDevOpsClient }) {
   const today = todayOf()
   const data = useQuery({ queryKey: sprintsKey(client), queryFn: () => loadSprints(client) })
   const [tab, setTab] = useState<Tab>('project')
   const [showEarlier, setShowEarlier] = useState(false)
+  const [creating, setCreating] = useState(false)
   // The sprint Team sprints scrolls to and lights up, with a count so the same one can
   // be asked for twice.
   const [focus, setFocus] = useState<{ id: string; times: number }>()
@@ -36,16 +40,40 @@ export function Sprints({ client }: { client: AzureDevOpsClient }) {
 
   return (
     <Tabs value={tab} onValueChange={(value: Tab) => setTab(value)} className="min-h-0 flex-1 gap-0">
-      <TabsList variant="line" className="h-10 w-full justify-start gap-5 border-b px-3">
-        {[
-          ['project', 'Project sprints'],
-          ['teams', 'Team sprints'],
-        ].map(([value, label]) => (
-          <TabsTrigger key={value} value={value} className="flex-none cursor-pointer px-0.5 after:bg-primary">
-            {label}
-          </TabsTrigger>
-        ))}
-      </TabsList>
+      <PageHeader
+        title="Sprints"
+        toolbar={
+          <TabsList variant="line" className="gap-5 px-0">
+            {[
+              ['project', 'Project sprints'],
+              ['teams', 'Team sprints'],
+            ].map(([value, label]) => (
+              <TabsTrigger key={value} value={value} className="flex-none cursor-pointer px-0.5 after:bg-primary">
+                {label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        }
+        actions={
+          data.data && (
+            <div className="flex items-center gap-3">
+              <Incomplete teams={data.data.incomplete} />
+              {tab === 'teams' && (
+                <span className="text-xs text-muted-foreground">
+                  <kbd className="mr-1 rounded border border-b-2 px-1 font-sans">⇧ Shift</kbd>
+                  click to tick a range
+                </span>
+              )}
+              {tab === 'project' && (
+                <Button onClick={() => setCreating(true)}>
+                  <Plus />
+                  New sprints
+                </Button>
+              )}
+            </div>
+          )
+        }
+      />
       {data.isError && (
         <p role="alert" className="p-3">
           Could not load the project's sprints: {data.error.message}
@@ -55,7 +83,13 @@ export function Sprints({ client }: { client: AzureDevOpsClient }) {
       {data.data && (
         <>
           <TabsContent value="project" className="flex min-h-0 flex-col">
-            <ProjectSprints {...shared} data={data.data} client={client} onAssign={assign} />
+            <ProjectSprints
+              {...shared}
+              client={client}
+              creating={creating}
+              onCreatingChange={setCreating}
+              onAssign={assign}
+            />
           </TabsContent>
           <TabsContent value="teams" className="flex min-h-0 flex-col">
             <TeamSprints {...shared} data={data.data} client={client} focus={focus} />
