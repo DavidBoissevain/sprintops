@@ -235,7 +235,7 @@ export default function App() {
               ) : (
               <>
               <h1 className="sr-only">Backlog</h1>
-              <div className="flex h-11 shrink-0 items-center gap-1 px-3 md:px-0">
+              <div className="flex h-11 shrink-0 items-center gap-1 px-3">
                 {backlog.data && (
                   <>
                     {backlog.data.topType && (

@@ -36,7 +36,7 @@ export function Sprints({ client }: { client: AzureDevOpsClient }) {
 
   return (
     <Tabs value={tab} onValueChange={(value: Tab) => setTab(value)} className="min-h-0 flex-1 gap-0">
-      <TabsList variant="line" className="h-10 w-full justify-start gap-5 border-b px-3 md:px-0">
+      <TabsList variant="line" className="h-10 w-full justify-start gap-5 border-b px-3">
         {[
           ['project', 'Project sprints'],
           ['teams', 'Team sprints'],

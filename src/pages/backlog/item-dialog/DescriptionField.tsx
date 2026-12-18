@@ -1,7 +1,7 @@
 import { Component, lazy, Suspense, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { animateHeight } from './animate-height.ts'
+import { animateHeight } from '../../../lib/animate-height.ts'
 import { Empty, Failure, TextSkeleton } from './DialogParts.tsx'
 import { RichText } from './RichText.tsx'
 

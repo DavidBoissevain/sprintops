@@ -85,9 +85,9 @@ export function SprintRowView({ row, others, current, past, today, editing, busy
               Assign teams
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" className="cursor-pointer" onClick={onDelete}>
+            <DropdownMenuItem variant="destructive" className="cursor-pointer" disabled={past} onClick={onDelete}>
               <Trash2 />
-              Delete sprint…
+              {past ? "Past sprints can't be deleted" : 'Delete sprint…'}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
