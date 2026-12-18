@@ -6,7 +6,8 @@ import { startDateField, targetDateField } from '../backlog/backlog-api.ts'
 import type { BacklogNode } from '../backlog/backlog-tree.ts'
 import { applyEdit } from '../backlog/edit/item-edits.ts'
 import { datesPatch } from './plan-dates.ts'
-import { isoOf, type Span } from './plan-layout.ts'
+import { isoOf } from '../../lib/sprint-dates.ts'
+import type { Span } from './plan-layout.ts'
 
 const mutationKey = ['plan-dates']
 

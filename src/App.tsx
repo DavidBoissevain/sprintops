@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Button } from '@/components/ui/button'
@@ -31,14 +31,16 @@ import { SignIn } from './pages/sign-in/SignIn.tsx'
 import { loadHome } from './pages/home/home-api.ts'
 import { Home } from './pages/home/Home.tsx'
 import { Plan } from './pages/plan/Plan.tsx'
+import { sprintsKey } from './pages/sprints/sprints-api.ts'
+import { Sprints } from './pages/sprints/Sprints.tsx'
 
 const tokens = new PatTokenProvider()
 const noIterations: Iteration[] = []
 const homeStaleTime = 60 * 60 * 1000
 
 // No router (D17): the app starts on the backlog, and the logo opens the home page (D64).
-// The sidebar switches between the backlog and the delivery plan.
-type Page = 'home' | 'backlog' | 'plan'
+// The sidebar switches between the backlog, the delivery plan and the sprints.
+type Page = 'home' | 'backlog' | 'plan' | 'sprints'
 
 export default function App() {
   const queryClient = useQueryClient()
@@ -61,6 +63,7 @@ export default function App() {
   const [columnSettings, setColumnSettings] = useState(loadColumnSettings)
   const scrollContainer = useRef<HTMLDivElement>(null)
   const client = useMemo(() => createClient(tokens, { organization: connection.organization, ...team }), [team])
+  const sprintsFetching = useIsFetching({ queryKey: sprintsKey(client) })
   // Ctrl+Z undoes deletes, right-click edits and moves, for this team and visit (D62).
   const undo = useUndo(runUndo)
   const moveItem = useMoveItem(client, undo)
@@ -118,6 +121,11 @@ export default function App() {
       label: 'Refresh plan',
       fetching: backlog.isFetching || iterations.isFetching,
       run: () => Promise.all([backlog.refetch(), iterations.refetch(), queryClient.invalidateQueries({ queryKey: ['plan-milestones'] })]),
+    },
+    sprints: {
+      label: 'Refresh sprints',
+      fetching: iterations.isFetching || sprintsFetching > 0,
+      run: () => Promise.all([iterations.refetch(), queryClient.invalidateQueries({ queryKey: sprintsKey(client) })]),
     },
   }[page]
 
@@ -200,7 +208,12 @@ export default function App() {
               onWidthChange={changeSidebarWidth}
             />
             <SidebarInset className="min-h-0 min-w-0 bg-transparent md:peer-data-[variant=inset]:mt-0 md:peer-data-[variant=inset]:mr-6 md:peer-data-[variant=inset]:shadow-none">
-              {page === 'plan' ? (
+              {page === 'sprints' ? (
+                <>
+                  <h1 className="sr-only">Sprints</h1>
+                  <Sprints key={client.teamKey.join('/')} client={client} />
+                </>
+              ) : page === 'plan' ? (
                 <>
                   <h1 className="sr-only">Delivery plan</h1>
                   {(backlog.isPending || iterations.isPending) && <p className="p-3 text-muted-foreground">Loading the plan…</p>}

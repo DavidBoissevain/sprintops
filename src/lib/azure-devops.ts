@@ -90,7 +90,8 @@ export function createClient(tokens: TokenProvider, connection: Connection) {
   const organization = `https://dev.azure.com/${encodeURIComponent(connection.organization)}`
   const identities = `https://vssps.dev.azure.com/${encodeURIComponent(connection.organization)}`
   const project = `${organization}/${encodeURIComponent(connection.project)}`
-  const team = `${project}/${encodeURIComponent(connection.team)}`
+  const teamUrl = (name: string) => `${project}/${encodeURIComponent(name)}`
+  const team = teamUrl(connection.team)
 
   async function send(url: string, init: RequestInit = {}) {
     const authorization = await tokens.getAuthorization()
@@ -195,14 +196,35 @@ export function createClient(tokens: TokenProvider, connection: Connection) {
     // Markers sent here are dropped: they are only saved by an update.
     createPlan: (plan: PlanCreate) => post<Plan>(`${project}/_apis/work/plans`, plan),
     // An iteration node with its children, by its path under the project's iteration
-    // root ("" for the root itself).
-    iterationNode: (path: string) =>
-      request<IterationNode>(`${project}/_apis/wit/classificationnodes/Iterations${nodePath(path)}?$depth=1&${apiVersion}`),
+    // root ("" for the root itself), `depth` levels down.
+    iterationNode: (path: string, depth = 1) =>
+      request<IterationNode>(`${project}/_apis/wit/classificationnodes/Iterations${nodePath(path)}?$depth=${depth}&${apiVersion}`),
     // Names are unique among siblings regardless of case.
     createIteration: (parentPath: string, node: IterationNodeCreate) =>
       post<IterationNode>(`${project}/_apis/wit/classificationnodes/Iterations${nodePath(parentPath)}`, node),
-    // `id` is the node's `identifier`.
-    addTeamIteration: (id: string) => post<Iteration>(`${team}/_apis/work/teamsettings/iterations`, { id }),
+    // Name and dates go together: a node updated with only a name loses its dates
+    // (checked 2026-12-18). A new name renames the sprint for every team and item.
+    updateIteration: (path: string, node: IterationNodeCreate) =>
+      write<IterationNode>('PATCH', `${project}/_apis/wit/classificationnodes/Iterations${nodePath(path)}`, node, 'application/json'),
+    // Deletes the node for every team; its work items move to node `reclassifyId`,
+    // which may be the root (checked 2026-12-18).
+    deleteIteration: async (path: string, reclassifyId: number) => {
+      await send(`${project}/_apis/wit/classificationnodes/Iterations${nodePath(path)}?$reclassifyId=${reclassifyId}&${apiVersion}`, { method: 'DELETE' })
+    },
+    // `id` is the node's `identifier`. Another team of the project can be named; a
+    // PAT that can edit its settings may change them (checked 2026-12-18).
+    addTeamIteration: (id: string, teamName = connection.team) =>
+      post<Iteration>(`${teamUrl(teamName)}/_apis/work/teamsettings/iterations`, { id }),
+    // The sprint stays in the project, with its items; only that team stops using it.
+    removeTeamIteration: async (id: string, teamName = connection.team) => {
+      await send(`${teamUrl(teamName)}/_apis/work/teamsettings/iterations/${encodeURIComponent(id)}?${apiVersion}`, { method: 'DELETE' })
+    },
+    // A team of this project's sprints, to show which team uses which sprint.
+    teamIterations: (teamName: string) => get<{ value: Iteration[] }>(`${teamUrl(teamName)}/_apis/work/teamsettings/iterations`),
+    // The teams of this project.
+    teams: () => request<{ value: Team[] }>(`${organization}/_apis/projects/${encodeURIComponent(connection.project)}/teams?$top=500&${apiVersion}`),
+    // A flat WIQL query over the project, for the ids it finds.
+    queryIds: (query: string) => post<{ workItems: { id: number }[] }>(`${project}/_apis/wit/wiql`, { query }),
     attachment: async (url: string) => {
       if (!isAttachmentUrl(url, connection.organization)) {
         throw new AzureDevOpsError(403, 'Not an Azure DevOps attachment')
@@ -354,6 +376,7 @@ export interface IterationNode {
   name: string
   path: string
   attributes?: { startDate?: string; finishDate?: string }
+  hasChildren?: boolean
   children?: IterationNode[]
 }
 

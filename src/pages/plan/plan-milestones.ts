@@ -1,5 +1,5 @@
 import type { Plan, PlanCreate, PlanMarker, PlanSummary, PlanUpdate } from '../../lib/azure-devops.ts'
-import { dayOf, isoOf, type Day } from './plan-layout.ts'
+import { dayOf, isoOf, type Day } from '../../lib/sprint-dates.ts'
 
 // Azure DevOps refuses a marker label of 50 characters or more (checked 2026-12-14).
 export const milestoneLabelMax = 49

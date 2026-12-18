@@ -1,4 +1,4 @@
-import { ChartGantt } from 'lucide-react'
+import { CalendarRange, ChartGantt } from 'lucide-react'
 import {
   Sidebar,
   SidebarContent,
@@ -13,7 +13,7 @@ import { BacklogIcon } from './BacklogIcon.tsx'
 import { SidebarResizeRail } from './SidebarResizeRail.tsx'
 import { TeamSwitcher } from './TeamSwitcher.tsx'
 
-export type SidebarPage = 'backlog' | 'plan'
+export type SidebarPage = 'backlog' | 'plan' | 'sprints'
 
 interface AppSidebarProps {
   client: TeamsClient
@@ -49,6 +49,12 @@ export function AppSidebar({ client, team, page, onNavigate, onTeamChange, width
               <SidebarMenuButton isActive={page === 'plan'} tooltip="Delivery plan" onClick={() => onNavigate('plan')}>
                 <ChartGantt />
                 <span>Delivery plan</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton isActive={page === 'sprints'} tooltip="Sprints" onClick={() => onNavigate('sprints')}>
+                <CalendarRange />
+                <span>Sprints</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>

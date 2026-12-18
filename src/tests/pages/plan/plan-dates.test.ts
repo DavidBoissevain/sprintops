@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { BacklogNode } from '../../../pages/backlog/backlog-tree.ts'
 import { datesPatch, spanOf } from '../../../pages/plan/plan-dates.ts'
-import { dayOf } from '../../../pages/plan/plan-layout.ts'
+import { dayOf } from '../../../lib/sprint-dates.ts'
 
 const START = 'Microsoft.VSTS.Scheduling.StartDate'
 const TARGET = 'Microsoft.VSTS.Scheduling.TargetDate'

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Plan } from '../../../lib/azure-devops.ts'
-import { dayOf } from '../../../pages/plan/plan-layout.ts'
+import { dayOf } from '../../../lib/sprint-dates.ts'
 import {
   defaultMilestonePlan,
   includesTeam,
