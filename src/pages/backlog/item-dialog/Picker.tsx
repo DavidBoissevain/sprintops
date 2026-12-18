@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { cn } from '@/lib/utils'
 import { editableValue } from './inline-edit.ts'
 
 export interface PickerOption {
@@ -25,6 +26,9 @@ export function Picker({
   searchable = true,
   options,
   empty,
+  triggerClassName = editableValue,
+  triggerLabel,
+  contentClassName = 'w-(--anchor-width)',
   children,
 }: {
   label: string
@@ -32,6 +36,12 @@ export function Picker({
   searchable?: boolean
   options: PickerOption[]
   empty: string
+  // The value's look; a card on the taskboard uses a smaller one than the dialog.
+  triggerClassName?: string
+  // For a value shown only as an icon.
+  triggerLabel?: string
+  // The list's width; by default as wide as the value it opens from.
+  contentClassName?: string
   children: ReactNode
 }) {
   const [open, setOpen] = useState(false)
@@ -44,12 +54,12 @@ export function Picker({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger disabled={!editable} render={<button type="button" className={editableValue} />}>
+      <PopoverTrigger disabled={!editable} render={<button type="button" aria-label={triggerLabel} className={triggerClassName} />}>
         {children}
       </PopoverTrigger>
       {/* Without a search field the list takes the focus, for the arrow keys.
-          As wide as the value it opens from, so it lines up with the column. */}
-      <PopoverContent align="start" initialFocus={searchable ? true : list} className="w-(--anchor-width) gap-0 p-0">
+          In the dialog as wide as the value it opens from, so it lines up with the column. */}
+      <PopoverContent align="start" initialFocus={searchable ? true : list} className={cn('gap-0 p-0', contentClassName)}>
         <Command defaultValue={options.find((option) => option.checked)?.id}>
           {searchable && <CommandInput placeholder={`Find ${label}…`} aria-label={`Find ${label}`} />}
           {/* Positioned, so the options' offsetTop is measured from the list. */}

@@ -41,8 +41,12 @@ export function useEditItem(client: Pick<AzureDevOpsClient, 'updateWorkItem' | '
     },
     onSettled: () => {
       if (queryClient.isMutating({ mutationKey }) > 1) return undefined
-      // Every team's backlog, since the item can show in another team too.
-      return Promise.all([queryClient.invalidateQueries({ queryKey: itemKey }), queryClient.invalidateQueries({ queryKey: ['backlog'] })])
+      // Every team's backlog and taskboard, since the item can show in another team too.
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: itemKey }),
+        queryClient.invalidateQueries({ queryKey: ['backlog'] }),
+        queryClient.invalidateQueries({ queryKey: ['taskboard'] }),
+      ])
     },
   })
 }

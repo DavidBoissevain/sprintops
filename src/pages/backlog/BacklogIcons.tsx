@@ -44,6 +44,28 @@ const typeIcons: Record<string, { glyph: ReactNode; color: string }> = {
       />
     ),
   },
+  Task: {
+    color: 'text-status-active!',
+    glyph: (
+      <path
+        d="M4.9 8.3 7 10.4l4.1-4.6"
+        fill="none"
+        className="stroke-current"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    ),
+  },
+  Bug: {
+    color: 'text-destructive!',
+    glyph: (
+      <g className="stroke-current" strokeLinecap="round">
+        <ellipse cx="8" cy="9" rx="2.3" ry="2.9" className="fill-current" strokeWidth=".6" />
+        <path d="M6.6 5.6 5.4 4.4M9.4 5.6l1.2-1.2M5.7 8.6H4.2M10.3 8.6h1.5M5.9 10.9l-1.2.9M10.1 10.9l1.2.9" fill="none" strokeWidth="1.1" />
+      </g>
+    ),
+  },
 }
 
 const fallbackIcon = {
@@ -59,6 +81,23 @@ export function TypeIcon({ type }: { type: string }) {
       <rect width="16" height="16" rx="4.5" className="fill-current" fillOpacity=".18" />
       {glyph}
     </svg>
+  )
+}
+
+// The same colours as a background, for a type stripe on a card.
+const typeBackgrounds: Record<string, string> = {
+  Epic: 'bg-level-epic',
+  Feature: 'bg-level-feature',
+  'Product Backlog Item': 'bg-level-item',
+  Task: 'bg-status-active',
+  Bug: 'bg-destructive',
+}
+
+// A straight stripe in the type's colour, laid over the left border of a
+// positioned card with a small radius.
+export function TypeStripe({ type }: { type: string }) {
+  return (
+    <span aria-hidden className={cn('absolute -inset-y-px -left-px w-[3px] rounded-l-sm', typeBackgrounds[type] ?? 'bg-muted-foreground')} />
   )
 }
 

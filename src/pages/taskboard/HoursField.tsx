@@ -1,0 +1,75 @@
+import { useState, type ReactNode } from 'react'
+import { Input } from '@/components/ui/input'
+import { cn } from '@/lib/utils'
+import { parseEffort } from '../backlog/edit/item-edits.ts'
+import { useInlineEdit, useSavedValue } from '../backlog/item-dialog/inline-edit.ts'
+import { cardValue } from './CardPickers.tsx'
+
+const invalidHint = 'Enter a number of 0 or more'
+
+// A number on a card, such as a task's remaining work or an item's effort, that
+// turns into a small input on click. Enter saves, Escape leaves it as it was, and
+// empty clears it.
+export function HoursField({
+  value: loaded,
+  label,
+  shown,
+  className,
+  onSave,
+}: {
+  value?: number
+  // What the number is, for screen readers and the tooltip.
+  label: string
+  // How the number shows on the card; gets undefined when it is empty.
+  shown: (value: number | undefined) => ReactNode
+  className?: string
+  onSave: (value: number | undefined) => void
+}) {
+  const [value, showSaved] = useSavedValue(loaded)
+  const [invalid, setInvalid] = useState(false)
+  const edit = useInlineEdit((draft) => {
+    const parsed = parseEffort(draft)
+    if (!parsed) {
+      setInvalid(true)
+      return false
+    }
+    setInvalid(false)
+    if (parsed.value !== value) {
+      showSaved(parsed.value)
+      onSave(parsed.value)
+    }
+  })
+
+  if (edit.draft === undefined) {
+    return (
+      <button type="button" title={label} onClick={() => edit.start(value?.toString() ?? '')} className={cn(cardValue, 'tabular-nums', className)}>
+        {shown(value)}
+      </button>
+    )
+  }
+
+  return (
+    <Input
+      autoFocus
+      aria-label={label}
+      title={invalid ? invalidHint : label}
+      inputMode="decimal"
+      aria-invalid={invalid}
+      value={edit.draft}
+      onChange={(event) => edit.setDraft(event.target.value)}
+      onFocus={(event) => event.target.select()}
+      onBlur={() => {
+        // Leaving an invalid number puts the old one back.
+        if (!parseEffort(edit.draft ?? '')) {
+          setInvalid(false)
+          edit.finish(false)
+        } else edit.finish(true)
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') setInvalid(false)
+        edit.onKeyDown(event)
+      }}
+      className="-my-px h-5 w-14 shrink-0 rounded-md border-0 bg-muted px-1 text-xs tabular-nums md:text-xs dark:bg-muted"
+    />
+  )
+}

@@ -111,6 +111,15 @@ describe('peopleFromBacklog', () => {
   it('skips values that are not identities', () => {
     expect(peopleFromBacklog([node(1, { 'System.AssignedTo': 'Jansen, Anna' })])).toEqual([])
   })
+
+  it('adds extra people once each, among the others by first name', () => {
+    const cas = { displayName: 'Dijk, Cas', uniqueName: 'cas.dijk@example.com' }
+    expect(peopleFromBacklog([node(1, { 'System.AssignedTo': bram })], undefined, [cas, { ...bram, uniqueName: 'BRAM.BAKKER@example.com' }, anna])).toEqual([
+      anna,
+      bram,
+      cas,
+    ])
+  })
 })
 
 describe('iterationOptions', () => {

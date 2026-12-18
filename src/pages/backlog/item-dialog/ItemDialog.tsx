@@ -33,7 +33,7 @@ import { DescriptionField } from './DescriptionField.tsx'
 import { dialogFrame, Empty, Failure, Property, TextSkeleton } from './DialogParts.tsx'
 import { Discussion } from './Discussion.tsx'
 import { EffortField } from './EffortField.tsx'
-import { iterationLabel, type ItemClient } from './item-details.ts'
+import { iterationLabel, type ItemClient, type Person } from './item-details.ts'
 import { Picker, type PickerOption } from './Picker.tsx'
 import { TitleField } from './TitleField.tsx'
 import { useEditItem } from './use-edit-item.ts'
@@ -44,13 +44,17 @@ const isGone = (error: Error | null) => error instanceof AzureDevOpsError && err
 interface ItemDialogProps {
   item: BacklogItem
   client: ItemClient
+  // The number field under State and Assignee: the effort, or a task's remaining work.
   effortField: string
+  effortLabel?: string
   // The team's backlog, for the people who can be assigned.
   tree: BacklogNode[]
+  // More people who can be assigned, such as those on the taskboard's tasks.
+  extraPeople?: Person[]
   onClose: () => void
 }
 
-export function ItemDialog({ item, client, effortField, tree, onClose }: ItemDialogProps) {
+export function ItemDialog({ item, client, effortField, effortLabel = 'Effort', tree, extraPeople, onClose }: ItemDialogProps) {
   const { details, comments, iterations, states } = useItemDetails(client, item.id, item.type, effortField)
   const edit = useEditItem(client, item.id)
   const save = (field: string, value: ItemEdit['value']) => edit.mutate({ field, value })
@@ -63,7 +67,7 @@ export function ItemDialog({ item, client, effortField, tree, onClose }: ItemDia
   const editable = details.data !== undefined && !isGone(details.error)
 
   const currentAssignee = details.data?.assignee
-  const people = useMemo(() => peopleFromBacklog(tree, currentAssignee), [tree, currentAssignee])
+  const people = useMemo(() => peopleFromBacklog(tree, currentAssignee, extraPeople), [tree, currentAssignee, extraPeople])
   const sprints = details.data && iterationOptions(iterations.data ?? [], details.data.iterationPath)
 
   const stateOptions: PickerOption[] = (states.data ?? []).map(({ name }) => ({
@@ -194,9 +198,9 @@ export function ItemDialog({ item, client, effortField, tree, onClose }: ItemDia
                 )}
               </Picker>
             </Property>
-            <Property label="Effort">
+            <Property label={effortLabel}>
               {details.data ? (
-                <EffortField effort={details.data.effort} editable={editable} onSave={(effort) => save(effortField, effort)} />
+                <EffortField effort={details.data.effort} editable={editable} label={effortLabel} onSave={(effort) => save(effortField, effort)} />
               ) : (
                 details.isPending && <Skeleton className="h-3.5 w-8" />
               )}

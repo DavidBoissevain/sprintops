@@ -9,6 +9,7 @@ export const sidebarWidths = {
 }
 
 const storageKey = 'sprintops.sidebar-width'
+const openKey = 'sprintops.sidebar-open'
 
 export const clampDragWidth = (width: number) =>
   Math.min(sidebarWidths.max, Math.max(sidebarWidths.rail, width))
@@ -35,5 +36,22 @@ export function saveSidebarWidth(width: number) {
     localStorage.setItem(storageKey, String(width))
   } catch {
     // Storage is unavailable, so the width lasts until the page reloads.
+  }
+}
+
+// Whether the sidebar is expanded or collapsed to its icon rail; it starts expanded.
+export function loadSidebarOpen() {
+  try {
+    return localStorage.getItem(openKey) !== 'false'
+  } catch {
+    return true
+  }
+}
+
+export function saveSidebarOpen(open: boolean) {
+  try {
+    localStorage.setItem(openKey, String(open))
+  } catch {
+    // Storage is unavailable, so the state lasts until the page reloads.
   }
 }

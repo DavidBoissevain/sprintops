@@ -41,9 +41,10 @@ export function parseEffort(text: string): { value: number | undefined } | undef
 // Setting Removed stays a DevOps action. Deleting is in the right-click menu (D61).
 export const editableStates = (states: WorkItemTypeState[]) => states.filter((state) => state.category !== 'Removed')
 
-// The people on the team's work, from the identities the backlog already loaded.
-// The PAT can't look people up, so this is the only list there is.
-export function peopleFromBacklog(tree: BacklogNode[], current?: Person) {
+// The people on the team's work, from the identities the backlog already loaded,
+// plus `extra`, such as the people on the taskboard's tasks. The PAT can't look
+// people up, so this is the only list there is.
+export function peopleFromBacklog(tree: BacklogNode[], current?: Person, extra: Person[] = []) {
   const people = new Map<string, Person>()
   const add = (person: unknown) => {
     if (isPerson(person) && !people.has(person.uniqueName.toLowerCase())) {
@@ -60,6 +61,7 @@ export function peopleFromBacklog(tree: BacklogNode[], current?: Person) {
     }
   }
   visit(tree)
+  extra.forEach(add)
 
   // Sorted by first name, as the names are shown.
   return [...people.values()].sort((a, b) =>
