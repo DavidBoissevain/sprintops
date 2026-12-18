@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>SprintWorks · Sprints: project and team tabs</title>
+<link rel="stylesheet" href="../node_modules/@fontsource-variable/inter/index.css">
+<style>
+:root {
+  --bg: #ffffff; --fg: #1b1c21; --popover: #ffffff;
+  --primary: #5259d6; --primary-fg: #ffffff;
+  --muted: #eeeef1; --muted-fg: #6b6e78; --accent: #f1f1f4;
+  --border: rgb(27 28 33 / 9%); --input: rgb(27 28 33 / 16%);
+  --radius: 0.5rem; --sidebar: #f4f4f6;
+  --warn: #c98a00; --danger: #d23b3b;
+  --shadow: 0 6px 24px rgb(0 0 0 / 8%), 0 1px 3px rgb(0 0 0 / 6%);
+  --overlay: rgb(0 0 0 / 28%);
+}
+.dark {
+  --bg: #17181c; --fg: #e6e7eb; --popover: #1d1e23;
+  --primary: #6c72e8; --primary-fg: #ffffff;
+  --muted: #26272d; --muted-fg: #8e919b; --accent: #212228;
+  --border: rgb(255 255 255 / 7%); --input: rgb(255 255 255 / 16%);
+  --sidebar: #101114;
+  --warn: #e8b339; --danger: #f06a6a;
+  --shadow: 0 6px 24px rgb(0 0 0 / 40%), 0 1px 3px rgb(0 0 0 / 30%);
+  --overlay: rgb(0 0 0 / 55%);
+}
+* { box-sizing: border-box; }
+html { font-size: 110%; font-family: 'Inter Variable', Inter, ui-sans-serif, system-ui, sans-serif; color-scheme: light; }
+html.dark { color-scheme: dark; }
+body { margin: 0; background: var(--sidebar); color: var(--fg); font-size: .8125rem; letter-spacing: -.006em; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+.i { width: 1rem; height: 1rem; flex-shrink: 0; }
+.i.sm { width: .875rem; height: .875rem; }
+.muted { color: var(--muted-fg); }
+.num { font-variant-numeric: tabular-nums; }
+
+/* Page around the mockup */
+.top { position: sticky; top: 0; z-index: 40; background: color-mix(in srgb, var(--sidebar) 90%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+.top-inner { max-width: 1160px; margin: 0 auto; padding: .625rem 1.5rem; display: flex; align-items: center; gap: 1.25rem; }
+.top h1 { font-size: .9375rem; margin: 0; font-weight: 600; }
+.eyebrow { font-size: .6875rem; color: var(--muted-fg); }
+.top .sp { flex: 1; }
+main { max-width: 1160px; margin: 0 auto; padding: 1.5rem 1.5rem 8rem; }
+.lede { max-width: 52rem; line-height: 1.6; margin: 0 0 1.25rem; }
+.lede b { font-weight: 600; }
+h2.sec { font-size: 1.0625rem; font-weight: 600; margin: 2.5rem 0 .375rem; }
+.questions { margin: .5rem 0 0; padding-left: 1.25rem; line-height: 1.6; max-width: 54rem; }
+.questions li { margin-bottom: .5rem; }
+.questions b { font-weight: 600; }
+
+/* Buttons and fields */
+.btn { display: inline-flex; align-items: center; gap: .375rem; height: 1.75rem; padding: 0 .625rem; border-radius: calc(var(--radius) * .8); font-weight: 500; white-space: nowrap; }
+.btn.ghost:hover { background: var(--accent); }
+.btn.icon { width: 1.75rem; padding: 0; justify-content: center; }
+.btn.outline { border: 1px solid var(--input); background: var(--bg); }
+.btn.outline:hover { background: var(--accent); }
+.btn.primary { background: var(--primary); color: var(--primary-fg); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.danger-fill { background: var(--danger); color: #fff; }
+.btn.sm { height: 1.5rem; padding: 0 .5rem; font-size: .75rem; }
+.f { height: 1.75rem; border: 1px solid var(--input); border-radius: calc(var(--radius) * .8); background: var(--bg); color: var(--fg); padding: 0 .5rem; font: inherit; min-width: 0; }
+.f:focus { outline: 2px solid color-mix(in srgb, var(--primary) 45%, transparent); outline-offset: 0; border-color: var(--primary); }
+.f.w-num { width: 4rem; }
+.f.w-date { width: 8.5rem; }
+.badge { display: inline-flex; align-items: center; height: 1.125rem; padding: 0 .45rem; border-radius: 99px; font-size: .6875rem; font-weight: 500; white-space: nowrap; }
+.badge.cur { background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary); }
+.badge.team { background: var(--muted); color: var(--muted-fg); }
+.warn { display: flex; gap: .5rem; align-items: flex-start; padding: .5rem .75rem; border-radius: calc(var(--radius) * .8); background: color-mix(in srgb, var(--warn) 13%, transparent); line-height: 1.45; }
+.warn .i { color: var(--warn); margin-top: .0625rem; }
+
+/* App slice */
+.stage { position: relative; height: 640px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.app { display: flex; height: 100%; }
+.sb { width: 11.5rem; flex-shrink: 0; background: var(--sidebar); border-right: 1px solid var(--border); padding: .625rem .5rem; display: flex; flex-direction: column; gap: 1px; }
+.sb-team { display: flex; align-items: center; gap: .5rem; padding: .25rem .5rem .75rem; font-weight: 600; }
+.sb-team .tile { width: 1.375rem; height: 1.375rem; border-radius: 6px; background: var(--primary); color: var(--primary-fg); display: grid; place-items: center; font-size: .625rem; }
+.sb-item { display: flex; align-items: center; gap: .5rem; height: 1.875rem; padding: 0 .5rem; border-radius: calc(var(--radius) * .8); color: var(--muted-fg); }
+.sb-item.on { background: color-mix(in srgb, var(--fg) 7%, transparent); color: var(--fg); font-weight: 500; }
+.pg { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pg-body { flex: 1; min-height: 0; overflow: auto; }
+
+/* Tabs */
+.tabs { display: flex; gap: 1.75rem; padding: 0 1.25rem; border-bottom: 1px solid var(--border); height: 2.875rem; flex-shrink: 0; }
+.tab { position: relative; display: flex; align-items: center; color: var(--muted-fg); font-weight: 500; font-size: .875rem; padding: 0 .125rem; }
+.tab:hover { color: var(--fg); }
+.tab.on { color: var(--fg); }
+.tab.on::after { content: ''; position: absolute; left: -.25rem; right: -.25rem; bottom: -1px; height: 2px; border-radius: 2px 2px 0 0; background: var(--primary); }
+
+/* Toolbar */
+.tb { display: flex; align-items: center; gap: .625rem; padding: .625rem 1.25rem; flex-shrink: 0; }
+.tb .sp { flex: 1; }
+.kbd { display: inline-flex; align-items: center; height: 1.125rem; padding: 0 .3rem; border: 1px solid var(--input); border-bottom-width: 2px; border-radius: 4px; font-size: .6875rem; color: var(--muted-fg); margin-right: .25rem; }
+
+/* Tables */
+table { border-collapse: separate; border-spacing: 0; }
+th { height: 2.25rem; font-weight: 500; color: var(--muted-fg); text-align: left; padding: 0 .5rem; border-bottom: 1px solid var(--border); border-top: 1px solid var(--border); font-size: .75rem; position: sticky; top: 0; background: var(--bg); z-index: 3; }
+td { height: 2.375rem; padding: 0 .5rem; border-bottom: 1px solid var(--border); white-space: nowrap; background: var(--bg); }
+th:first-child, td:first-child { padding-left: 1.25rem; }
+tr:hover td { background: var(--accent); }
+tr.past td { color: var(--muted-fg); }
+tr.cur td { background: color-mix(in srgb, var(--primary) 5%, var(--bg)); }
+tr.cur:hover td { background: color-mix(in srgb, var(--primary) 8%, var(--bg)); }
+tr.flash td { animation: flash 1.6s ease-out; }
+@keyframes flash { 0%, 30% { background: color-mix(in srgb, var(--primary) 18%, var(--bg)); } }
+tr.fold td { color: var(--muted-fg); }
+tr.editing td, tr.editing:hover td { background: color-mix(in srgb, var(--primary) 7%, var(--bg)); }
+.cell-btn { border-radius: 4px; padding: .125rem .25rem; margin-left: -.25rem; }
+.cell-btn:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); }
+.strong { font-weight: 500; }
+.edit-strip td { height: auto; padding-top: .25rem; padding-bottom: .625rem; }
+.row-flex { display: flex; align-items: center; gap: .5rem; }
+
+/* Project tab */
+table.proj { width: 100%; table-layout: fixed; }
+.teams-cell { display: flex; gap: .25rem; flex-wrap: nowrap; overflow: hidden; border-radius: 6px; padding: .25rem; margin-left: -.25rem; width: fit-content; max-width: 100%; }
+.teams-cell:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); }
+.none { color: var(--muted-fg); opacity: .6; }
+
+/* Teams tab: matrix */
+table.mx { min-width: 100%; }
+.mx th.tcol, .mx td.tcol { width: 8rem; min-width: 8rem; text-align: center; padding: 0; }
+.mx th.tcol { height: 3.125rem; vertical-align: middle; }
+.mx .tn { color: var(--fg); font-weight: 500; font-size: .8125rem; }
+.mx .tn.me::after { content: ''; display: inline-block; width: .375rem; height: .375rem; border-radius: 99px; background: var(--primary); margin-left: .375rem; vertical-align: middle; }
+.mx .tu { font-size: .6875rem; font-weight: 400; margin-top: .125rem; }
+.mx .tu.soon { color: var(--warn); font-weight: 500; }
+.mx th.sticky, .mx td.sticky { position: sticky; left: 0; z-index: 2; }
+.mx th.sticky { z-index: 4; }
+.mx .namecol { width: 11rem; min-width: 11rem; }
+.mx .datecol { width: 12rem; min-width: 12rem; border-right: 1px solid var(--border); }
+.mx td.fill { width: auto; }
+.tick-btn { width: 100%; height: 2.375rem; display: grid; place-items: center; }
+.tick { width: 1.125rem; height: 1.125rem; border-radius: 5px; border: 1.5px solid var(--input); display: grid; place-items: center; color: transparent; transition: background .1s, border-color .1s; }
+.tick-btn:hover .tick { border-color: color-mix(in srgb, var(--fg) 40%, transparent); }
+.tick.on { background: var(--primary); border-color: var(--primary); color: var(--primary-fg); }
+.tick-btn:hover .tick.on { filter: brightness(1.1); border-color: var(--primary); }
+.tick .i { width: .75rem; height: .75rem; stroke-width: 3; }
+tr.past .tick.on { background: color-mix(in srgb, var(--primary) 45%, var(--bg)); border-color: transparent; }
+
+/* Menu, toast and dialogs */
+.menu-host { position: relative; display: inline-block; }
+.menu { position: absolute; right: 0; top: calc(100% + 2px); z-index: 20; background: var(--popover); border: 1px solid var(--border); box-shadow: var(--shadow); border-radius: var(--radius); padding: .25rem; min-width: 11.5rem; text-align: left; }
+.menu button { display: flex; align-items: center; gap: .5rem; width: 100%; height: 1.875rem; padding: 0 .5rem; border-radius: calc(var(--radius) * .7); white-space: nowrap; }
+.menu button:hover { background: var(--accent); }
+.menu .sep { height: 1px; background: var(--border); margin: .25rem 0; }
+.menu .danger { color: var(--danger); }
+.toast { position: absolute; right: 1rem; bottom: 1rem; z-index: 60; background: var(--fg); color: var(--bg); padding: .5rem .5rem .5rem .75rem; border-radius: var(--radius); font-size: .75rem; box-shadow: var(--shadow); display: flex; align-items: center; gap: .75rem; }
+.toast .btn { color: var(--bg); border: 1px solid color-mix(in srgb, var(--bg) 30%, transparent); }
+.toast .btn:hover { background: color-mix(in srgb, var(--bg) 12%, transparent); }
+.toast.err { background: var(--danger); color: #fff; }
+.backdrop { position: absolute; inset: 0; background: var(--overlay); z-index: 30; }
+.dlg { position: absolute; z-index: 31; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(var(--w, 30rem), calc(100% - 2rem)); max-height: calc(100% - 2rem); display: flex; flex-direction: column; background: var(--popover); border-radius: calc(var(--radius) * 1.5); box-shadow: var(--shadow); overflow: hidden; }
+.dlg-head { padding: 1.125rem 1.25rem .25rem; }
+.dlg-head h4 { margin: 0; font-size: .9375rem; font-weight: 600; }
+.dlg-head p { margin: .25rem 0 0; color: var(--muted-fg); line-height: 1.5; }
+.dlg-body { padding: .75rem 1.25rem; overflow: auto; display: flex; flex-direction: column; gap: .75rem; }
+.dlg-foot { display: flex; justify-content: flex-end; gap: .5rem; padding: .75rem 1.25rem 1.125rem; }
+.form { display: grid; grid-template-columns: 6.5rem 1fr; gap: .5rem .75rem; align-items: center; }
+.form label { color: var(--muted-fg); }
+.form .row { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.pv-list { border: 1px solid var(--border); border-radius: var(--radius); }
+.pv-row { display: flex; align-items: center; gap: .75rem; padding: .4rem .75rem; }
+.pv-row + .pv-row { border-top: 1px solid var(--border); }
+.pv-row .nm { font-weight: 500; width: 5.5rem; }
+.pv-row .note { margin-left: auto; font-size: .75rem; color: var(--warn); }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <div>
+      <div class="eyebrow">SprintWorks · mockup</div>
+      <h1>Sprints: project and team tabs</h1>
+    </div>
+    <span class="sp"></span>
+    <button id="theme" class="btn ghost icon" aria-label="Toggle dark mode"></button>
+  </div>
+</header>
+
+<main>
+  <p class="lede">The Sprints page split in two tabs. <b>Project sprints</b> is where sprints are made, renamed, re-dated and deleted. <b>Team sprints</b> is where you tick which team uses which sprint. Everything can be clicked, and nothing goes to Azure DevOps. The project and teams are made up. Today is 18 December 2026, and you're in <b>Platform team</b> (the dot). <b>27_04</b> and <b>27_05_IP</b> exist but no team uses them yet.</p>
+
+  <div class="stage" id="stage"></div>
+
+  <h2 class="sec">Open questions</h2>
+  <ol class="questions">
+    <li><b>"until 13 Jan" under each team</b> shows when the team's last sprint ends. It turns amber when that's less than 4 weeks away. I added this; keep it or drop it?</li>
+    <li><b>New sprints</b> only creates them in the project. Afterwards a "Assign to teams" button takes you to the other tab. Or should the dialog also let you tick teams right away?</li>
+    <li><b>Many teams.</b> Each team is a column, and the sprint name stays put when you scroll sideways. How many teams does AssetDegeneratie have? Past about 8, a "Show teams" filter might be needed.</li>
+    <li><b>Shift-click</b> ticks or unticks a whole range in one team's column (try it from 27_01 to 27_05_IP). That's the only shortcut; is a hint in the toolbar enough?</li>
+    <li><b>Underline colour</b> is the app's primary colour, the same as buttons and "Current". Or should it be a separate blue?</li>
+  </ol>
+</main>
+
+<script>
+/* ---------- Icons (Lucide paths) ---------- */
+const ICONS = {
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  more: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+  chevronRight: '<path d="m9 18 6-6-6-6"/>',
+  chevronDown: '<path d="m6 9 6 6 6-6"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  calendar: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+  list: '<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>',
+  gantt: '<path d="M8 6h10"/><path d="M6 12h9"/><path d="M11 18h7"/>',
+  pencil: '<path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/>',
+  trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+}
+const icon = (name, cls = '') =>
+  `<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+
+/* ---------- Dates ---------- */
+const TODAY = '2026-12-18'
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const DAY = 864e5
+const addDays = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10)
+const diff = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY)
+function fmt(iso, year = true) { const [y, m, d] = iso.split('-').map(Number); return `${d} ${MON[m - 1]}${year ? ` ${y}` : ''}` }
+const range = (a, b) => a.slice(0, 4) === b.slice(0, 4) ? `${fmt(a, false)} – ${fmt(b)}` : `${fmt(a)} – ${fmt(b)}`
+function lengthLabel(a, b) { const d = diff(a, b) + 1; return d % 7 === 0 ? `${d / 7} week${d === 7 ? '' : 's'}` : `${d} days` }
+
+/* ---------- Made-up project ---------- */
+const PROJECT = 'Northwind'
+const ME = 'Platform team'
+const TEAMS = ['Platform team', 'Data team', 'Mobile team', 'Ops team']
+const NAMES = [
+  ...Array.from({ length: 13 }, (_, i) => `26_${String(i + 1).padStart(2, '0')}`), '26_14_IP',
+  '26_15', '26_16', '26_17', '26_18', '26_19_IP', '27_01', '27_02', '27_03', '27_04', '27_05_IP',
+]
+const USE = { // index ranges of NAMES each team uses
+  'Platform team': [0, 18], 'Data team': [9, 21], 'Mobile team': [0, 17], 'Ops team': [14, 18],
+}
+let seedId = 1
+const sprints = []
+let start = '2026-01-08'
+NAMES.forEach((name, i) => {
+  const days = name.endsWith('IP') ? 7 : 21
+  const end = addDays(start, days - 1)
+  const teams = TEAMS.filter((t) => i >= USE[t][0] && i <= USE[t][1])
+  sprints.push({ id: seedId++, name, start, end, teams, items: name.endsWith('IP') ? 3 : 6 + (i * 7) % 11 })
+  start = addDays(end, 1)
+})
+
+/* ---------- State ---------- */
+const s = { tab: 'project', sprints, earlier: false, edit: null, menu: null, dialog: null, toast: null, anchor: null, flash: null }
+const el = document.getElementById('stage')
+
+/* ---------- Logic ---------- */
+const byStart = (a, b) => a.start.localeCompare(b.start)
+const all = () => [...s.sprints].sort(byStart)
+const isPast = (sp) => sp.end < TODAY
+const isCur = (sp) => sp.start <= TODAY && TODAY <= sp.end
+const find = (id) => s.sprints.find((x) => x.id === Number(id))
+function visible() {
+  const list = all()
+  let cur = list.findIndex((x) => x.end >= TODAY)
+  if (cur < 0) cur = list.length
+  const from = Math.max(0, cur - 2)
+  return { list, from, shown: s.earlier ? list : list.slice(from) }
+}
+const lastOf = (team) => all().filter((x) => x.teams.includes(team)).at(-1)
+
+function defaults() {
+  const last = all().at(-1)
+  const m = last.name.match(/^(.*?)(\d+)(\D*)$/)
+  return { count: 4, weeks: 3, first: addDays(last.end, 1), pattern: m ? `${m[1]}{n}` : `${last.name} {n}`, num: m ? Number(m[2]) + 1 : 1, pad: m ? m[2].length : 1 }
+}
+function plan(f) {
+  const out = [], count = Math.min(12, Math.max(1, Number(f.count) || 1)), weeks = Math.max(1, Number(f.weeks) || 1)
+  for (let i = 0; i < count; i++) {
+    const start = addDays(f.first, i * weeks * 7), end = addDays(start, weeks * 7 - 1)
+    const name = f.pattern.replace('{n}', String(Number(f.num) + i).padStart(f.pad, '0'))
+    out.push({ name, start, end, exists: s.sprints.some((x) => x.name.toLowerCase() === name.toLowerCase()) })
+  }
+  return out
+}
+function toast(msg, opts = {}) {
+  s.toast = { msg, ...opts }
+  const t = (s.toastToken = {})
+  setTimeout(() => { if (s.toastToken === t) { s.toast = null; render() } }, opts.action ? 6000 : 3500)
+}
+
+/* ---------- Shared pieces ---------- */
+const curBadge = (sp) => isCur(sp) ? ' <span class="badge cur">Current</span>' : ''
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
+function foldRow(from, cols) {
+  if (!from) return ''
+  return `<tr class="fold"><td colspan="${cols}"><button class="cell-btn row-flex" data-act="earlier">${icon(s.earlier ? 'chevronDown' : 'chevronRight', 'sm')}${s.earlier ? 'Hide' : 'Show'} ${plural(from, 'earlier sprint')}</button></td></tr>`
+}
+
+function sidebar() {
+  return `<aside class="sb"><div class="sb-team"><span class="tile">PT</span>${ME}</div>
+    <div class="sb-item">${icon('list')}Backlog</div>
+    <div class="sb-item">${icon('gantt')}Delivery plan</div>
+    <div class="sb-item on">${icon('calendar')}Sprints</div></aside>`
+}
+function tabs() {
+  const t = (id, label) => `<button class="tab ${s.tab === id ? 'on' : ''}" data-act="tab" data-arg="${id}" role="tab" aria-selected="${s.tab === id}">${label}</button>`
+  return `<div class="tabs" role="tablist">${t('project', 'Project sprints')}${t('teams', 'Team sprints')}</div>`
+}
+
+/* ---------- Project sprints ---------- */
+function renderProject() {
+  const { list, from, shown } = visible()
+  const row = (sp) => {
+    if (s.edit === sp.id) {
+      const shared = sp.teams.length > 1
+      return `<tr class="editing" data-edit-scope><td colspan="5"><div class="row-flex">
+          <input class="f" data-f="name" value="${esc(sp.name)}" style="width:9rem" aria-label="Name">
+          <input class="f w-date" type="date" data-f="start" value="${sp.start}" aria-label="Start">
+          <span class="muted">to</span>
+          <input class="f w-date" type="date" data-f="end" value="${sp.end}" aria-label="End"></div></td></tr>
+        <tr class="editing edit-strip"><td colspan="5"><div class="row-flex">
+          ${shared ? `<div class="warn" style="flex:1">${icon('alert', 'sm')}<span>Changes apply to ${sp.teams.join(', ')}.</span></div>` : '<span style="flex:1"></span>'}
+          <button class="btn outline sm" data-act="cancel">Cancel</button><button class="btn primary sm" data-act="save" data-arg="${sp.id}">Save</button></div></td></tr>`
+    }
+    const teams = sp.teams.length
+      ? sp.teams.map((t) => `<span class="badge team">${esc(t)}</span>`).join('')
+      : '<span class="none">—</span>'
+    return `<tr class="${isPast(sp) ? 'past' : ''} ${isCur(sp) ? 'cur' : ''}">
+      <td><button class="cell-btn ${isPast(sp) ? '' : 'strong'}" data-act="edit" data-arg="${sp.id}">${esc(sp.name)}</button>${curBadge(sp)}</td>
+      <td><button class="cell-btn num" data-act="edit" data-arg="${sp.id}">${range(sp.start, sp.end)}</button></td>
+      <td class="muted">${lengthLabel(sp.start, sp.end)}</td>
+      <td><button class="teams-cell" data-act="goTeams" data-arg="${sp.id}" title="Assign teams">${teams}</button></td>
+      <td style="text-align:right;padding-right:.75rem"><span class="menu-host"><button class="btn ghost icon" data-act="menu" data-arg="${sp.id}" aria-label="More for ${esc(sp.name)}">${icon('more')}</button>${menu(sp)}</span></td></tr>`
+  }
+  return `<div class="tb"><button class="btn primary" data-act="new">${icon('plus', 'sm')}New sprints</button>
+      <span class="muted">${plural(list.length, 'sprint')} in ${PROJECT}</span></div>
+    <div class="pg-body"><table class="proj">
+      <colgroup><col style="width:24%"><col style="width:24%"><col style="width:12%"><col><col style="width:3.5rem"></colgroup>
+      <thead><tr><th>Name</th><th>Dates</th><th>Length</th><th>Teams</th><th></th></tr></thead>
+      <tbody>${foldRow(from, 5)}${shown.map(row).join('')}</tbody></table></div>`
+}
+function menu(sp) {
+  if (s.menu !== sp.id) return ''
+  return `<div class="menu" role="menu">
+    <button data-act="edit" data-arg="${sp.id}">${icon('pencil', 'sm')}Rename or change dates</button>
+    <button data-act="goTeams" data-arg="${sp.id}">${icon('users', 'sm')}Assign teams</button>
+    <div class="sep"></div>
+    <button class="danger" data-act="delete" data-arg="${sp.id}">${icon('trash', 'sm')}Delete sprint…</button></div>`
+}
+
+/* ---------- Team sprints ---------- */
+function renderTeams() {
+  const { from, shown } = visible()
+  const head = TEAMS.map((t) => {
+    const last = lastOf(t)
+    const soon = last && diff(TODAY, last.end) < 28
+    const until = last ? `until ${fmt(last.end, last.end.slice(0, 4) !== TODAY.slice(0, 4))}` : 'no sprints'
+    return `<th class="tcol"><div class="tn ${t === ME ? 'me' : ''}">${esc(t)}</div><div class="tu num ${soon ? 'soon' : ''}">${until}</div></th>`
+  }).join('')
+  const row = (sp) => `<tr class="${isPast(sp) ? 'past' : ''} ${isCur(sp) ? 'cur' : ''} ${s.flash === sp.id ? 'flash' : ''}" data-row="${sp.id}">
+      <td class="sticky namecol"><span class="${isPast(sp) ? '' : 'strong'}">${esc(sp.name)}</span>${curBadge(sp)}</td>
+      <td class="datecol num muted">${range(sp.start, sp.end)}</td>
+      ${TEAMS.map((t) => {
+        const on = sp.teams.includes(t)
+        return `<td class="tcol"><button class="tick-btn" data-act="tick" data-arg="${sp.id}|${t}" aria-pressed="${on}" aria-label="${esc(t)} uses ${esc(sp.name)}" title="${esc(t)} · ${esc(sp.name)}"><span class="tick ${on ? 'on' : ''}">${icon('check')}</span></button></td>`
+      }).join('')}
+      <td class="fill"></td></tr>`
+  return `<div class="tb"><span class="sp"></span><span class="muted" style="font-size:.75rem"><span class="kbd">Shift</span>click to tick a range</span></div>
+    <div class="pg-body" data-scroll><table class="mx">
+      <thead><tr><th class="sticky namecol">Sprint</th><th class="datecol">Dates</th>${head}<th class="fill"></th></tr></thead>
+      <tbody>${foldRow(from, TEAMS.length + 3)}${shown.map(row).join('')}</tbody></table></div>`
+}
+
+/* ---------- Dialogs ---------- */
+function newDialog() {
+  const f = s.dialog.form
+  return `<div class="backdrop" data-act="close"></div><div class="dlg" role="dialog" style="--w:30rem">
+    <div class="dlg-head"><h4>New sprints</h4></div>
+    <div class="dlg-body">
+      <div class="form">
+        <label>How many</label><div class="row"><input class="f w-num" type="number" min="1" max="12" data-form="count" value="${f.count}"></div>
+        <label>Length</label><div class="row"><input class="f w-num" type="number" min="1" max="8" data-form="weeks" value="${f.weeks}"><span class="muted">weeks</span></div>
+        <label>First starts</label><div class="row"><input class="f w-date" type="date" data-form="first" value="${f.first}"></div>
+        <label>Names</label><div class="row"><input class="f" style="width:7rem" data-form="pattern" value="${esc(f.pattern)}"><span class="muted">from</span><input class="f w-num" type="number" min="0" data-form="num" value="${f.num}"></div>
+      </div>
+      <div class="pv-list" data-preview>${previewRows()}</div>
+    </div>
+    <div class="dlg-foot"><button class="btn outline" data-act="close">Cancel</button><button class="btn primary" data-act="create" data-create>${createLabel()}</button></div></div>`
+}
+const previewRows = () => plan(s.dialog.form).map((r) =>
+  `<div class="pv-row"><span class="nm">${esc(r.name)}</span><span class="num">${range(r.start, r.end)}</span>${r.exists ? '<span class="note">already exists</span>' : ''}</div>`).join('')
+function createLabel() { const n = plan(s.dialog.form).filter((r) => !r.exists).length; return `Create ${plural(n, 'sprint')}` }
+
+function deleteDialog() {
+  const sp = find(s.dialog.id)
+  const targets = all().filter((x) => x !== sp)
+  const def = targets.find((x) => x.start > sp.start) ?? targets.at(-1)
+  return `<div class="backdrop" data-act="close"></div><div class="dlg" role="dialog" style="--w:27rem">
+    <div class="dlg-head"><h4>Delete ${esc(sp.name)}?</h4></div>
+    <div class="dlg-body">
+      ${sp.teams.length ? `<div class="warn">${icon('alert', 'sm')}<span>Used by ${sp.teams.join(', ')}.</span></div>` : ''}
+      ${sp.items ? `<div class="form" style="grid-template-columns:auto 1fr"><label>Move its ${sp.items} items to</label>
+        <select class="f" data-f="target">${targets.map((x) => `<option value="${x.id}" ${x === def ? 'selected' : ''}>${esc(x.name)} · ${range(x.start, x.end)}</option>`).join('')}</select></div>` : ''}
+    </div>
+    <div class="dlg-foot"><button class="btn outline" data-act="close">Cancel</button><button class="btn danger-fill" data-act="confirmDelete">Delete</button></div></div>`
+}
+
+/* ---------- Render and actions ---------- */
+function render() {
+  const keep = el.querySelector('.pg-body')?.scrollTop ?? 0
+  const keepX = el.querySelector('.pg-body')?.scrollLeft ?? 0
+  el.innerHTML = `<div class="app">${sidebar()}<div class="pg">${tabs()}${s.tab === 'project' ? renderProject() : renderTeams()}</div></div>`
+    + (s.dialog?.kind === 'new' ? newDialog() : s.dialog?.kind === 'delete' ? deleteDialog() : '')
+    + (s.toast ? `<div class="toast ${s.toast.err ? 'err' : ''}" role="status"><span>${esc(s.toast.msg)}</span>${s.toast.action ? `<button class="btn sm" data-act="${s.toast.action}">${s.toast.label}</button>` : ''}</div>` : '')
+  const body = el.querySelector('.pg-body')
+  if (s.jump) {
+    const row = el.querySelector(`[data-row="${s.jump}"]`)
+    if (row) body.scrollTop = row.offsetTop - 120
+    s.jump = null
+  } else if (!s.resetScroll) { body.scrollTop = keep; body.scrollLeft = keepX }
+  s.resetScroll = false
+}
+
+function act(a, arg, target, ev) {
+  const sp = arg && !String(arg).includes('|') && a !== 'tab' ? find(arg) : null
+  s.menu = a === 'menu' ? (s.menu === Number(arg) ? null : Number(arg)) : null
+  switch (a) {
+    case 'tab': if (s.tab !== arg) { s.tab = arg; s.edit = null; s.flash = null; s.resetScroll = true } break
+    case 'goTeams': s.tab = 'teams'; s.edit = null; s.flash = sp.id; s.jump = sp.id
+      if (sp.start < visible().list[visible().from]?.start) s.earlier = true
+      setTimeout(() => { s.flash = null }, 1700); break
+    case 'earlier': s.earlier = !s.earlier; break
+    case 'edit': s.edit = sp.id; break
+    case 'cancel': s.edit = null; break
+    case 'save': {
+      const scope = el.querySelector('[data-edit-scope]')
+      const get = (k) => scope.querySelector(`[data-f="${k}"]`).value.trim()
+      const name = get('name'), start = get('start'), end = get('end')
+      if (!name) { toast('A sprint needs a name.', { err: true }); break }
+      if (!start || !end || end < start) { toast('The end date has to be on or after the start date.', { err: true }); break }
+      if (s.sprints.some((x) => x !== sp && x.name.toLowerCase() === name.toLowerCase())) { toast(`"${name}" already exists.`, { err: true }); break }
+      Object.assign(sp, { name, start, end }); s.edit = null; break
+    }
+    case 'new': s.dialog = { kind: 'new', form: defaults() }; break
+    case 'close': s.dialog = null; break
+    case 'create': {
+      const made = plan(s.dialog.form).filter((r) => !r.exists)
+      made.forEach((r) => s.sprints.push({ id: seedId++, name: r.name, start: r.start, end: r.end, teams: [], items: 0 }))
+      s.dialog = null
+      s.lastMade = made[0] && s.sprints.find((x) => x.name === made[0].name)?.id
+      if (made.length) toast(`Created ${plural(made.length, 'sprint')}.`, { action: 'assignNew', label: 'Assign to teams' })
+      break
+    }
+    case 'assignNew': s.toast = null; return act('goTeams', s.lastMade)
+    case 'delete': s.dialog = { kind: 'delete', id: sp.id }; break
+    case 'confirmDelete': {
+      const del = find(s.dialog.id), to = find(el.querySelector('[data-f="target"]')?.value)
+      if (to) to.items += del.items
+      s.sprints = s.sprints.filter((x) => x !== del)
+      toast(`Deleted ${del.name}${del.items && to ? `. Its items moved to ${to.name}` : ''}.`)
+      s.dialog = null; s.edit = null; break
+    }
+    case 'tick': {
+      const [id, team] = arg.split('|')
+      const list = all(), here = list.findIndex((x) => x.id === Number(id))
+      const on = !list[here].teams.includes(team)
+      let rows = [list[here]]
+      if (ev.shiftKey && s.anchor?.team === team) {
+        const there = list.findIndex((x) => x.id === s.anchor.id)
+        if (there >= 0) rows = list.slice(Math.min(here, there), Math.max(here, there) + 1)
+      }
+      rows.forEach((x) => { x.teams = on ? [...new Set([...x.teams, team])].sort((a, b) => TEAMS.indexOf(a) - TEAMS.indexOf(b)) : x.teams.filter((t) => t !== team) })
+      s.anchor = { id: Number(id), team }
+      break
+    }
+  }
+  render()
+}
+
+el.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-act]')
+  if (!t) { if (s.menu != null) { s.menu = null; render() } return }
+  act(t.dataset.act, t.dataset.arg, t, e)
+})
+el.addEventListener('mousedown', (e) => { if (e.shiftKey && e.target.closest('.tick-btn')) e.preventDefault() })
+el.addEventListener('input', (e) => {
+  const k = e.target.dataset.form
+  if (k && s.dialog?.form) {
+    s.dialog.form[k] = e.target.value
+    el.querySelector('[data-preview]').innerHTML = previewRows()
+    el.querySelector('[data-create]').textContent = createLabel()
+  }
+})
+el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.closest('[data-edit-scope]')) act('save', s.edit) })
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && (s.dialog || s.menu != null || s.edit)) { s.dialog = null; s.menu = null; s.edit = null; render() }
+})
+render()
+
+/* ---------- Theme ---------- */
+const themeBtn = document.getElementById('theme')
+const setTheme = (dark) => { document.documentElement.classList.toggle('dark', dark); themeBtn.innerHTML = icon(dark ? 'sun' : 'moon') }
+setTheme(matchMedia('(prefers-color-scheme: dark)').matches)
+themeBtn.addEventListener('click', () => setTheme(!document.documentElement.classList.contains('dark')))
+</script>
+</body>
+</html>

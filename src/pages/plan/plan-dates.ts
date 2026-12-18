@@ -1,7 +1,8 @@
 import type { PatchOperation } from '../../lib/azure-devops.ts'
 import { startDateField, targetDateField } from '../backlog/backlog-api.ts'
 import type { BacklogNode } from '../backlog/backlog-tree.ts'
-import { dayOf, isoOf, type Span } from './plan-layout.ts'
+import { dayOf, isoOf } from '../../lib/sprint-dates.ts'
+import type { Span } from './plan-layout.ts'
 
 const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined)
 

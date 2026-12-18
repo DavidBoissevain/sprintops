@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>SprintWorks · Sprints page options</title>
+<link rel="stylesheet" href="../node_modules/@fontsource-variable/inter/index.css">
+<style>
+:root {
+  --bg: #ffffff; --fg: #1b1c21; --popover: #ffffff;
+  --primary: #5259d6; --primary-fg: #ffffff;
+  --muted: #eeeef1; --muted-fg: #6b6e78; --accent: #f1f1f4;
+  --border: rgb(27 28 33 / 9%); --input: rgb(27 28 33 / 14%);
+  --radius: 0.5rem; --sidebar: #f4f4f6;
+  --warn: #c98a00; --danger: #d23b3b;
+  --shadow: 0 6px 24px rgb(0 0 0 / 8%), 0 1px 3px rgb(0 0 0 / 6%);
+  --overlay: rgb(0 0 0 / 28%);
+}
+.dark {
+  --bg: #17181c; --fg: #e6e7eb; --popover: #1d1e23;
+  --primary: #6c72e8; --primary-fg: #ffffff;
+  --muted: #26272d; --muted-fg: #8e919b; --accent: #212228;
+  --border: rgb(255 255 255 / 7%); --input: rgb(255 255 255 / 12%);
+  --sidebar: #101114;
+  --warn: #e8b339; --danger: #f06a6a;
+  --shadow: 0 6px 24px rgb(0 0 0 / 40%), 0 1px 3px rgb(0 0 0 / 30%);
+  --overlay: rgb(0 0 0 / 55%);
+}
+* { box-sizing: border-box; }
+html { font-size: 110%; font-family: 'Inter Variable', Inter, ui-sans-serif, system-ui, sans-serif; color-scheme: light; }
+html.dark { color-scheme: dark; }
+body { margin: 0; background: var(--sidebar); color: var(--fg); font-size: .8125rem; letter-spacing: -.006em; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+button:disabled { cursor: default; opacity: .45; }
+.i { width: 1rem; height: 1rem; flex-shrink: 0; }
+.i.sm { width: .875rem; height: .875rem; }
+.muted { color: var(--muted-fg); }
+.num { font-variant-numeric: tabular-nums; }
+
+/* Page */
+.top { position: sticky; top: 0; z-index: 40; background: color-mix(in srgb, var(--sidebar) 90%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+.top-inner { max-width: 1160px; margin: 0 auto; padding: .625rem 1.5rem; display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; }
+.top h1 { font-size: .9375rem; margin: 0; font-weight: 600; }
+.eyebrow { font-size: .6875rem; color: var(--muted-fg); }
+nav { display: flex; gap: .125rem; margin-left: auto; flex-wrap: wrap; }
+nav a { color: var(--muted-fg); text-decoration: none; padding: .25rem .5rem; border-radius: calc(var(--radius) * .8); }
+nav a:hover { background: var(--accent); color: var(--fg); }
+main { max-width: 1160px; margin: 0 auto; padding: 1.5rem 1.5rem 8rem; }
+.lede { max-width: 52rem; line-height: 1.6; margin: .5rem 0 0; }
+.lede b { font-weight: 600; }
+section { margin-top: 3rem; scroll-margin-top: 4rem; }
+h2.sec { font-size: 1.0625rem; font-weight: 600; margin: 0 0 .375rem; }
+.option-head { display: flex; gap: .75rem; align-items: flex-start; margin-bottom: .625rem; }
+.letter { font-weight: 600; font-size: .75rem; background: var(--fg); color: var(--bg); border-radius: 6px; padding: .125rem .4rem; margin-top: .0625rem; white-space: nowrap; }
+.option-name { font-weight: 600; }
+.option-head p { margin: .125rem 0 0; color: var(--muted-fg); line-height: 1.5; max-width: 54rem; }
+.option-head .tradeoff { color: var(--fg); }
+.built { font-size: .6875rem; }
+.questions { margin: .75rem 0 0; padding-left: 1.25rem; line-height: 1.6; max-width: 54rem; }
+.questions li { margin-bottom: .5rem; }
+.questions b { font-weight: 600; }
+
+/* Buttons and fields */
+.btn { display: inline-flex; align-items: center; gap: .375rem; height: 1.75rem; padding: 0 .625rem; border-radius: calc(var(--radius) * .8); font-weight: 500; white-space: nowrap; }
+.btn.ghost:hover { background: var(--accent); }
+.btn.icon { width: 1.75rem; padding: 0; justify-content: center; }
+.btn.outline { border: 1px solid var(--input); background: var(--bg); }
+.btn.outline:hover { background: var(--accent); }
+.btn.primary { background: var(--primary); color: var(--primary-fg); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.danger { color: var(--danger); }
+.btn.danger-fill { background: var(--danger); color: #fff; }
+.btn.sm { height: 1.5rem; padding: 0 .5rem; font-size: .75rem; }
+.f { height: 1.75rem; border: 1px solid var(--input); border-radius: calc(var(--radius) * .8); background: var(--bg); color: var(--fg); padding: 0 .5rem; font: inherit; min-width: 0; }
+.f:focus { outline: 2px solid color-mix(in srgb, var(--primary) 45%, transparent); outline-offset: 0; border-color: var(--primary); }
+.f.w-num { width: 4rem; }
+.f.w-date { width: 8.5rem; }
+.badge { display: inline-flex; align-items: center; height: 1.125rem; padding: 0 .45rem; border-radius: 99px; font-size: .6875rem; font-weight: 500; white-space: nowrap; }
+.badge.cur { background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary); }
+.badge.team { background: var(--muted); color: var(--muted-fg); }
+.warn { display: flex; gap: .5rem; align-items: flex-start; padding: .5rem .75rem; border-radius: calc(var(--radius) * .8); background: color-mix(in srgb, var(--warn) 13%, transparent); line-height: 1.45; }
+.warn .i { color: var(--warn); margin-top: .0625rem; }
+.link { color: var(--primary); font-weight: 500; }
+.link:hover { text-decoration: underline; }
+
+/* Stage: a slice of the app */
+.stage { position: relative; height: 600px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.app { display: flex; height: 100%; }
+.sb { width: 11.5rem; flex-shrink: 0; background: var(--sidebar); border-right: 1px solid var(--border); padding: .625rem .5rem; display: flex; flex-direction: column; gap: 1px; }
+.sb-team { display: flex; align-items: center; gap: .5rem; padding: .25rem .5rem .75rem; font-weight: 600; }
+.sb-team .tile { width: 1.375rem; height: 1.375rem; border-radius: 6px; background: var(--primary); color: var(--primary-fg); display: grid; place-items: center; font-size: .625rem; }
+.sb-item { display: flex; align-items: center; gap: .5rem; height: 1.875rem; padding: 0 .5rem; border-radius: calc(var(--radius) * .8); color: var(--muted-fg); }
+.sb-item.on { background: color-mix(in srgb, var(--fg) 7%, transparent); color: var(--fg); font-weight: 500; }
+.sb-item .new { margin-left: auto; font-size: .625rem; color: var(--primary); font-weight: 600; }
+.pg { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pg-bar { height: 2.75rem; flex-shrink: 0; display: flex; align-items: center; gap: .5rem; padding: 0 .75rem 0 1rem; border-bottom: 1px solid var(--border); }
+.pg-bar h3 { font-size: inherit; font-weight: 600; margin: 0; }
+.pg-bar .sp { flex: 1; }
+.pg-body { flex: 1; min-height: 0; overflow: auto; }
+
+/* Menu and toast */
+.menu-host { position: relative; }
+.menu { position: absolute; right: 0; top: calc(100% + 2px); z-index: 20; background: var(--popover); border: 1px solid var(--border); box-shadow: var(--shadow); border-radius: var(--radius); padding: .25rem; min-width: 11.5rem; }
+.menu button { display: flex; align-items: center; gap: .5rem; width: 100%; height: 1.875rem; padding: 0 .5rem; border-radius: calc(var(--radius) * .7); white-space: nowrap; }
+.menu button:hover { background: var(--accent); }
+.menu .sep { height: 1px; background: var(--border); margin: .25rem 0; }
+.menu .danger { color: var(--danger); }
+.toast { position: absolute; right: 1rem; bottom: 1rem; z-index: 60; background: var(--fg); color: var(--bg); padding: .5rem .75rem; border-radius: var(--radius); font-size: .75rem; max-width: 24rem; box-shadow: var(--shadow); line-height: 1.45; }
+.toast.err { background: var(--danger); color: #fff; }
+
+/* Dialog */
+.backdrop { position: absolute; inset: 0; background: var(--overlay); z-index: 30; }
+.dlg { position: absolute; z-index: 31; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(var(--w, 30rem), calc(100% - 2rem)); max-height: calc(100% - 2rem); display: flex; flex-direction: column; background: var(--popover); border-radius: calc(var(--radius) * 1.5); box-shadow: var(--shadow); overflow: hidden; }
+.dlg-head { padding: 1.125rem 1.25rem .25rem; }
+.dlg-head h4 { margin: 0; font-size: .9375rem; font-weight: 600; }
+.dlg-head p { margin: .25rem 0 0; color: var(--muted-fg); line-height: 1.5; }
+.dlg-body { padding: .75rem 1.25rem; overflow: auto; display: flex; flex-direction: column; gap: .75rem; }
+.dlg-foot { display: flex; justify-content: flex-end; gap: .5rem; padding: .75rem 1.25rem 1.125rem; }
+.form { display: grid; grid-template-columns: 6.5rem 1fr; gap: .5rem .75rem; align-items: center; }
+.form label { color: var(--muted-fg); }
+.form .row { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.pv-head { font-size: .6875rem; font-weight: 500; color: var(--muted-fg); margin-bottom: -.25rem; }
+.pv-list { border: 1px solid var(--border); border-radius: var(--radius); }
+.pv-row { display: flex; align-items: center; gap: .75rem; padding: .4rem .75rem; }
+.pv-row + .pv-row { border-top: 1px solid var(--border); }
+.pv-row .nm { font-weight: 500; width: 6rem; }
+.pv-row .note { margin-left: auto; font-size: .75rem; color: var(--muted-fg); }
+.pv-row .note.add { color: var(--warn); }
+
+/* A: list */
+table.grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.grid th { height: 2rem; font-weight: 500; color: var(--muted-fg); text-align: left; padding: 0 .5rem; border-bottom: 1px solid var(--border); font-size: .75rem; position: sticky; top: 0; background: var(--bg); z-index: 2; }
+.grid th:first-child, .grid td:first-child { padding-left: 1rem; }
+.grid td { height: 2.375rem; padding: 0 .5rem; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.grid tr:hover td { background: var(--accent); }
+.grid tr.past td { color: var(--muted-fg); }
+.grid tr.cur td { background: color-mix(in srgb, var(--primary) 5%, var(--bg)); }
+.grid tr.editing td, .grid tr.editing:hover td { background: color-mix(in srgb, var(--primary) 7%, var(--bg)); }
+.grid tr.group td { height: 2rem; font-size: .6875rem; font-weight: 500; color: var(--muted-fg); background: var(--sidebar); }
+.grid tr.group:hover td { background: var(--sidebar); }
+.grid tr.fold td { color: var(--muted-fg); }
+.cell-btn { border-radius: 4px; padding: .125rem .25rem; margin-left: -.25rem; }
+.cell-btn:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); }
+.nm-strong { font-weight: 500; }
+.edit-strip td { height: auto !important; padding-top: .25rem !important; padding-bottom: .625rem !important; }
+.edit-strip .inner { display: flex; align-items: center; gap: .5rem; }
+.edit-strip .warn { flex: 1; }
+
+/* B: timeline */
+.tl-scroll { overflow-x: auto; padding: 1rem 1rem .5rem; }
+.tl { position: relative; }
+.tl-months { position: relative; height: 1.375rem; }
+.month { position: absolute; top: 0; bottom: -12rem; border-left: 1px solid var(--border); padding-left: .375rem; font-size: .6875rem; color: var(--muted-fg); font-weight: 500; pointer-events: none; }
+.lane-label { font-size: .6875rem; color: var(--muted-fg); margin: .625rem 0 .3rem; font-weight: 500; position: sticky; left: 0; display: inline-block; }
+.lane { position: relative; height: 3.25rem; }
+.blk { position: absolute; top: 0; height: 3.125rem; border-radius: var(--radius); border: 1px solid var(--input); background: var(--bg); padding: .375rem .5rem; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: .125rem; }
+.blk:hover { border-color: color-mix(in srgb, var(--fg) 30%, transparent); }
+.blk .bn { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.blk .bd { font-size: .6875rem; color: var(--muted-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.blk.past { background: var(--sidebar); color: var(--muted-fg); }
+.blk.cur { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+.blk.sel { background: color-mix(in srgb, var(--primary) 12%, var(--bg)); border-color: var(--primary); }
+.blk.shared::after { content: ''; position: absolute; right: .375rem; top: .375rem; width: .4rem; height: .4rem; border-radius: 99px; background: var(--warn); }
+.blk.ghost { border-style: dashed; color: var(--muted-fg); background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--fg) 5%, transparent) 6px 12px); }
+.blk.ghost.on { border-style: solid; border-color: var(--primary); color: var(--fg); background: color-mix(in srgb, var(--primary) 10%, var(--bg)); }
+.blk.other { border-style: dashed; }
+.today { position: absolute; top: -1.375rem; bottom: -4.5rem; width: 2px; margin-left: -1px; background: var(--primary); pointer-events: none; z-index: 3; }
+.today span { position: absolute; top: 0; left: 4px; font-size: .625rem; color: var(--primary); font-weight: 600; background: var(--bg); padding: 0 .125rem; }
+.tl-legend { display: flex; gap: 1rem; padding: 0 1rem; color: var(--muted-fg); font-size: .6875rem; align-items: center; }
+.dot { display: inline-block; width: .4rem; height: .4rem; border-radius: 99px; background: var(--warn); margin-right: .3rem; }
+.card { margin: .75rem 1rem 1rem; border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.25); padding: 1rem 1.125rem; display: flex; flex-direction: column; gap: .75rem; }
+.card-row { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.card-row label { color: var(--muted-fg); }
+.card .sp { flex: 1; }
+.ghost-bar { margin: .75rem 1rem 1rem; padding: .625rem .875rem; border-radius: calc(var(--radius) * 1.25); background: color-mix(in srgb, var(--primary) 8%, var(--bg)); border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent); display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.ghost-bar .sp { flex: 1; }
+.empty-hint { margin: .75rem 1rem; color: var(--muted-fg); }
+
+/* C: list and detail */
+.split { display: flex; height: 100%; }
+.side-list { width: 15rem; flex-shrink: 0; border-right: 1px solid var(--border); overflow: auto; padding: .375rem; }
+.grp { font-size: .6875rem; color: var(--muted-fg); padding: .75rem .625rem .25rem; font-weight: 500; }
+.li { display: flex; align-items: center; gap: .5rem; padding: .375rem .625rem; border-radius: calc(var(--radius) * .8); width: 100%; }
+.li:hover { background: var(--accent); }
+.li.on { background: color-mix(in srgb, var(--primary) 11%, var(--bg)); }
+.li .tx { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.li .tx .a { font-weight: 500; }
+.li .tx .b { font-size: .6875rem; color: var(--muted-fg); }
+.li.past .tx .a { color: var(--muted-fg); font-weight: 400; }
+.li .cd { width: .4rem; height: .4rem; border-radius: 99px; background: var(--primary); flex-shrink: 0; }
+.detail { flex: 1; min-width: 0; overflow: auto; padding: 1.5rem 2rem; }
+.detail h4 { margin: 0 0 .25rem; font-size: 1.25rem; font-weight: 600; letter-spacing: -.015em; display: flex; align-items: center; gap: .5rem; }
+.detail .sub { color: var(--muted-fg); margin-bottom: 1.25rem; }
+.dform { display: grid; grid-template-columns: 7rem 1fr; gap: .625rem 1rem; max-width: 34rem; align-items: center; }
+.dform > label { color: var(--muted-fg); }
+.dform .row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.detail .warn { max-width: 34rem; margin-bottom: 1rem; }
+.d-actions { display: flex; gap: .5rem; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--border); max-width: 34rem; }
+.d-actions .sp { flex: 1; }
+
+/* D: tree */
+.tr { display: grid; grid-template-columns: 2rem minmax(9rem, 1fr) 12.5rem 7.5rem 2.25rem; align-items: center; min-height: 2.25rem; padding: 0 .5rem 0 .75rem; border-bottom: 1px solid var(--border); }
+.tr:hover { background: var(--accent); }
+.tr.head { min-height: 2rem; font-size: .75rem; color: var(--muted-fg); font-weight: 500; position: sticky; top: 0; background: var(--bg); z-index: 2; }
+.tr.head:hover { background: var(--bg); }
+.tr.folder { font-weight: 500; }
+.tr.past { color: var(--muted-fg); }
+.tr.cur { background: color-mix(in srgb, var(--primary) 5%, var(--bg)); }
+.tr.editing, .tr.editing:hover { background: color-mix(in srgb, var(--primary) 7%, var(--bg)); }
+.tr .nmc { display: flex; align-items: center; gap: .375rem; min-width: 0; }
+.tr .chev { width: 1rem; height: 1rem; display: grid; place-items: center; color: var(--muted-fg); }
+.tr input[type=checkbox] { width: .9rem; height: .9rem; accent-color: var(--primary); cursor: pointer; margin: 0; }
+.tr .fold-note { font-weight: 400; color: var(--muted-fg); font-size: .75rem; margin-left: .25rem; }
+.tr .add-here { opacity: 0; }
+.tr:hover .add-here, .tr .add-here:focus { opacity: 1; }
+.tr-edit { display: flex; gap: .5rem; align-items: center; padding: .25rem .75rem .625rem 2.75rem; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--primary) 7%, var(--bg)); }
+.tr-edit .warn { flex: 1; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <div>
+      <div class="eyebrow">SprintWorks · design options</div>
+      <h1>Sprints page</h1>
+    </div>
+    <nav>
+      <a href="#A">A</a>
+      <a href="#B">B</a>
+      <a href="#C">C</a>
+      <a href="#D">D</a>
+      <a href="#questions">Open questions</a>
+    </nav>
+    <button id="theme" class="btn ghost icon" aria-label="Toggle dark mode"></button>
+  </div>
+</header>
+
+<main>
+  <p class="lede">Each option is the same new <b>Sprints</b> page, under Delivery plan in the sidebar, with the same made-up sprints for "Platform team". Today is 16 December 2026. Everything can be clicked: create sprints, rename them, change dates, remove them from the team, add them to the team and delete them. It all happens in this page only, nothing goes to Azure DevOps. <b>Data team</b> also uses Sprints 23–26, so editing or deleting one of those shows the warning you asked for. <b>Sprint 27</b> already exists in the project but the team doesn't use it. Creating Sprint 27 adds that one to the team instead of making a second one, as the plan's Create button does now. <b>Pick a letter</b>, or mix parts (for example "A's list with B's timeline above it").</p>
+
+  <div id="options"></div>
+
+  <section id="questions">
+    <h2 class="sec">Open questions</h2>
+    <p class="muted" style="margin:0 0 .5rem">Choices these demos made that are yours to decide.</p>
+    <ol class="questions">
+      <li><b>Where a deleted sprint's items go.</b> The delete dialog offers the team's other sprints and picks the next one. Should "No sprint" (the team's backlog) also be a choice? I haven't checked yet whether Azure DevOps accepts that.</li>
+      <li><b>Earlier sprints.</b> A, B and C show two sprints before the current one and fold the rest away, like the delivery plan. Is that the right amount?</li>
+      <li><b>The plan's Create button.</b> Keep it as the quick way to add the next sprint, or should it open the "New sprints" dialog from this page?</li>
+      <li><b>Removing from the team</b> shows no warning, because only this team is affected and the sprint and its items stay. Is that right?</li>
+    </ol>
+  </section>
+</main>
+
+<script>
+/* ---------- Icons (Lucide paths) ---------- */
+const ICONS = {
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  more: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+  chevronRight: '<path d="m9 18 6-6-6-6"/>',
+  chevronDown: '<path d="m6 9 6 6 6-6"/>',
+  folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+  alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  calendar: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+  list: '<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>',
+  gantt: '<path d="M8 6h10"/><path d="M6 12h9"/><path d="M11 18h7"/>',
+  pencil: '<path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/>',
+  trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+  minus: '<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+}
+const icon = (name, cls = '') =>
+  `<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+
+/* ---------- Dates ---------- */
+const TODAY = '2026-12-16'
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const DAY = 864e5
+const addDays = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10)
+const diff = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY)
+function fmt(iso, year = true) { const [y, m, d] = iso.split('-').map(Number); return `${d} ${MON[m - 1]}${year ? ` ${y}` : ''}` }
+const range = (a, b) => a.slice(0, 4) === b.slice(0, 4) ? `${fmt(a, false)} – ${fmt(b)}` : `${fmt(a)} – ${fmt(b)}`
+const GAP = 3 // Monday to Friday sprints: the next one starts 3 days after the last ends
+function lengthLabel(a, b) { const d = diff(a, b) + 1, w = (d + GAP - 1) / 7; return Number.isInteger(w) ? `${w} week${w === 1 ? '' : 's'}` : `${d} days` }
+
+/* ---------- Made-up project ---------- */
+const PROJECT = 'Northwind'
+const TEAM = 'Platform team'
+const OTHER = 'Data team'
+// No folders: every sprint sits directly under the project, as in KOS. Names are unique there, ignoring case.
+let seedId = 1
+const SEED = []
+for (let n = 1; n <= 26; n++) {
+  const start = addDays('2026-01-05', (n - 1) * 14)
+  const teams = n >= 23 ? [TEAM, OTHER] : [TEAM]
+  const items = n === 25 ? 14 : n === 26 ? 6 : 8 + (n * 5) % 9
+  SEED.push({ id: seedId++, name: `Sprint ${n}`, start, end: addDays(start, 11), teams, items })
+}
+SEED.push({ id: seedId++, name: 'Sprint 27', start: '2027-01-04', end: '2027-01-15', teams: [], items: 0 })
+
+/* ---------- Shared logic ---------- */
+const byStart = (a, b) => a.start.localeCompare(b.start)
+const teamSprints = (s) => s.sprints.filter((x) => x.teams.includes(TEAM)).sort(byStart)
+const notInTeam = (s) => s.sprints.filter((x) => !x.teams.includes(TEAM) && x.end >= TODAY).sort(byStart)
+const others = (sp) => sp.teams.filter((t) => t !== TEAM)
+const isPast = (sp) => sp.end < TODAY
+const isCur = (sp) => sp.start <= TODAY && TODAY <= sp.end
+const find = (s, id) => s.sprints.find((x) => x.id === Number(id))
+function curIndex(list) { const i = list.findIndex((x) => x.end >= TODAY); return i < 0 ? list.length : i }
+function visibleTeam(s) { const list = teamSprints(s), from = Math.max(0, curIndex(list) - 2); return { list, from, shown: s.earlier ? list : list.slice(from) } }
+
+function defaults(s) {
+  const ts = teamSprints(s), last = ts.at(-1), prev = ts.at(-2)
+  const weeks = Math.round(diff(prev.start, last.start) / 7)
+  const m = last.name.match(/^(.*?)(\d+)$/)
+  return { count: 3, weeks, first: addDays(last.end, GAP), pattern: m ? `${m[1]}{n}` : `${last.name} {n}`, num: m ? Number(m[2]) + 1 : 1 }
+}
+function plan(s, f) {
+  const out = [], count = Math.min(12, Math.max(1, Number(f.count) || 1)), weeks = Math.max(1, Number(f.weeks) || 1)
+  for (let i = 0; i < count; i++) {
+    const start = addDays(f.first, i * weeks * 7), end = addDays(start, weeks * 7 - GAP)
+    const name = f.pattern.replace('{n}', Number(f.num) + i)
+    const existing = s.sprints.find((x) => x.name.toLowerCase() === name.toLowerCase())
+    out.push({ name, start, end, existing })
+  }
+  return out
+}
+function create(s, f) {
+  let made = 0, added = 0
+  for (const r of plan(s, f)) {
+    if (r.existing) { if (!r.existing.teams.includes(TEAM)) { r.existing.teams.push(TEAM); added++ } }
+    else { s.sprints.push({ id: seedId++, name: r.name, start: r.start, end: r.end, teams: [TEAM], items: 0 }); made++ }
+  }
+  toast(s, [made && `Created ${made} sprint${made === 1 ? '' : 's'}`, added && `added ${added} that already existed`].filter(Boolean).join(', ') + '.')
+}
+function save(s, sp, scope) {
+  const get = (k) => scope.querySelector(`[data-f="${k}"]`)?.value.trim()
+  const name = get('name'), start = get('start'), end = get('end')
+  if (!name) return toast(s, 'A sprint needs a name.', true), false
+  if (!start || !end || end < start) return toast(s, 'The end date has to be on or after the start date.', true), false
+  if (s.sprints.some((x) => x !== sp && x.name.toLowerCase() === name.toLowerCase()))
+    return toast(s, `"${name}" already exists in ${PROJECT}.`, true), false
+  const changed = name !== sp.name || start !== sp.start || end !== sp.end
+  Object.assign(sp, { name, start, end })
+  if (changed) toast(s, `Saved ${name}${others(sp).length ? `, for ${others(sp).join(' and ')} too` : ''}.`)
+  return true
+}
+function toast(s, msg, err = false) {
+  s.toast = { msg, err }
+  const t = (s.toastToken = {})
+  setTimeout(() => { if (s.toastToken === t) { s.toast = null; render(s) } }, 3800)
+}
+
+/* ---------- Shared pieces ---------- */
+const sharedWarn = (sp, what = 'A new name or new dates apply') => others(sp).length
+  ? `<div class="warn">${icon('alert', 'sm')}<span><b>${others(sp).join(' and ')}</b> also use${others(sp).length === 1 ? 's' : ''} this sprint. ${what} to them too.</span></div>` : ''
+const usedBy = (sp) => others(sp).map((t) => `<span class="badge team">${esc(t)}</span>`).join(' ')
+const curBadge = (sp) => isCur(sp) ? '<span class="badge cur">Current</span>' : ''
+const editInputs = (sp) =>
+  `<input class="f" data-f="name" value="${esc(sp.name)}" style="width:9rem" aria-label="Name">
+   <input class="f w-date" type="date" data-f="start" value="${sp.start}" aria-label="Start">
+   <span class="muted">to</span>
+   <input class="f w-date" type="date" data-f="end" value="${sp.end}" aria-label="End">`
+function menu(s, sp) {
+  if (s.menu !== sp.id) return ''
+  const inTeam = sp.teams.includes(TEAM)
+  return `<div class="menu" role="menu">
+    <button data-act="edit" data-arg="${sp.id}">${icon('pencil', 'sm')}Rename or change dates</button>
+    ${inTeam ? `<button data-act="remove" data-arg="${sp.id}">${icon('minus', 'sm')}Remove from ${TEAM}</button>` : `<button data-act="add" data-arg="${sp.id}">${icon('plus', 'sm')}Add to ${TEAM}</button>`}
+    <div class="sep"></div>
+    <button class="danger" data-act="delete" data-arg="${sp.id}">${icon('trash', 'sm')}Delete sprint…</button></div>`
+}
+const moreBtn = (s, sp) => `<span class="menu-host"><button class="btn ghost icon" data-act="menu" data-arg="${sp.id}" aria-label="More for ${esc(sp.name)}">${icon('more')}</button>${menu(s, sp)}</span>`
+
+function sidebar() {
+  return `<aside class="sb"><div class="sb-team"><span class="tile">PT</span>${TEAM}</div>
+    <div class="sb-item">${icon('list')}Backlog</div>
+    <div class="sb-item">${icon('gantt')}Delivery plan</div>
+    <div class="sb-item on">${icon('calendar')}Sprints<span class="new">NEW</span></div></aside>`
+}
+
+function newDialog(s) {
+  const f = s.dialog.form
+  return `<div class="backdrop" data-act="close"></div><div class="dlg" role="dialog" style="--w:31rem">
+    <div class="dlg-head"><h4>New sprints</h4><p>Filled in from ${esc(teamSprints(s).at(-1).name)}, the team's last sprint. Each one is created in the project and added to ${TEAM}.</p></div>
+    <div class="dlg-body">
+      <div class="form">
+        <label>How many</label><div class="row"><input class="f w-num" type="number" min="1" max="12" data-form="count" value="${f.count}"></div>
+        <label>Length</label><div class="row"><input class="f w-num" type="number" min="1" max="8" data-form="weeks" value="${f.weeks}"><span class="muted">weeks</span></div>
+        <label>First starts</label><div class="row"><input class="f w-date" type="date" data-form="first" value="${f.first}"><span class="muted">the Monday after the last sprint</span></div>
+        <label>Names</label><div class="row"><input class="f" style="width:8rem" data-form="pattern" value="${esc(f.pattern)}"><span class="muted">from</span><input class="f w-num" type="number" min="0" data-form="num" value="${f.num}"></div>
+      </div>
+      <div class="pv-head">Preview</div>
+      <div class="pv-list" data-preview>${previewRows(s)}</div>
+    </div>
+    <div class="dlg-foot"><button class="btn outline" data-act="close">Cancel</button><button class="btn primary" data-act="create" data-create>${createLabel(s)}</button></div></div>`
+}
+function previewRows(s) {
+  return plan(s, s.dialog.form).map((r) => `<div class="pv-row"><span class="nm">${esc(r.name)}</span><span class="num">${range(r.start, r.end)}</span>
+    <span class="note ${r.existing && !r.existing.teams.includes(TEAM) ? 'add' : ''}">${!r.existing ? 'new' : r.existing.teams.includes(TEAM) ? 'already in the team' : 'exists, will be added'}</span></div>`).join('')
+}
+function createLabel(s) { const n = plan(s, s.dialog.form).filter((r) => !r.existing?.teams.includes(TEAM)).length; return `Create ${n} sprint${n === 1 ? '' : 's'}` }
+
+function deleteDialog(s) {
+  const sp = find(s, s.dialog.id)
+  const targets = teamSprints(s).filter((x) => x !== sp)
+  const def = targets.find((x) => x.start > sp.start) ?? targets.at(-1)
+  return `<div class="backdrop" data-act="close"></div><div class="dlg" role="dialog" style="--w:27rem">
+    <div class="dlg-head"><h4>Delete ${esc(sp.name)}?</h4><p>It's deleted from the ${PROJECT} project, for every team that uses it.</p></div>
+    <div class="dlg-body">
+      ${sharedWarn(sp, 'It disappears')}
+      ${sp.items ? `<div class="form" style="grid-template-columns:auto 1fr"><label>Its <b style="color:var(--fg)">${sp.items}</b> items move to</label>
+        <select class="f" data-f="target">${targets.map((x) => `<option value="${x.id}" ${x === def ? 'selected' : ''}>${esc(x.name)} · ${range(x.start, x.end)}</option>`).join('')}</select></div>`
+        : '<p class="muted" style="margin:0">No work items are in this sprint.</p>'}
+    </div>
+    <div class="dlg-foot"><button class="btn outline" data-act="close">Cancel</button><button class="btn danger-fill" data-act="confirmDelete">Delete sprint</button></div></div>`
+}
+
+/* ---------- A: list ---------- */
+function renderA(s) {
+  const { list, from, shown } = visibleTeam(s)
+  const row = (sp) => {
+    if (s.edit === sp.id) {
+      return `<tr class="editing" data-edit-scope><td colspan="5"><div style="display:flex;gap:.5rem;align-items:center">${editInputs(sp)}</div></td></tr>
+        <tr class="editing edit-strip"><td colspan="5"><div class="inner">${sharedWarn(sp) || '<span style="flex:1"></span>'}<button class="btn outline sm" data-act="cancel">Cancel</button><button class="btn primary sm" data-act="save" data-arg="${sp.id}">Save</button></div></td></tr>`
+    }
+    const inTeam = sp.teams.includes(TEAM)
+    return `<tr class="${isPast(sp) ? 'past' : ''} ${isCur(sp) ? 'cur' : ''}">
+      <td><button class="cell-btn ${isPast(sp) ? '' : 'nm-strong'}" data-act="edit" data-arg="${sp.id}">${esc(sp.name)}</button> ${curBadge(sp)}</td>
+      <td><button class="cell-btn num" data-act="edit" data-arg="${sp.id}">${range(sp.start, sp.end)}</button></td>
+      <td class="muted">${lengthLabel(sp.start, sp.end)}</td>
+      <td>${inTeam ? usedBy(sp) : `<button class="btn outline sm" data-act="add" data-arg="${sp.id}">${icon('plus', 'sm')}Add to team</button>`}</td>
+      <td style="text-align:right">${moreBtn(s, sp)}</td></tr>`
+  }
+  const fold = from > 0 ? `<tr class="fold"><td colspan="5"><button class="cell-btn" data-act="earlier" style="display:inline-flex;gap:.25rem;align-items:center">${icon(s.earlier ? 'chevronDown' : 'chevronRight', 'sm')}${s.earlier ? 'Hide' : 'Show'} ${from} earlier sprints</button></td></tr>` : ''
+  const extra = notInTeam(s)
+  return `<div class="pg-bar"><h3>Sprints</h3><span class="muted">${list.length} in ${TEAM}</span><span class="sp"></span><button class="btn primary" data-act="new">${icon('plus', 'sm')}New sprints</button></div>
+    <div class="pg-body"><table class="grid"><colgroup><col style="width:30%"><col style="width:30%"><col style="width:14%"><col><col style="width:3rem"></colgroup>
+    <thead><tr><th>Name</th><th>Dates</th><th>Length</th><th>Also used by</th><th></th></tr></thead>
+    <tbody>${fold}${shown.map(row).join('')}
+    ${extra.length ? `<tr class="group"><td colspan="5">In ${PROJECT}, not used by this team</td></tr>${extra.map(row).join('')}` : ''}</tbody></table></div>`
+}
+
+/* ---------- B: timeline ---------- */
+const PX = 10
+function renderB(s) {
+  const { list, from } = visibleTeam(s)
+  const shownTeam = s.earlier ? list.slice(Math.max(0, from - 6)) : list.slice(from)
+  const ghosts = plan(s, { ...defaults(s), count: 6 })
+  const extra = notInTeam(s)
+  const t0 = shownTeam[0]?.start ?? ghosts[0].start
+  const t1 = [ghosts.at(-1).end, ...extra.map((x) => x.end)].sort().at(-1)
+  const x = (iso) => diff(t0, iso) * PX
+  const w = (a, b) => (diff(a, b) + 1) * PX - 6
+  const width = x(t1) + PX * 4
+  let months = ''
+  for (let m = t0.slice(0, 7) + '-01'; m <= t1; ) {
+    if (m >= t0) months += `<span class="month" style="left:${x(m)}px">${MON[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}</span>`
+    const [y, mo] = m.split('-').map(Number)
+    m = mo === 12 ? `${y + 1}-01-01` : `${y}-${String(mo + 1).padStart(2, '0')}-01`
+  }
+  const block = (sp, cls = '') => `<button class="blk ${cls} ${isPast(sp) ? 'past' : ''} ${isCur(sp) ? 'cur' : ''} ${others(sp).length ? 'shared' : ''} ${s.sel === sp.id ? 'sel' : ''}" style="left:${x(sp.start)}px;width:${w(sp.start, sp.end)}px" data-act="sel" data-arg="${sp.id}" title="${esc(sp.name)}"><span class="bn">${esc(sp.name)}</span><span class="bd">${range(sp.start, sp.end)}</span></button>`
+  const ghost = (g, k) => `<button class="blk ghost ${k <= s.ghosts ? 'on' : ''}" style="left:${x(g.start)}px;width:${w(g.start, g.end)}px" data-act="ghost" data-arg="${k}" title="Not created yet"><span class="bn">${esc(g.name)}</span><span class="bd">${g.existing ? 'exists · add' : 'not created'}</span></button>`
+  const today = TODAY >= t0 ? `<div class="today" style="left:${x(TODAY) + PX / 2}px"><span>Today</span></div>` : ''
+  const lanes = `<div class="tl" style="width:${width}px">
+    <div class="tl-months">${months}</div>
+    <div class="lane-label">${TEAM}</div>
+    <div class="lane">${today}${shownTeam.map((sp) => block(sp)).join('')}${ghosts.map((g, i) => ghost(g, i + 1)).join('')}</div>
+    ${extra.length ? `<div class="lane-label">In ${PROJECT}, not used by this team</div><div class="lane">${extra.map((sp) => block(sp, 'other')).join('')}</div>` : ''}</div>`
+
+  let below = ''
+  const sel = s.sel && find(s, s.sel)
+  if (s.ghosts) {
+    const f = { ...defaults(s), count: s.ghosts }
+    const rows = plan(s, f)
+    below = `<div class="ghost-bar"><b>${rows.length === 1 ? rows[0].name : `${rows[0].name} – ${rows.at(-1).name}`}</b><span class="muted num">${range(rows[0].start, rows.at(-1).end)} · ${f.weeks} weeks each</span>
+      <span class="sp"></span>
+      <button class="btn outline sm" data-act="ghostClear">Cancel</button><button class="btn primary sm" data-act="createGhosts">Create ${rows.length}</button></div>`
+  } else if (sel) {
+    const inTeam = sel.teams.includes(TEAM)
+    below = `<div class="card" data-edit-scope>
+      <div class="card-row"><b>${esc(sel.name)}</b>${curBadge(sel)}<span class="muted">${lengthLabel(sel.start, sel.end)} · ${sel.items} items</span><span class="sp"></span><button class="btn ghost icon" data-act="unsel" aria-label="Close">${icon('x')}</button></div>
+      <div class="card-row">${editInputs(sel)}</div>
+      ${sharedWarn(sel)}
+      <div class="card-row"><button class="btn primary sm" data-act="save" data-arg="${sel.id}">Save</button>
+        ${inTeam ? `<button class="btn outline sm" data-act="remove" data-arg="${sel.id}">Remove from team</button>` : `<button class="btn outline sm" data-act="add" data-arg="${sel.id}">${icon('plus', 'sm')}Add to team</button>`}
+        <span class="sp"></span><button class="btn ghost sm danger" data-act="delete" data-arg="${sel.id}">${icon('trash', 'sm')}Delete…</button></div></div>`
+  } else {
+    below = '<p class="empty-hint">Click a sprint to rename it or change its dates. Click a hatched sprint to create it, along with any hatched ones before it.</p>'
+  }
+  return `<div class="pg-bar"><h3>Sprints</h3><span class="muted">${list.length} in ${TEAM}</span><span class="sp"></span>
+    ${from > 0 ? `<button class="btn outline" data-act="earlier">${s.earlier ? 'Hide earlier' : 'Earlier sprints'}</button>` : ''}</div>
+    <div class="pg-body"><div class="tl-scroll" data-keep-scroll>${lanes}</div>
+    <div class="tl-legend"><span><span class="dot"></span>Also used by ${OTHER}</span></div>${below}</div>`
+}
+
+/* ---------- C: list and detail ---------- */
+function renderC(s) {
+  const { list, from, shown } = visibleTeam(s)
+  if (!s.sel || !find(s, s.sel)) s.sel = list[curIndex(list)]?.id ?? list.at(-1)?.id
+  const sp = find(s, s.sel)
+  const li = (x) => `<button class="li ${x.id === s.sel ? 'on' : ''} ${isPast(x) ? 'past' : ''}" data-act="sel" data-arg="${x.id}"><span class="tx"><span class="a">${esc(x.name)}</span><span class="b num">${range(x.start, x.end)}</span></span>${isCur(x) ? '<span class="cd" title="Current"></span>' : ''}</button>`
+  const past = shown.filter(isPast), coming = shown.filter((x) => !isPast(x)), extra = notInTeam(s)
+  const side = `<div class="side-list">
+    ${from > 0 ? `<button class="li" data-act="earlier"><span class="tx"><span class="b" style="display:flex;gap:.25rem;align-items:center">${icon(s.earlier ? 'chevronDown' : 'chevronRight', 'sm')}${s.earlier ? 'Hide' : 'Show'} ${from} earlier</span></span></button>` : ''}
+    ${past.length ? `<div class="grp">Past</div>${past.map(li).join('')}` : ''}
+    <div class="grp">Current and upcoming</div>${coming.map(li).join('')}
+    ${extra.length ? `<div class="grp">In ${PROJECT}, not in this team</div>${extra.map(li).join('')}` : ''}</div>`
+  if (!sp) return `<div class="pg-bar"><h3>Sprints</h3></div><div class="pg-body split">${side}</div>`
+  const inTeam = sp.teams.includes(TEAM)
+  const detail = `<div class="detail" data-edit-scope>
+    <h4>${esc(sp.name)} ${curBadge(sp)}</h4>
+    <div class="sub">${isPast(sp) ? 'Ended' : isCur(sp) ? 'Running now' : 'Upcoming'} · ${sp.items} work item${sp.items === 1 ? '' : 's'}</div>
+    ${sharedWarn(sp, 'Changes here apply')}
+    <div class="dform">
+      <label>Name</label><div class="row"><input class="f" data-f="name" value="${esc(sp.name)}" style="width:14rem"></div>
+      <label>Dates</label><div class="row"><input class="f w-date" type="date" data-f="start" value="${sp.start}"><span class="muted">to</span><input class="f w-date" type="date" data-f="end" value="${sp.end}"></div>
+      <label>Length</label><div class="row">${lengthLabel(sp.start, sp.end)}</div>
+      <label>Used by</label><div class="row">${sp.teams.length ? sp.teams.map((t) => `<span class="badge team">${esc(t)}</span>`).join('') : '<span class="muted">No team</span>'}</div>
+    </div>
+    <div class="d-actions"><button class="btn primary" data-act="save" data-arg="${sp.id}">Save changes</button>
+      ${inTeam ? `<button class="btn outline" data-act="remove" data-arg="${sp.id}">Remove from team</button>` : `<button class="btn outline" data-act="add" data-arg="${sp.id}">${icon('plus', 'sm')}Add to team</button>`}
+      <span class="sp"></span><button class="btn ghost danger" data-act="delete" data-arg="${sp.id}">${icon('trash', 'sm')}Delete…</button></div></div>`
+  return `<div class="pg-bar"><h3>Sprints</h3><span class="muted">${list.length} in ${TEAM}</span><span class="sp"></span><button class="btn primary" data-act="new">${icon('plus', 'sm')}New sprints</button></div>
+    <div class="pg-body split">${side}${detail}</div>`
+}
+
+/* ---------- D: every sprint in the project, with a tick ---------- */
+function renderD(s) {
+  const all = [...s.sprints].sort(byStart)
+  const from = Math.max(0, curIndex(all) - 2)
+  const shown = s.earlier ? all : all.slice(from)
+  const depth = 0
+  const row = (sp) => {
+    const inTeam = sp.teams.includes(TEAM)
+    if (s.edit === sp.id) {
+      return `<div class="tr editing" data-edit-scope><span></span><div class="nmc" style="padding-left:${depth * 1.25}rem;grid-column:2 / 6;gap:.5rem">${editInputs(sp)}</div></div>
+        <div class="tr-edit">${sharedWarn(sp) || '<span style="flex:1"></span>'}<button class="btn outline sm" data-act="cancel">Cancel</button><button class="btn primary sm" data-act="save" data-arg="${sp.id}">Save</button></div>`
+    }
+    return `<div class="tr ${isPast(sp) ? 'past' : ''} ${isCur(sp) ? 'cur' : ''}">
+      <input type="checkbox" ${inTeam ? 'checked' : ''} data-act="toggleTeam" data-arg="${sp.id}" aria-label="${TEAM} uses ${esc(sp.name)}">
+      <div class="nmc" style="padding-left:${depth * 1.25}rem"><span class="chev"></span><button class="cell-btn" data-act="edit" data-arg="${sp.id}">${esc(sp.name)}</button>${curBadge(sp)}</div>
+      <div class="num"><button class="cell-btn" data-act="edit" data-arg="${sp.id}">${range(sp.start, sp.end)}</button></div>
+      <div>${usedBy(sp)}</div><div style="text-align:right">${moreBtn(s, sp)}</div></div>`
+  }
+  const fold = from > 0 ? `<div class="tr"><span></span><div class="nmc"><button class="cell-btn muted" data-act="earlier" style="display:inline-flex;gap:.25rem;align-items:center">${icon(s.earlier ? 'chevronDown' : 'chevronRight', 'sm')}${s.earlier ? 'Hide' : 'Show'} ${from} earlier sprints</button></div></div>` : ''
+  return `<div class="pg-bar"><h3>Sprints in ${PROJECT}</h3><span class="muted">Tick the sprints ${TEAM} uses</span><span class="sp"></span><button class="btn primary" data-act="new">${icon('plus', 'sm')}New sprints</button></div>
+    <div class="pg-body" data-keep-scroll>
+      <div class="tr head"><span title="Used by ${TEAM}">${icon('calendar', 'sm')}</span><span>Name</span><span>Dates</span><span>Also used by</span><span></span></div>
+      ${fold}${shown.map(row).join('')}</div>`
+}
+
+/* ---------- Options ---------- */
+const OPTIONS = [
+  { id: 'A', name: 'List', render: renderA,
+    desc: 'A table of the team\'s sprints, in the backlog\'s style. Earlier sprints fold away above the current one. Sprints the project has but this team doesn\'t use are listed below, with "Add to team". Click a name or dates to edit them in the row. "New sprints" opens a dialog that continues from the last sprint and shows a preview before anything is created.',
+    trade: 'Closest to the backlog and quick to scan. Dates are text, so gaps or overlaps between sprints are not visible.', built: 'Table, Dialog, Dropdown Menu, Input, Select' },
+  { id: 'B', name: 'Timeline', render: renderB,
+    desc: 'Sprints as blocks on a time line, like the delivery plan. After the last sprint come hatched sprints that don\'t exist yet: click one to select it and the hatched ones before it, then Create. Click a real sprint to edit it in a card below. Length and names follow the last sprint; change them afterwards if needed.',
+    trade: 'Gaps, overlaps and lengths show at a glance, and it matches the plan. Creating many sprints means scrolling right, and there is no dialog to set length or names up front.', built: 'Button, Input, Select' },
+  { id: 'C', name: 'List with detail', render: renderC,
+    desc: 'A narrow list on the left and the selected sprint on the right: name, dates, length, where it sits in the project, which teams use it, and how many work items it holds. "New sprints" opens the same dialog as in A.',
+    trade: 'The most room to see what a change affects before making it. One sprint at a time, so comparing dates means clicking through.', built: 'Dialog, Input, Select, Badge' },
+  { id: 'D', name: 'All project sprints with ticks', render: renderD,
+    desc: 'Every sprint in the project in one list, ticked when this team uses it, so adding or removing is one click. Click a name or dates to edit them in the row. "New sprints" opens the same dialog as in A.',
+    trade: 'One list instead of two parts, and the tick shows plainly what the team uses. In a project where many teams have their own sprints, the list fills up with sprints that aren\'t yours.', built: 'Checkbox, Dialog, Dropdown Menu, Input' },
+]
+
+const stages = []
+function render(s) {
+  const keep = [...s.el.querySelectorAll('[data-keep-scroll]')].map((e) => [e.scrollLeft, e.scrollTop])
+  s.el.innerHTML = `<div class="app">${sidebar()}<div class="pg">${s.opt.render(s)}</div></div>`
+    + (s.dialog?.kind === 'new' ? newDialog(s) : s.dialog?.kind === 'delete' ? deleteDialog(s) : '')
+    + (s.toast ? `<div class="toast ${s.toast.err ? 'err' : ''}" role="status">${esc(s.toast.msg)}</div>` : '')
+  s.el.querySelectorAll('[data-keep-scroll]').forEach((e, i) => { if (keep[i]) [e.scrollLeft, e.scrollTop] = keep[i] })
+  if (!s.scrolled) {
+    s.scrolled = true
+    const cur = s.el.querySelector('.tr.cur')
+    const body = cur?.closest('.pg-body')
+    if (body) body.scrollTop = cur.offsetTop - 140
+  }
+}
+function act(s, a, arg, target) {
+  const sp = arg != null && arg !== '' ? find(s, arg) : null
+  s.menu = a === 'menu' ? (s.menu === Number(arg) ? null : Number(arg)) : null
+  switch (a) {
+    case 'new': s.dialog = { kind: 'new', form: defaults(s) }; break
+    case 'close': s.dialog = null; break
+    case 'create': create(s, s.dialog.form); s.dialog = null; break
+    case 'edit': s.edit = sp.id; if (s.opt.id === 'B' || s.opt.id === 'C') { s.sel = sp.id; s.edit = null; s.ghosts = 0 } break
+    case 'cancel': s.edit = null; break
+    case 'save': { const scope = target.closest('[data-edit-scope]') ?? s.el.querySelector('[data-edit-scope]'); if (save(s, sp, scope)) s.edit = null; break }
+    case 'remove': sp.teams = sp.teams.filter((t) => t !== TEAM); toast(s, `Removed ${sp.name} from ${TEAM}. It stays in the project, with its items.`); if (s.opt.id === 'C' || s.opt.id === 'B') s.sel = null; break
+    case 'add': sp.teams.push(TEAM); toast(s, `Added ${sp.name} to ${TEAM}.`); break
+    case 'toggleTeam': if (sp.teams.includes(TEAM)) act(s, 'remove', arg); else act(s, 'add', arg); return
+    case 'delete': s.dialog = { kind: 'delete', id: sp.id }; break
+    case 'confirmDelete': {
+      const del = find(s, s.dialog.id), to = find(s, s.el.querySelector('[data-f="target"]')?.value)
+      if (to) to.items += del.items
+      s.sprints = s.sprints.filter((x) => x !== del)
+      toast(s, `Deleted ${del.name}${del.items && to ? `. Its ${del.items} items moved to ${to.name}` : ''}.`)
+      s.dialog = null; s.edit = null; if (s.sel === del.id) s.sel = null
+      break
+    }
+    case 'sel': s.sel = sp.id; s.ghosts = 0; break
+    case 'unsel': s.sel = null; break
+    case 'earlier': s.earlier = !s.earlier; break
+    case 'ghost': { const k = Number(arg); s.ghosts = s.ghosts === k ? k - 1 : k; s.sel = null; break }
+    case 'ghostClear': s.ghosts = 0; break
+    case 'createGhosts': create(s, { ...defaults(s), count: s.ghosts }); s.ghosts = 0; break
+  }
+  render(s)
+}
+
+const host = document.getElementById('options')
+for (const opt of OPTIONS) {
+  host.insertAdjacentHTML('beforeend', `<section id="${opt.id}"><div class="option-head"><span class="letter">${opt.id}</span><div><div class="option-name">${opt.name}</div><p>${opt.desc}</p><p class="tradeoff">${opt.trade}</p><p class="built">shadcn: ${opt.built}</p></div></div><div class="stage"></div></section>`)
+  const s = { opt, el: host.lastElementChild.querySelector('.stage'), sprints: SEED.map((x) => ({ ...x, teams: [...x.teams] })), sel: null, edit: null, menu: null, dialog: null, earlier: false, ghosts: 0, toast: null }
+  s.el.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-act]')
+    if (!t) { if (s.menu != null) { s.menu = null; render(s) } return }
+    if (t.disabled) return
+    act(s, t.dataset.act, t.dataset.arg, t)
+  })
+  s.el.addEventListener('input', (e) => {
+    const k = e.target.dataset.form
+    if (k && s.dialog?.form) {
+      s.dialog.form[k] = e.target.value
+      s.el.querySelector('[data-preview]').innerHTML = previewRows(s)
+      s.el.querySelector('[data-create]').textContent = createLabel(s)
+    }
+  })
+  stages.push(s)
+  render(s)
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return
+  stages.forEach((s) => { if (s.dialog || s.menu != null || s.edit) { s.dialog = null; s.menu = null; s.edit = null; render(s) } })
+})
+
+/* ---------- Theme ---------- */
+const themeBtn = document.getElementById('theme')
+const setTheme = (dark) => { document.documentElement.classList.toggle('dark', dark); themeBtn.innerHTML = icon(dark ? 'sun' : 'moon') }
+setTheme(matchMedia('(prefers-color-scheme: dark)').matches)
+themeBtn.addEventListener('click', () => setTheme(!document.documentElement.classList.contains('dark')))
+</script>
+</body>
+</html>

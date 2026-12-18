@@ -13,7 +13,6 @@ import { spanOf } from './plan-dates.ts'
 import {
   coveredSprints,
   dayAtX,
-  formatDay,
   formatPercent,
   formatSpan,
   freeRow,
@@ -25,12 +24,12 @@ import {
   spanAtX,
   sprintTotals,
   sprintWindow,
-  todayOf,
   xOfDay,
   type Allocation,
   type Grid,
   type Span,
 } from './plan-layout.ts'
+import { formatDay, todayOf } from '../../lib/sprint-dates.ts'
 import { loadAllocations, loadColours, loadRows, loadSnap, saveAllocations, saveColours, saveRows, saveSnap, teamKeyOf } from './plan-storage.ts'
 import { MilestoneDialog } from './MilestoneDialog.tsx'
 import { MilestonePicker } from './MilestonePicker.tsx'

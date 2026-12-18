@@ -1,38 +1,5 @@
 import type { Iteration } from '../../lib/azure-devops.ts'
-
-const dayMs = 24 * 60 * 60 * 1000
-
-// A date as a whole number of days since 1 January 1970, UTC.
-export type Day = number
-
-// Rounded to the nearest midnight UTC. Sprint dates and the dates the plan writes
-// are midnight UTC, but a date written as "00:00+01:00" is kept as 23:00 UTC the
-// day before (checked 2026-12-14), which this puts back on its own day.
-export const dayOf = (iso: string): Day => Math.round(Date.parse(iso) / dayMs)
-
-// The form the plan writes, which Azure DevOps keeps as sent.
-export const isoOf = (day: Day) => `${keyOf(day)}T00:00:00Z`
-
-// "2027-01-04"
-export const keyOf = (day: Day) => new Date(day * dayMs).toISOString().slice(0, 10)
-
-// Today's date where the user is.
-export const todayOf = (now = new Date()): Day => Math.floor((now.getTime() - now.getTimezoneOffset() * 60_000) / dayMs)
-
-const dayFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
-export const formatDay = (day: Day) => dayFormat.format(new Date(day * dayMs))
-
-export interface Sprint {
-  // The start date, such as "2027-01-04". Percentages are kept by it, so a sprint
-  // that is created later keeps the shares planned for it.
-  key: string
-  name: string
-  start: Day
-  // The last day, included.
-  end: Day
-  // Missing for an upcoming sprint that doesn't exist in Azure DevOps yet.
-  iteration?: Iteration
-}
+import { datedSprints, formatDay, keyOf, nextSprintName, type Day, type Sprint } from '../../lib/sprint-dates.ts'
 
 // A bar's dates. `to` is the day after the target date, so a span of one sprint
 // runs from its start to the next sprint's start.
@@ -45,27 +12,6 @@ export interface Span {
 export const formatSpan = (span: Span) => `${formatDay(span.from)} – ${formatDay(span.to - 1)}`
 
 export type Snap = 'sprint' | 'day'
-
-export function datedSprints(iterations: Iteration[]): Sprint[] {
-  return iterations
-    .flatMap((iteration) => {
-      const { startDate, finishDate } = iteration.attributes
-      if (!startDate || !finishDate) return []
-      const start = dayOf(startDate)
-      const end = dayOf(finishDate)
-      return end < start ? [] : [{ key: keyOf(start), name: iteration.name, start, end, iteration }]
-    })
-    .sort((a, b) => a.start - b.start)
-}
-
-// "Sprint 18" gives "Sprint 19", and "26_09" gives "26_10". The last number counts up,
-// keeping its zero padding. A name without a number gets the step added.
-export function nextSprintName(name: string, step: number) {
-  const match = /^(.*?)(\d+)(\D*)$/.exec(name)
-  if (!match) return `${name} +${step}`
-  const [, before, digits, after] = match
-  return `${before}${String(Number(digits) + step).padStart(digits.length, '0')}${after}`
-}
 
 const sprintsBeforeToday = 2
 const daysAhead = 183

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { IterationNode } from '../../../lib/azure-devops.ts'
-import { dayOf } from '../../../pages/plan/plan-layout.ts'
-import { existingNode, parentPathOf, sprintNode } from '../../../pages/plan/plan-sprints.ts'
+import type { IterationNode, IterationNodeCreate } from '../../lib/azure-devops.ts'
+import { dayOf } from '../../lib/sprint-dates.ts'
+import { createSprints, existingNode, parentPathOf, sprintNode, type SprintNodesClient } from '../../lib/sprint-nodes.ts'
 
 const d = (date: string) => dayOf(`${date}T00:00:00Z`)
 const node = (name: string): IterationNode => ({ id: 1, identifier: `id-${name}`, name, path: `\\Project\\Iteration\\${name}` })
@@ -29,9 +29,52 @@ describe('existingNode', () => {
 
 describe('sprintNode', () => {
   it('sends the name and the first and last day at midnight UTC', () => {
-    expect(sprintNode({ key: '2027-01-13', name: 'Sprint 21', start: d('2027-01-13'), end: d('2027-02-09') })).toEqual({
+    expect(sprintNode({ name: 'Sprint 21', start: d('2027-01-13'), end: d('2027-02-09') })).toEqual({
       name: 'Sprint 21',
       attributes: { startDate: '2027-01-13T00:00:00Z', finishDate: '2027-02-09T00:00:00Z' },
     })
+  })
+})
+
+describe('createSprints', () => {
+  function fakeClient(siblings: IterationNode[], failOn?: string) {
+    const calls: string[] = []
+    const client: SprintNodesClient = {
+      iterationNode: async () => ({ ...node('Iteration'), children: siblings }),
+      createIteration: async (_parent: string, created: IterationNodeCreate) => {
+        calls.push(`create ${created.name}`)
+        if (created.name === failOn) throw new Error('refused')
+        return node(created.name)
+      },
+      addTeamIteration: async (id: string) => {
+        calls.push(`add ${id}`)
+        return { id, name: id, path: id, attributes: {} }
+      },
+    }
+    return { client, calls }
+  }
+  const draft = (name: string) => ({ name, start: d('2027-01-04'), end: d('2027-01-17') })
+
+  it('creates new sprints and adds an existing one as it is, in order', async () => {
+    const { client, calls } = fakeClient([node('sprint 12')])
+    const result = await createSprints(client, '', [draft('Sprint 11'), draft('Sprint 12')], { addToTeam: true })
+    expect(calls).toEqual(['create Sprint 11', 'add id-Sprint 11', 'add id-sprint 12'])
+    expect(result.done.map(({ existed }) => existed)).toEqual([false, true])
+    expect(result.failed).toBeUndefined()
+  })
+
+  it('only creates the new ones when the team is left out', async () => {
+    const { client, calls } = fakeClient([node('sprint 12')])
+    const result = await createSprints(client, '', [draft('Sprint 11'), draft('Sprint 12')], { addToTeam: false })
+    expect(calls).toEqual(['create Sprint 11'])
+    expect(result.done.map(({ existed }) => existed)).toEqual([false, true])
+  })
+
+  it('stops at the first failure and says which sprint failed', async () => {
+    const { client, calls } = fakeClient([], 'Sprint 12')
+    const result = await createSprints(client, '', [draft('Sprint 11'), draft('Sprint 12'), draft('Sprint 13')], { addToTeam: true })
+    expect(calls).toEqual(['create Sprint 11', 'add id-Sprint 11', 'create Sprint 12'])
+    expect(result.done).toHaveLength(1)
+    expect(result.failed?.draft.name).toBe('Sprint 12')
   })
 })

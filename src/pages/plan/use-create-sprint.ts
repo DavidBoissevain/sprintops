@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AzureDevOpsError, retryOnReset, type AzureDevOpsClient, type Iteration } from '../../lib/azure-devops.ts'
+import { AzureDevOpsError, type AzureDevOpsClient, type Iteration } from '../../lib/azure-devops.ts'
+import { datedSprints, formatDay, type Sprint } from '../../lib/sprint-dates.ts'
+import { createSprints, parentPathOf, type SprintNodesClient } from '../../lib/sprint-nodes.ts'
 import { toasts } from '../../lib/toasts.ts'
-import { datedSprints, formatDay, type Sprint } from './plan-layout.ts'
-import { existingNode, parentPathOf, sprintNode } from './plan-sprints.ts'
 
-export type SprintClient = Pick<AzureDevOpsClient, 'iterationNode' | 'createIteration' | 'addTeamIteration' | 'teamKey'>
+export type SprintClient = SprintNodesClient & Pick<AzureDevOpsClient, 'teamKey'>
 
 const reasonOf = (error: unknown) =>
   error instanceof AzureDevOpsError ? (error.detail ?? error.message) : error instanceof Error ? error.message : String(error)
@@ -18,12 +18,9 @@ export function useCreateSprint(client: SprintClient, iterations: Iteration[]) {
     mutationKey: ['create-sprint', ...client.teamKey],
     mutationFn: async (sprint: Sprint) => {
       const last = datedSprints(iterations).at(-1)?.iteration
-      const parent = last ? parentPathOf(last.path) : ''
-      const siblings = (await retryOnReset(() => client.iterationNode(parent))).children
-      const existing = existingNode(siblings, sprint.name)
-      const node = existing ?? (await client.createIteration(parent, sprintNode(sprint)))
-      await client.addTeamIteration(node.identifier)
-      return { node, existed: !!existing }
+      const { done, failed } = await createSprints(client, last ? parentPathOf(last.path) : '', [sprint], { addToTeam: true })
+      if (failed) throw failed.error
+      return done[0]
     },
     onSuccess: ({ node, existed }, sprint) =>
       toasts.add({
@@ -34,6 +31,10 @@ export function useCreateSprint(client: SprintClient, iterations: Iteration[]) {
         timeout: 5000,
       }),
     onError: (error, sprint) => toasts.add({ title: `Could not create "${sprint.name}"`, description: reasonOf(error) }),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['iterations', ...client.teamKey] }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['iterations', ...client.teamKey] }),
+        queryClient.invalidateQueries({ queryKey: ['sprints', client.teamKey[0]] }),
+      ]),
   })
 }

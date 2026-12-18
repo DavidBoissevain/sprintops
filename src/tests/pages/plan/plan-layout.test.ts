@@ -1,16 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { Iteration } from '../../../lib/azure-devops.ts'
+import { datedSprints, dayOf, isoOf, keyOf, nextSprintName } from '../../../lib/sprint-dates.ts'
 import {
   coveredSprints,
-  datedSprints,
   dayAtX,
-  dayOf,
   insertRow,
-  isoOf,
-  keyOf,
   layoutRows,
   moveSpan,
-  nextSprintName,
   parsePercent,
   reallocate,
   resizeSpan,
