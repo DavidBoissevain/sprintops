@@ -67,13 +67,20 @@ export const isCurrent = (row: SprintRow, today: Day) => row.start !== undefined
 // A sprint that has ended. It can't be deleted, and no team can stop using it.
 export const isPast = (row: SprintRow, today: Day) => row.end !== undefined && row.end < today
 
-// "4 weeks" when the length is near whole weeks (a Monday-to-Friday sprint of 12
-// days is "2 weeks"), otherwise "10 days".
+const plural = (count: number, unit: string) => (count === 1 ? `1 ${unit}` : `${count} ${unit}s`)
+
+// The exact length: "4 weeks" only for whole weeks, else "2 weeks + 1 day", or
+// "4 days" under a week. A sprint ending on a Friday counts the weekend after it,
+// so Monday to Friday a week later is "2 weeks".
 export function lengthLabel(start: Day, end: Day) {
   const days = end - start + 1
-  const weeks = Math.round(days / 7)
-  if (weeks >= 1 && Math.abs(days - weeks * 7) <= 2) return weeks === 1 ? '1 week' : `${weeks} weeks`
-  return days === 1 ? '1 day' : `${days} days`
+  // Day 0, 1 January 1970, was a Thursday; 5 is Friday, as in getUTCDay.
+  const endsFriday = (end + 4) % 7 === 5
+  const counted = endsFriday && (days + 2) % 7 === 0 ? days + 2 : days
+  const weeks = Math.floor(counted / 7)
+  const rest = counted % 7
+  if (weeks === 0) return plural(days, 'day')
+  return rest === 0 ? plural(weeks, 'week') : `${plural(weeks, 'week')} + ${plural(rest, 'day')}`
 }
 
 // A short sprint (an IP sprint, for example) after every few sprints, over and over
@@ -240,14 +247,20 @@ export function roundsOf(planned: PlannedSprint[], form: NewSprintsForm): Planne
   return rounds
 }
 
-// The project's other sprints a deleted sprint's items can move to, and the one
-// picked at first: the next sprint, or else the last one before it. "No sprint" is
-// always offered too.
-export function deleteTargets(rows: SprintRow[], deleting: SprintRow) {
-  const targets = rows.filter((row) => row.id !== deleting.id)
-  const next = deleting.start === undefined ? undefined : targets.find((row) => row.start !== undefined && row.start > deleting.start!)
+// The project's other sprints deleted sprints' items can move to, and the one picked
+// at first: the next sprint after the last one deleted, or else the last one before
+// them. "No sprint" is always offered too.
+export function deleteTargets(rows: SprintRow[], deleting: SprintRow[]) {
+  const ids = new Set(deleting.map((row) => row.id))
+  const targets = rows.filter((row) => !ids.has(row.id))
+  const starts = deleting.flatMap((row) => (row.start === undefined ? [] : [row.start]))
+  const latest = starts.length === deleting.length ? Math.max(...starts) : undefined
+  const next = latest === undefined ? undefined : targets.find((row) => row.start !== undefined && row.start > latest)
   return { targets, initial: next ?? targets.filter((row) => row.start !== undefined).at(-1) }
 }
+
+// The sprints that can be deleted: past sprints can't.
+export const deletable = (rows: SprintRow[], today: Day) => rows.filter((row) => !isPast(row, today))
 
 // What's wrong with an edit, if anything.
 export function editProblem(name: string, start: Day, end: Day) {

@@ -1,12 +1,14 @@
 import { ChevronDown, ChevronRight, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { AzureDevOpsClient } from '../../lib/azure-devops.ts'
+import { contextSelection, emptySelection, isTableKey, keepVisible, selectRow } from '../../lib/row-selection.ts'
 import type { Day } from '../../lib/sprint-dates.ts'
 import { DeleteSprintDialog } from './DeleteSprintDialog.tsx'
+import { EditSprintDialog } from './EditSprintDialog.tsx'
 import { NewSprintsDialog } from './NewSprintsDialog.tsx'
 import type { SprintsData } from './sprints-api.ts'
-import { folderOf, isCurrent, isPast, newSprintsDefaults, type SprintRow } from './sprints-logic.ts'
+import { deletable, folderOf, isCurrent, isPast, newSprintsDefaults, type SprintRow } from './sprints-logic.ts'
 import { SprintRowView } from './SprintRow.tsx'
 import { useSprintWrites } from './use-sprint-writes.ts'
 
@@ -26,12 +28,44 @@ interface ProjectSprintsProps {
 export function ProjectSprints({ client, data, rows, today, folded, showEarlier, onShowEarlier, onAssign }: ProjectSprintsProps) {
   const [project, myTeam] = client.teamKey
   const writes = useSprintWrites(client, onAssign)
-  const [editing, setEditing] = useState<string>()
+  const [editing, setEditing] = useState<SprintRow>()
   const [creating, setCreating] = useState(false)
-  const [deleting, setDeleting] = useState<SprintRow>()
-  const shown = showEarlier ? rows : rows.slice(folded)
-  const othersOf = (row: SprintRow) => row.teams.filter((team) => team !== myTeam)
+  // The sprints the delete dialog asks about, kept while it is open, and the past ones left out.
+  const [deleting, setDeleting] = useState<{ rows: SprintRow[]; skipped: number }>()
+  const shown = useMemo(() => (showEarlier ? rows : rows.slice(folded)), [rows, folded, showEarlier])
+  const shownIds = useMemo(() => shown.map((row) => row.id), [shown])
+  const [selection, setSelection] = useState(emptySelection<string>)
+  const [selectionRows, setSelectionRows] = useState(shownIds)
+  // Adjusted while rendering, not in an effect, so a hidden row never shows as selected.
+  if (selectionRows !== shownIds) {
+    setSelectionRows(shownIds)
+    setSelection(keepVisible(selection, shownIds))
+  }
+  const selected = shown.filter((row) => selection.ids.has(row.id))
+  const othersOf = (sprints: SprintRow[]) => [...new Set(sprints.flatMap((row) => row.teams))].filter((team) => team !== myTeam)
   const last = rows.filter((row) => row.end !== undefined).at(-1)
+
+  // A delete from a selected row takes the whole selection; from any other row, that row alone.
+  const deleteFrom = (row: SprintRow) => (selection.ids.has(row.id) ? selected : [row])
+
+  function askDelete(sprints: SprintRow[]) {
+    const kept = deletable(sprints, today)
+    if (kept.length > 0) setDeleting({ rows: kept, skipped: sprints.length - kept.length })
+  }
+
+  // The Delete key, or Backspace as on a Mac, asks to delete the selected sprints, as in the backlog.
+  const deleteKey = useEffectEvent((event: KeyboardEvent) => {
+    if ((event.key !== 'Delete' && event.key !== 'Backspace') || event.repeat || !isTableKey(event) || writes.pending) return
+    if (deletable(selected, today).length === 0) return
+    event.preventDefault()
+    askDelete(selected)
+  })
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => deleteKey(event)
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   return (
     <>
@@ -66,17 +100,17 @@ export function ProjectSprints({ client, data, rows, today, folded, showEarlier,
               <SprintRowView
                 key={row.id}
                 row={row}
-                others={othersOf(row)}
                 current={isCurrent(row, today)}
                 past={isPast(row, today)}
-                today={today}
-                editing={editing === row.id}
+                selected={selection.ids.has(row.id)}
                 busy={writes.pending}
-                onEdit={() => setEditing(row.id)}
-                onCancel={() => setEditing(undefined)}
-                onSave={(draft) => writes.update.mutate({ row, draft }, { onSuccess: () => setEditing(undefined) })}
+                several={deleteFrom(row).length > 1}
+                deleteCount={deletable(deleteFrom(row), today).length}
+                onSelect={(mode) => setSelection((current) => selectRow(current, shownIds, row.id, mode))}
+                onContextSelect={() => setSelection((current) => contextSelection(current, row.id))}
+                onEdit={() => setEditing(row)}
                 onAssign={() => onAssign(row.id)}
-                onDelete={() => !isPast(row, today) && setDeleting(row)}
+                onDelete={() => askDelete(deleteFrom(row))}
               />
             ))}
             {rows.length === 0 && (
@@ -100,14 +134,28 @@ export function ProjectSprints({ client, data, rows, today, folded, showEarlier,
           onClose={() => setCreating(false)}
         />
       )}
+      {editing && (
+        <EditSprintDialog
+          row={editing}
+          others={othersOf([editing])}
+          today={today}
+          saving={writes.update.isPending}
+          onSave={(draft) => writes.update.mutate({ row: editing, draft }, { onSuccess: () => setEditing(undefined) })}
+          onClose={() => setEditing(undefined)}
+        />
+      )}
       {deleting && (
         <DeleteSprintDialog
-          row={deleting}
+          deleting={deleting.rows}
+          skipped={deleting.skipped}
           rows={rows}
-          others={othersOf(deleting)}
+          others={othersOf(deleting.rows)}
           project={project}
           client={client}
-          onDelete={(target) => writes.destroy.mutate({ row: deleting, target })}
+          onDelete={(target) => {
+            writes.destroy.mutate({ rows: deleting.rows, target })
+            setSelection(emptySelection<string>())
+          }}
           onClose={() => setDeleting(undefined)}
         />
       )}

@@ -3,11 +3,11 @@ import { draggable, dropTargetForElements } from '@atlaskit/pragmatic-drag-and-d
 import { disableNativeDragPreview } from '@atlaskit/pragmatic-drag-and-drop/element/disable-native-drag-preview'
 import { attachClosestEdge, extractClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge'
 import { ChevronRight, Plus } from 'lucide-react'
-import { useEffect, useEffectEvent, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { sidePadding, type Column, type Rollup } from './backlog-columns.ts'
 import { dropKind, isItemDrag, itemDragData, itemDragKind, type DragRow, type DropPosition, type ItemDragData } from '../move/backlog-move.ts'
-import type { SelectMode } from './backlog-selection.ts'
+import { hasModifier, selectMode, type SelectMode } from '../../../lib/row-selection.ts'
 import type { BacklogNode } from '../backlog-tree.ts'
 import { BacklogCell } from './BacklogCell.tsx'
 import { TypeIcon } from '../BacklogIcons.tsx'
@@ -18,14 +18,6 @@ const openDelay = 600
 export interface RowDropData {
   id: number
   position: DropPosition
-}
-
-const hasModifier = (event: MouseEvent) => event.shiftKey || event.ctrlKey || event.metaKey
-
-function selectMode(event: MouseEvent): SelectMode {
-  if (event.shiftKey) return 'range'
-  if (event.ctrlKey || event.metaKey) return 'toggle'
-  return 'only'
 }
 
 interface BacklogRowProps {

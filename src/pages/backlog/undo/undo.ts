@@ -11,14 +11,5 @@ export type UndoEntry =
 export const isUndoKey = (event: KeyboardEvent) =>
   (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'z'
 
-// Typing keeps its own Undo and Delete, as in the description editor.
-export function isTyping(target: EventTarget | null) {
-  if (!(target instanceof HTMLElement)) return false
-  return target.isContentEditable || target.closest('input, textarea, select, [contenteditable="true"]') !== null
-}
-
-// Base UI toasts also have role="dialog", so dialogs are found by their slot.
-export const isDialogOpen = () => document.querySelector('[data-slot="dialog-content"], [data-slot="alert-dialog-content"]') !== null
-
 // Backlog shortcuts work only when nothing else would take the key.
-export const isBacklogKey = (event: KeyboardEvent) => !event.defaultPrevented && !isTyping(event.target) && !isDialogOpen()
+export { isTableKey as isBacklogKey } from '../../../lib/row-selection.ts'

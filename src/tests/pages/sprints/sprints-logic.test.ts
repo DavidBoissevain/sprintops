@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { IterationNode } from '../../../lib/azure-devops.ts'
 import { dayOf } from '../../../lib/sprint-dates.ts'
 import {
+  deletable,
   deleteTargets,
   editProblem,
   folderOf,
@@ -81,10 +82,21 @@ describe('foldCount and isCurrent', () => {
 })
 
 describe('lengthLabel', () => {
-  it('rounds to whole weeks when close, else counts days', () => {
+  it('says whole weeks only when exact', () => {
+    // Wednesday to Tuesday, 28 days.
     expect(lengthLabel(d('2026-12-09'), d('2027-01-05'))).toBe('4 weeks')
+    // Monday to Friday: the weekend after it counts.
     expect(lengthLabel(d('2026-12-07'), d('2026-12-18'))).toBe('2 weeks')
-    expect(lengthLabel(d('2026-12-07'), d('2026-12-16'))).toBe('10 days')
+    expect(lengthLabel(d('2026-12-07'), d('2026-12-11'))).toBe('1 week')
+  })
+
+  it('adds the days left over, and counts days under a week', () => {
+    // Monday to Monday two weeks later, 15 days.
+    expect(lengthLabel(d('2026-12-07'), d('2026-12-21'))).toBe('2 weeks + 1 day')
+    // Monday to Wednesday a week later, 10 days.
+    expect(lengthLabel(d('2026-12-07'), d('2026-12-16'))).toBe('1 week + 3 days')
+    // Monday to Thursday.
+    expect(lengthLabel(d('2026-12-07'), d('2026-12-10'))).toBe('4 days')
     expect(lengthLabel(d('2026-12-07'), d('2026-12-07'))).toBe('1 day')
   })
 })
@@ -254,13 +266,29 @@ describe('yearCount and roundsOf', () => {
 
 describe('deleteTargets', () => {
   it("offers the project's other sprints and picks the next one", () => {
-    const { targets, initial } = deleteTargets(rows, rows[1])
+    const { targets, initial } = deleteTargets(rows, [rows[1]])
     expect(targets.map((target) => target.name)).toEqual(['Sprint 1', 'Sprint 3', 'Backlog'])
     expect(initial?.name).toBe('Sprint 3')
   })
 
   it('picks the last dated sprint when the deleted one is the last', () => {
-    expect(deleteTargets(rows, rows[2]).initial?.name).toBe('Sprint 2')
+    expect(deleteTargets(rows, [rows[2]]).initial?.name).toBe('Sprint 2')
+  })
+
+  it('leaves out every deleted sprint and picks the one after the last of them', () => {
+    const { targets, initial } = deleteTargets(rows, [rows[0], rows[1]])
+    expect(targets.map((target) => target.name)).toEqual(['Sprint 3', 'Backlog'])
+    expect(initial?.name).toBe('Sprint 3')
+  })
+
+  it('picks the last dated sprint left when the deleted ones include the last', () => {
+    expect(deleteTargets(rows, [rows[1], rows[2]]).initial?.name).toBe('Sprint 1')
+  })
+})
+
+describe('deletable', () => {
+  it('leaves out past sprints', () => {
+    expect(deletable(rows, d('2026-12-18')).map((row) => row.name)).toEqual(['Sprint 3', 'Backlog'])
   })
 })
 
