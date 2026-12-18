@@ -9,7 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Separator } from '@/components/ui/separator'
 import { Toggle } from '@/components/ui/toggle'
 import { cn } from '@/lib/utils'
-import { animateHeight } from './animate-height.ts'
+import { animateHeight } from '../../../lib/animate-height.ts'
 import { descriptionExtensions, descriptionHtml, editorInput } from './description-editor.ts'
 
 const formatBarKey = 'sprintops.format-bar'

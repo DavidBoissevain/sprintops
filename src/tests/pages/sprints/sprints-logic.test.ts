@@ -8,12 +8,16 @@ import {
   foldCount,
   isCurrent,
   lengthLabel,
+  maxRounds,
   newSprintsDefaults,
   plannedSprints,
   projectRows,
+  roundsOf,
   teamOrder,
   tickChanges,
   withChanges,
+  yearCount,
+  type NewSprintsForm,
   type SprintRow,
 } from '../../../pages/sprints/sprints-logic.ts'
 
@@ -95,9 +99,19 @@ const row = (name: string, start: string, end: string, teams: string[] = []): Sp
   teams,
 })
 
+const noIp = { every: 4, weeks: 1, ending: '_IP', first: 4 }
+
 describe('newSprintsDefaults', () => {
   it("continues from the project's last dated sprint", () => {
-    expect(newSprintsDefaults(rows, d('2026-12-18'))).toEqual({ count: 3, weeks: 4, first: d('2027-01-06'), name: 'Sprint 4' })
+    expect(newSprintsDefaults(rows, d('2026-12-18'))).toEqual({
+      count: 3,
+      rounds: 1,
+      weeks: 4,
+      first: d('2027-01-06'),
+      name: 'Sprint 4',
+      ip: false,
+      rhythm: noIp,
+    })
   })
 
   it('keeps zero padding in the next name', () => {
@@ -110,16 +124,46 @@ describe('newSprintsDefaults', () => {
       row('27_04', '2027-03-11', '2027-03-31'),
       row('27_05_IP', '2027-04-01', '2027-04-07'),
     ]
-    expect(newSprintsDefaults(withIp, d('2026-12-18'))).toEqual({ count: 3, weeks: 3, first: d('2027-04-08'), name: '27_06' })
+    expect(newSprintsDefaults(withIp, d('2026-12-18'))).toMatchObject({ count: 3, weeks: 3, first: d('2027-04-08'), name: '27_06' })
   })
 
   it('starts today with two weeks when the project has no sprints', () => {
-    expect(newSprintsDefaults([], d('2026-12-18'))).toEqual({ count: 3, weeks: 2, first: d('2026-12-18'), name: 'Sprint 1' })
+    expect(newSprintsDefaults([], d('2026-12-18'))).toEqual({
+      count: 3,
+      rounds: 1,
+      weeks: 2,
+      first: d('2026-12-18'),
+      name: 'Sprint 1',
+      ip: false,
+      rhythm: noIp,
+    })
+  })
+
+  // As in Asset Degeneration: 26_19IP, then 27_01 to 27_04 of three weeks and 27_05_IP.
+  const pi = [
+    row('26_19IP', '2026-12-31', '2027-01-06'),
+    row('27_01', '2027-01-07', '2027-01-27'),
+    row('27_02', '2027-01-28', '2027-02-17'),
+    row('27_03', '2027-02-18', '2027-03-10'),
+    row('27_04', '2027-03-11', '2027-03-31'),
+    row('27_05_IP', '2027-04-01', '2027-04-07'),
+  ]
+
+  it('leaves IP sprints off, with the rhythm read from the last IP sprints', () => {
+    expect(newSprintsDefaults(pi, d('2026-12-18'))).toMatchObject({ ip: false, rhythm: { every: 4, weeks: 1, ending: '_IP', first: 4 } })
+  })
+
+  it('places the next IP sprint so the rhythm carries on', () => {
+    expect(newSprintsDefaults(pi.slice(0, 4), d('2026-12-18'))).toMatchObject({
+      weeks: 3,
+      name: '27_04',
+      rhythm: { every: 4, weeks: 1, ending: 'IP', first: 1 },
+    })
   })
 })
 
 describe('plannedSprints', () => {
-  const form = { count: 3, weeks: 4, first: d('2027-01-06'), name: 'Sprint 4' }
+  const form: NewSprintsForm = { count: 3, rounds: 1, weeks: 4, first: d('2027-01-06'), name: 'Sprint 4', ip: false, rhythm: noIp }
 
   it('makes sprints back to back, counting the name up', () => {
     const planned = plannedSprints(form, [])
@@ -134,9 +178,77 @@ describe('plannedSprints', () => {
     expect(plannedSprints(form, ['sprint 4', 'SPRINT 6']).map((sprint) => sprint.status)).toEqual(['exists', 'new', 'exists'])
   })
 
-  it('keeps the count between 1 and 12', () => {
-    expect(plannedSprints({ ...form, count: 40 }, [])).toHaveLength(12)
+  it('keeps the count between 1 and 40', () => {
+    expect(plannedSprints({ ...form, count: 99 }, [])).toHaveLength(40)
     expect(plannedSprints({ ...form, count: 0 }, [])).toHaveLength(1)
+  })
+
+  // A year of rounds from 27_06: 4 sprints of three weeks, then an IP week.
+  const year: NewSprintsForm = { count: 3, rounds: 4, weeks: 3, first: d('2027-04-08'), name: '27_06', ip: true, rhythm: noIp }
+
+  it('makes whole rounds, whatever the sprint count says', () => {
+    expect(plannedSprints({ ...year, rounds: 1 }, []).map((sprint) => sprint.name)).toEqual(['27_06', '27_07', '27_08', '27_09', '27_10_IP'])
+  })
+
+  it('adds a short sprint after every four, which takes the next number, and starts at 01 in a new year', () => {
+    const planned = plannedSprints(year, [])
+    expect(planned.map((sprint) => sprint.name)).toEqual([
+      '27_06', '27_07', '27_08', '27_09', '27_10_IP',
+      '27_11', '27_12', '27_13', '27_14', '27_15_IP',
+      '27_16', '27_17', '27_18', '27_19', '27_20_IP',
+      '28_01', '28_02', '28_03', '28_04', '28_05_IP',
+    ])
+    expect(planned.filter((sprint) => sprint.ip).map((sprint) => sprint.name)).toEqual(['27_10_IP', '27_15_IP', '27_20_IP', '28_05_IP'])
+    // 27_20_IP starts in 2027 and runs into 2028, so the first sprint of 2028 is the one after it.
+    expect(planned[14]).toMatchObject({ start: d('2027-12-30'), end: d('2028-01-05') })
+    expect(planned[15]).toMatchObject({ start: d('2028-01-06'), end: d('2028-01-26') })
+    expect(planned.at(-1)).toMatchObject({ start: d('2028-03-30'), end: d('2028-04-05') })
+  })
+
+  it('first finishes a round the project is partway through, which counts as one', () => {
+    const planned = plannedSprints({ ...year, rounds: 2, rhythm: { ...noIp, first: 2 } }, [])
+    expect(planned.map((sprint) => sprint.name)).toEqual(['27_06', '27_07', '27_08_IP', '27_09', '27_10', '27_11', '27_12', '27_13_IP'])
+  })
+
+  it('makes the first new sprint the short one when the round only lacks it', () => {
+    const planned = plannedSprints({ ...year, rounds: 1, rhythm: { ...noIp, first: 0 } }, [])
+    expect(planned.map(({ name, start, end }) => [name, start, end])).toEqual([['27_06_IP', d('2027-04-08'), d('2027-04-14')]])
+  })
+
+  it('keeps rounds within 40 sprints', () => {
+    expect(maxRounds(year)).toBe(8)
+    expect(plannedSprints({ ...year, rounds: 99 }, [])).toHaveLength(40)
+  })
+
+  it('knows short sprints that exist', () => {
+    expect(plannedSprints({ ...year, rounds: 1 }, ['27_10_ip']).map((sprint) => sprint.status)).toEqual(['new', 'new', 'new', 'new', 'exists'])
+  })
+
+  it('keeps counting names that do not begin with their year', () => {
+    const plain = { ...form, count: 4, weeks: 2, first: d('2027-12-01'), name: 'Sprint 18' }
+    expect(plannedSprints(plain, []).map((sprint) => sprint.name)).toEqual(['Sprint 18', 'Sprint 19', 'Sprint 20', 'Sprint 21'])
+    expect(plannedSprints({ ...plain, name: '26_10' }, []).map((sprint) => sprint.name)).toEqual(['26_10', '26_11', '26_12', '26_13'])
+  })
+})
+
+describe('yearCount and roundsOf', () => {
+  const year: NewSprintsForm = { count: 3, rounds: 1, weeks: 3, first: d('2027-04-08'), name: '27_06', ip: true, rhythm: noIp }
+
+  it('counts the rounds, or without short sprints the sprints, that fit in 52 weeks', () => {
+    // A round is 4 × 3 + 1 = 13 weeks, so 4 fill the year exactly.
+    expect(yearCount(year)).toBe(4)
+    expect(yearCount({ ...year, rhythm: { ...noIp, every: 5 } })).toBe(3)
+    expect(yearCount({ ...year, weeks: 2, ip: false })).toBe(26)
+  })
+
+  it('groups the sprints by round, the first partial when it finishes one', () => {
+    const partway = { ...year, rounds: 2, rhythm: { ...noIp, first: 2 } }
+    const rounds = roundsOf(plannedSprints(partway, []), partway)
+    expect(rounds.map((round) => [round.partial, round.sprints.map((sprint) => sprint.name)])).toEqual([
+      [true, ['27_06', '27_07', '27_08_IP']],
+      [false, ['27_09', '27_10', '27_11', '27_12', '27_13_IP']],
+    ])
+    expect(roundsOf(plannedSprints(year, []), year).map((round) => round.partial)).toEqual([false])
   })
 })
 
@@ -174,23 +286,34 @@ describe('tickChanges and withChanges', () => {
     row('D', '2027-02-12', '2027-02-25'),
   ]
 
+  // Before every sprint in the grid, so none is past.
+  const today = d('2026-12-01')
+
   it('flips the clicked sprint for that team', () => {
-    expect(tickChanges(grid, 'Data', 'id-B')).toEqual([{ id: 'id-B', name: 'B', team: 'Data', on: true }])
-    expect(tickChanges(grid, 'Data', 'id-A')).toEqual([{ id: 'id-A', name: 'A', team: 'Data', on: false }])
+    expect(tickChanges(grid, 'Data', 'id-B', today)).toEqual([{ id: 'id-B', name: 'B', team: 'Data', on: true }])
+    expect(tickChanges(grid, 'Data', 'id-A', today)).toEqual([{ id: 'id-A', name: 'A', team: 'Data', on: false }])
   })
 
   it("with Shift, gives the range from the earlier click the clicked sprint's new value, leaving out those that have it", () => {
-    const changes = tickChanges(grid, 'Data', 'id-D', { id: 'id-A', team: 'Data' })
+    const changes = tickChanges(grid, 'Data', 'id-D', today, { id: 'id-A', team: 'Data' })
     expect(changes.map((change) => [change.name, change.on])).toEqual([
       ['B', true],
       ['D', true],
     ])
     // Upwards works the same.
-    expect(tickChanges(grid, 'Data', 'id-A', { id: 'id-C', team: 'Data' }).map((change) => change.name)).toEqual(['A', 'C'])
+    expect(tickChanges(grid, 'Data', 'id-A', today, { id: 'id-C', team: 'Data' }).map((change) => change.name)).toEqual(['A', 'C'])
   })
 
   it("ignores an earlier click in another team's column", () => {
-    expect(tickChanges(grid, 'Data', 'id-D', { id: 'id-A', team: 'Ops' })).toHaveLength(1)
+    expect(tickChanges(grid, 'Data', 'id-D', today, { id: 'id-A', team: 'Ops' })).toHaveLength(1)
+  })
+
+  it('never unticks a past sprint, alone or in a range, but still ticks one', () => {
+    // A and B have ended; C is current.
+    const later = d('2027-02-01')
+    expect(tickChanges(grid, 'Data', 'id-A', later)).toEqual([])
+    expect(tickChanges(grid, 'Data', 'id-C', later, { id: 'id-A', team: 'Data' }).map((change) => change.name)).toEqual(['C'])
+    expect(tickChanges(grid, 'Data', 'id-B', later)).toEqual([{ id: 'id-B', name: 'B', team: 'Data', on: true }])
   })
 
   it('shows the changes on the rows before they are sent', () => {

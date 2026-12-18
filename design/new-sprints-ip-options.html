@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>SprintWorks · New sprints with IP sprints</title>
+<link rel="stylesheet" href="../node_modules/@fontsource-variable/inter/index.css">
+<style>
+:root {
+  --bg: #ffffff; --fg: #1b1c21; --popover: #ffffff;
+  --primary: #5259d6; --primary-fg: #ffffff;
+  --muted: #eeeef1; --muted-fg: #6b6e78; --accent: #f1f1f4;
+  --border: rgb(27 28 33 / 9%); --input: rgb(27 28 33 / 14%);
+  --radius: 0.5rem; --sidebar: #f4f4f6;
+  --warn: #c98a00; --ip: #0d8a7c;
+  --shadow: 0 6px 24px rgb(0 0 0 / 8%), 0 1px 3px rgb(0 0 0 / 6%);
+  --overlay: rgb(0 0 0 / 28%);
+}
+.dark {
+  --bg: #17181c; --fg: #e6e7eb; --popover: #1d1e23;
+  --primary: #6c72e8; --primary-fg: #ffffff;
+  --muted: #26272d; --muted-fg: #8e919b; --accent: #212228;
+  --border: rgb(255 255 255 / 7%); --input: rgb(255 255 255 / 12%);
+  --sidebar: #101114;
+  --warn: #e8b339; --ip: #3cc4b4;
+  --shadow: 0 6px 24px rgb(0 0 0 / 40%), 0 1px 3px rgb(0 0 0 / 30%);
+  --overlay: rgb(0 0 0 / 55%);
+}
+* { box-sizing: border-box; }
+html { font-size: 110%; font-family: 'Inter Variable', Inter, ui-sans-serif, system-ui, sans-serif; color-scheme: light; }
+html.dark { color-scheme: dark; }
+body { margin: 0; background: var(--sidebar); color: var(--fg); font-size: .8125rem; letter-spacing: -.006em; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+button:disabled { cursor: default; opacity: .45; }
+.i { width: 1rem; height: 1rem; flex-shrink: 0; }
+.i.sm { width: .875rem; height: .875rem; }
+.muted { color: var(--muted-fg); }
+.num { font-variant-numeric: tabular-nums; }
+
+/* Page */
+.top { position: sticky; top: 0; z-index: 40; background: color-mix(in srgb, var(--sidebar) 90%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+.top-inner { max-width: 1160px; margin: 0 auto; padding: .625rem 1.5rem; display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; }
+.top h1 { font-size: .9375rem; margin: 0; font-weight: 600; }
+.eyebrow { font-size: .6875rem; color: var(--muted-fg); }
+nav { display: flex; gap: .125rem; margin-left: auto; flex-wrap: wrap; }
+nav a { color: var(--muted-fg); text-decoration: none; padding: .25rem .5rem; border-radius: calc(var(--radius) * .8); }
+nav a:hover { background: var(--accent); color: var(--fg); }
+main { max-width: 1160px; margin: 0 auto; padding: 1.5rem 1.5rem 8rem; }
+.lede { max-width: 54rem; line-height: 1.6; margin: .5rem 0 0; }
+.lede b { font-weight: 600; }
+section { margin-top: 3rem; scroll-margin-top: 4rem; }
+h2.sec { font-size: 1.0625rem; font-weight: 600; margin: 0 0 .375rem; }
+.option-head { display: flex; gap: .75rem; align-items: flex-start; margin-bottom: .625rem; }
+.letter { font-weight: 600; font-size: .75rem; background: var(--fg); color: var(--bg); border-radius: 6px; padding: .125rem .4rem; margin-top: .0625rem; white-space: nowrap; }
+.option-name { font-weight: 600; }
+.option-head p { margin: .125rem 0 0; color: var(--muted-fg); line-height: 1.5; max-width: 56rem; }
+.option-head .tradeoff { color: var(--fg); }
+.built { font-size: .6875rem; }
+.questions { margin: .75rem 0 0; padding-left: 1.25rem; line-height: 1.6; max-width: 56rem; }
+.questions li { margin-bottom: .5rem; }
+.questions b { font-weight: 600; }
+
+/* Buttons and fields */
+.btn { display: inline-flex; align-items: center; gap: .375rem; height: 1.75rem; padding: 0 .625rem; border-radius: calc(var(--radius) * .8); font-weight: 500; white-space: nowrap; }
+.btn.ghost:hover { background: var(--accent); }
+.btn.icon { width: 1.75rem; padding: 0; justify-content: center; }
+.btn.outline { border: 1px solid var(--input); background: var(--bg); }
+.btn.outline:hover { background: var(--accent); }
+.btn.primary { background: var(--primary); color: var(--primary-fg); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.sm { height: 1.5rem; padding: 0 .5rem; font-size: .75rem; }
+.f { height: 1.75rem; border: 1px solid var(--input); border-radius: calc(var(--radius) * .8); background: var(--bg); color: var(--fg); padding: 0 .5rem; font: inherit; min-width: 0; }
+.f:focus { outline: 2px solid color-mix(in srgb, var(--primary) 45%, transparent); outline-offset: 0; border-color: var(--primary); }
+.f:disabled { opacity: .5; }
+.f.w-num { width: 3.5rem; }
+.f.w-date { width: 8.5rem; }
+.f.w-name { width: 7rem; }
+.f.w-sfx { width: 4.5rem; }
+select.f { padding-right: .25rem; cursor: pointer; }
+.link { color: var(--primary); font-weight: 500; font-size: .75rem; }
+.link:hover { text-decoration: underline; }
+.cb { appearance: none; width: 1rem; height: 1rem; margin: 0; border: 1px solid var(--input); border-radius: 4px; background: var(--bg); display: inline-grid; place-items: center; cursor: pointer; flex-shrink: 0; }
+.cb:checked { background: var(--primary); border-color: var(--primary); }
+.cb:checked::after { content: ''; width: .28rem; height: .52rem; border: solid var(--primary-fg); border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+.cb:focus-visible { outline: 2px solid color-mix(in srgb, var(--primary) 45%, transparent); outline-offset: 1px; }
+.badge { display: inline-flex; align-items: center; height: 1.125rem; padding: 0 .45rem; border-radius: 99px; font-size: .6875rem; font-weight: 500; white-space: nowrap; }
+.badge.cur { background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary); }
+.badge.ip { background: color-mix(in srgb, var(--ip) 14%, transparent); color: var(--ip); }
+.chip { height: 1.5rem; padding: 0 .55rem; border-radius: 99px; border: 1px solid var(--input); font-size: .75rem; font-weight: 500; }
+.chip:hover { background: var(--accent); }
+.chip.on { background: color-mix(in srgb, var(--primary) 12%, transparent); border-color: color-mix(in srgb, var(--primary) 45%, transparent); color: var(--primary); }
+
+/* Stage: a slice of the app with the dialog open */
+.stage { position: relative; height: 760px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.app { display: flex; height: 100%; }
+.sb { width: 11.5rem; flex-shrink: 0; background: var(--sidebar); border-right: 1px solid var(--border); padding: .625rem .5rem; display: flex; flex-direction: column; gap: 1px; }
+.sb-team { display: flex; align-items: center; gap: .5rem; padding: .25rem .5rem .75rem; font-weight: 600; }
+.sb-team .tile { width: 1.375rem; height: 1.375rem; border-radius: 6px; background: var(--primary); color: var(--primary-fg); display: grid; place-items: center; font-size: .625rem; }
+.sb-item { display: flex; align-items: center; gap: .5rem; height: 1.875rem; padding: 0 .5rem; border-radius: calc(var(--radius) * .8); color: var(--muted-fg); }
+.sb-item.on { background: color-mix(in srgb, var(--fg) 7%, transparent); color: var(--fg); font-weight: 500; }
+.pg { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tabs { display: flex; gap: 1.25rem; padding: .5rem 1rem 0; border-bottom: 1px solid var(--border); }
+.tabs span { padding-bottom: .4rem; color: var(--muted-fg); }
+.tabs span.on { color: var(--fg); font-weight: 500; box-shadow: inset 0 -2px var(--primary); }
+.pg-bar { padding: .5rem 1rem; }
+table.grid { width: 100%; border-collapse: collapse; }
+.grid th { height: 2rem; font-weight: 500; color: var(--muted-fg); text-align: left; padding: 0 1rem; border-bottom: 1px solid var(--border); font-size: .75rem; }
+.grid td { height: 2.375rem; padding: 0 1rem; border-bottom: 1px solid var(--border); }
+.grid tr.past td { color: var(--muted-fg); }
+.grid tr.cur td { background: color-mix(in srgb, var(--primary) 5%, var(--bg)); }
+.toast { position: absolute; right: 1rem; bottom: 1rem; z-index: 60; background: var(--fg); color: var(--bg); padding: .5rem .75rem; border-radius: var(--radius); font-size: .75rem; max-width: 24rem; box-shadow: var(--shadow); line-height: 1.45; }
+
+/* Dialog */
+.backdrop { position: absolute; inset: 0; background: var(--overlay); z-index: 30; }
+.dlg { position: absolute; z-index: 31; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(var(--w, 30rem), calc(100% - 2rem)); max-height: calc(100% - 2rem); display: flex; flex-direction: column; background: var(--popover); border-radius: calc(var(--radius) * 1.5); box-shadow: var(--shadow); overflow: hidden; }
+.dlg-head { padding: 1.125rem 1.25rem .25rem; }
+.dlg-head h4 { margin: 0; font-size: .9375rem; font-weight: 600; }
+.dlg-head p { margin: .25rem 0 0; color: var(--muted-fg); line-height: 1.5; }
+.dlg-body { padding: .75rem 1.25rem; overflow: auto; display: flex; flex-direction: column; gap: .875rem; min-height: 0; }
+.dlg-foot { display: flex; justify-content: flex-end; align-items: center; gap: .5rem; padding: .75rem 1.25rem 1.125rem; border-top: 1px solid var(--border); }
+.dlg-foot .sp { flex: 1; }
+.form { display: grid; grid-template-columns: 6.5rem 1fr; gap: .5rem .75rem; align-items: center; }
+.form > label { color: var(--muted-fg); }
+.form .row { display: flex; align-items: center; gap: .5rem; min-width: 0; flex-wrap: wrap; }
+
+/* The tickbox and what it opens */
+.cbrow { display: flex; align-items: flex-start; gap: .625rem; cursor: pointer; }
+.cbrow .cb { margin-top: .0625rem; }
+.cbrow .t { font-weight: 500; }
+.cbrow .s { display: block; color: var(--muted-fg); font-weight: 400; margin-top: .125rem; line-height: 1.45; }
+.ipbox { border: 1px solid var(--border); border-radius: var(--radius); padding: .75rem .875rem; display: flex; flex-direction: column; gap: .75rem; }
+.ipbox.on { border-color: color-mix(in srgb, var(--ip) 35%, transparent); background: color-mix(in srgb, var(--ip) 4%, var(--popover)); }
+.ipbox .form { grid-template-columns: 5.75rem 1fr; padding-left: 1.625rem; }
+.reveal { display: grid; grid-template-rows: 1fr; }
+.reveal > div { min-height: 0; overflow: hidden; }
+.reveal.anim { animation: reveal .2s ease-out; }
+@keyframes reveal { from { grid-template-rows: 0fr; opacity: 0; } to { grid-template-rows: 1fr; opacity: 1; } }
+.example { font-size: .75rem; color: var(--muted-fg); }
+.example b { color: var(--ip); font-weight: 500; }
+.sentence { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .4rem; line-height: 1.75rem; }
+
+/* B: the PI picture */
+.pi { display: flex; flex-direction: column; gap: .5rem; }
+.pi-blocks { display: flex; gap: 3px; height: 2.25rem; }
+.pb { border-radius: 6px; display: grid; place-items: center; font-size: .6875rem; font-weight: 500; background: color-mix(in srgb, var(--primary) 11%, var(--popover)); color: var(--primary); position: relative; min-width: 1.75rem; }
+.pb.ip { background: color-mix(in srgb, var(--ip) 16%, var(--popover)); color: var(--ip); }
+.pb.start { box-shadow: inset 0 0 0 2px var(--fg); }
+.pi-under { display: flex; gap: 3px; font-size: .6875rem; color: var(--muted-fg); }
+.pi-under span { text-align: center; min-width: 1.75rem; white-space: nowrap; }
+.pi-total { font-size: .75rem; }
+.pi-total b { font-weight: 600; }
+.pi-off { color: var(--muted-fg); line-height: 1.5; padding-left: 1.625rem; }
+
+/* C: the timeline strip */
+.strip-wrap { display: flex; flex-direction: column; gap: .25rem; }
+.strip { display: flex; gap: 2px; height: 2rem; }
+.tb { border-radius: 4px; min-width: 4px; background: color-mix(in srgb, var(--primary) 13%, var(--popover)); color: var(--primary); font-size: .625rem; font-weight: 500; overflow: hidden; white-space: nowrap; display: grid; place-items: center; }
+.tb:hover { background: color-mix(in srgb, var(--primary) 24%, var(--popover)); }
+.tb.ip { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ip) 22%, var(--popover)) 0 4px, color-mix(in srgb, var(--ip) 12%, var(--popover)) 4px 8px); color: var(--ip); }
+.tb.ex { outline: 1px dashed var(--warn); outline-offset: -1px; }
+.axis { position: relative; height: .9rem; font-size: .625rem; color: var(--muted-fg); }
+.axis span { position: absolute; top: 0; white-space: nowrap; border-left: 1px solid var(--border); padding-left: .2rem; }
+.hint { font-size: .75rem; color: var(--muted-fg); }
+
+/* Preview */
+.pv-head { display: flex; align-items: baseline; gap: .5rem; font-size: .6875rem; font-weight: 500; color: var(--muted-fg); margin-bottom: -.375rem; }
+.pv-head .sum { font-weight: 400; margin-left: auto; }
+.pv-list { border: 1px solid var(--border); border-radius: var(--radius); }
+.pv-row { display: grid; grid-template-columns: 6.25rem 1fr 6rem 5.5rem; align-items: center; gap: .75rem; padding: .35rem .75rem; }
+.pv-row + .pv-row, .pv-grp + .pv-row, .pv-row + .pv-grp { border-top: 1px solid var(--border); }
+.pv-row .nm { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-row .len { font-size: .75rem; color: var(--muted-fg); }
+.pv-row .note { text-align: right; font-size: .75rem; color: var(--muted-fg); }
+.pv-row .note.ex { color: var(--warn); }
+.pv-row.ip { background: color-mix(in srgb, var(--ip) 6%, transparent); }
+.pv-grp { padding: .3rem .75rem; font-size: .6875rem; font-weight: 500; color: var(--muted-fg); background: var(--sidebar); display: flex; gap: .5rem; }
+.pv-grp:first-child { border-radius: var(--radius) var(--radius) 0 0; }
+.empty { padding: .75rem; color: var(--muted-fg); }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <div>
+      <div class="eyebrow">SprintWorks · design options</div>
+      <h1>New sprints dialog with IP sprints</h1>
+    </div>
+    <nav>
+      <a href="#A">A</a>
+      <a href="#B">B</a>
+      <a href="#C">C</a>
+      <a href="#questions">Open questions</a>
+    </nav>
+    <button id="theme" class="btn ghost icon" aria-label="Toggle dark mode"></button>
+  </div>
+</header>
+
+<main>
+  <p class="lede">Each option is the <b>New sprints</b> dialog from Project sprints, with a tickbox that adds a short <b>IP sprint</b> after every few sprints, over and over. The made-up project follows your list: 3-week sprints, the last one is <b>27_05_IP</b> (1 – 7 Apr 2027), so the first new sprint is <b>27_06</b> from 8 April. Every field works and the preview follows along. <b>Create</b> only shows a message: nothing goes to Azure DevOps. Each option can make <b>a whole year</b> in one go (20 sprints: 4 × [4 sprints + 1 IP sprint]), each in its own way. <b>Pick a letter</b>, or mix parts, for example "A's tickbox with B's preview".</p>
+
+  <div id="options"></div>
+
+  <section id="questions">
+    <h2 class="sec">Open questions</h2>
+    <p class="muted" style="margin:0 0 .5rem">Choices these demos made that are yours to decide.</p>
+    <ol class="questions">
+      <li><b>IP name.</b> Your list has both <b>26_19IP</b> and <b>27_05_IP</b>. The demos take the ending from the last IP sprint ("_IP") and let you change it. Is "number plus an ending" right, so the IP sprint uses up a number (27_10_IP, then 27_11)?</li>
+      <li><b>A new year.</b> After 26_19IP your list starts again at 27_01. The demos keep counting (27_21, 27_22…) when a whole year runs into 2028. Should the dialog start at YY_01 when a sprint starts in a new year? And should that go by the sprint's start date, or by the PI, since 26_19IP ends in 2027?</li>
+      <li><b>PI folders.</b> Your first screenshot puts each PI in its own folder, "PI 22 - 13 weken", with "PI 22 - Sprint 1" up to "PI 22 - IP Sprint". The dialog only makes sprints next to the last one. Is a folder per PI needed for some projects, or out of scope for now?</li>
+      <li><b>Ticked from the start?</b> The demos tick the box, with "every 4" and "1 week", because the last sprints show that pattern. Should it guess like that, start unticked, or remember what was used last time in this project?</li>
+      <li><b>More at once.</b> The dialog makes 12 sprints at most today, and a year is 20. The demos allow up to 40. Is that a good limit?</li>
+      <li><b>"Until" in C.</b> C keeps the sprints that end on or before the chosen day. Or should the last sprint be allowed to run past it?</li>
+    </ol>
+  </section>
+</main>
+
+<script>
+/* ---------- Icons (Lucide paths) ---------- */
+const ICONS = {
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  list: '<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>',
+  gantt: '<path d="M8 6h10"/><path d="M6 12h9"/><path d="M11 18h7"/>',
+  calendar: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+  rotate: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+}
+const icon = (name, cls = '') =>
+  `<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+
+/* ---------- Dates ---------- */
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec']
+const DAY = 864e5
+const addDays = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10)
+const diff = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / DAY)
+function fmt(iso, year = true) { const [y, m, d] = iso.split('-').map(Number); return `${d} ${MON[m - 1]}${year ? ` ${y}` : ''}` }
+const range = (a, b) => a.slice(0, 4) === b.slice(0, 4) ? `${fmt(a, false)} – ${fmt(b)}` : `${fmt(a)} – ${fmt(b)}`
+const weeksText = (n) => (n === 1 ? '1 week' : `${n} weeks`)
+const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`
+
+/* ---------- Names, as the app counts them up ---------- */
+function nextName(name, step) {
+  const m = /^(.*?)(\d+)(\D*)$/.exec(name)
+  if (!m) return `${name} +${step}`
+  const [, before, digits, after] = m
+  return `${before}${String(Number(digits) + step).padStart(digits.length, '0')}${after}`
+}
+
+/* ---------- Made-up project, after your list ---------- */
+const BACKGROUND = [
+  ['26_16', '2026-10-29', '2026-11-18', 'past'], ['26_17', '2026-11-19', '2026-12-09', 'past'],
+  ['26_18', '2026-12-10', '2026-12-30', 'cur'], ['26_19IP', '2026-12-31', '2027-01-06'],
+  ['27_01', '2027-01-07', '2027-01-27'], ['27_02', '2027-01-28', '2027-02-17'], ['27_03', '2027-02-18', '2027-03-10'],
+  ['27_04', '2027-03-11', '2027-03-31'], ['27_05_IP', '2027-04-01', '2027-04-07'],
+]
+const EXISTING = new Set([...Array.from({ length: 18 }, (_, i) => `26_${String(i + 1).padStart(2, '0')}`), ...BACKGROUND.map((r) => r[0])].map((n) => n.toLowerCase()))
+const MAX = 40
+const FIRST = '2027-04-08'
+const defaults = () => ({ count: 5, weeks: 3, first: FIRST, name: '27_06', ip: true, every: 4, ipWeeks: 1, suffix: '_IP', firstIp: 4, pis: 1, until: addDays(FIRST, 13 * 7 - 1) })
+
+/* ---------- The sprints a form makes ---------- */
+// firstIp: how many new sprints come before the first IP sprint (0 = the first new one is the IP sprint).
+function sequence(f, n) {
+  const out = [], cycle = f.every + 1, offset = f.every - Math.min(f.firstIp, f.every)
+  let day = f.first
+  for (let i = 0; i < Math.min(n, MAX); i++) {
+    const ip = f.ip && (offset + i) % cycle === f.every
+    const weeks = ip ? f.ipWeeks : f.weeks
+    const name = nextName(f.name.trim() || '—', i) + (ip ? f.suffix : '')
+    const end = addDays(day, weeks * 7 - 1)
+    out.push({ i, name, start: day, end, ip, weeks, exists: EXISTING.has(name.toLowerCase()) })
+    day = addDays(end, 1)
+  }
+  return out
+}
+// How many sprints fill 52 weeks from the first start.
+function yearCount(f) {
+  const last = addDays(f.first, 52 * 7 - 1)
+  return sequence(f, MAX).filter((r) => r.end <= last).length || 1
+}
+const ipName = (f, k) => nextName(f.name.trim() || '—', k) + f.suffix
+
+/* ---------- Shared pieces ---------- */
+function summary(rows) {
+  if (!rows.length) return ''
+  const ips = rows.filter((r) => r.ip).length
+  return `${plural(rows.length, 'sprint')}${ips ? `, ${ips} IP` : ''} · ${range(rows[0].start, rows.at(-1).end)}`
+}
+function pvRow(r) {
+  return `<div class="pv-row ${r.ip ? 'ip' : ''}"><span class="nm">${esc(r.name)}</span><span class="num">${range(r.start, r.end)}</span>
+    <span>${r.ip ? `<span class="badge ip">IP · ${weeksText(r.weeks)}</span>` : `<span class="len">${weeksText(r.weeks)}</span>`}</span>
+    <span class="note ${r.exists ? 'ex' : ''}">${r.exists ? 'already exists' : 'new'}</span></div>`
+}
+function preview(rows, grouped = false, f = null) {
+  if (!rows.length) return '<div class="pv-list"><div class="empty">No sprints fit. Pick a later day.</div></div>'
+  if (!grouped) return `<div class="pv-list">${rows.map(pvRow).join('')}</div>`
+  // Grouped by PI: a new group starts after each IP sprint.
+  const groups = [[]]
+  rows.forEach((r) => { groups.at(-1).push(r); if (r.ip) groups.push([]) })
+  if (!groups.at(-1).length) groups.pop()
+  const partial = f.firstIp < f.every
+  return `<div class="pv-list">${groups.map((g, k) => {
+    const days = diff(g[0].start, g.at(-1).end) + 1
+    const label = k === 0 && partial ? 'Rest of the current PI' : 'PI'
+    return `<div class="pv-grp"><span>${label}</span><span class="num" style="font-weight:400">${range(g[0].start, g.at(-1).end)} · ${weeksText(Math.round(days / 7))}</span></div>${g.map(pvRow).join('')}`
+  }).join('')}</div>`
+}
+function createLabel(rows) {
+  const n = rows.filter((r) => !r.exists).length
+  return `Create ${plural(n, 'sprint')}`
+}
+const numIn = (k, v, min, max, extra = '') => `<input class="f w-num" type="number" min="${min}" max="${max}" data-k="${k}" value="${v}" ${extra}>`
+
+/* ---------- A: a tickbox under the fields ---------- */
+const A = {
+  id: 'A', name: 'Tickbox that opens below', width: '33rem',
+  desc: 'The dialog as it is now, with a tickbox under it. Ticking it opens four short fields: how many sprints come before each IP sprint, how long an IP sprint is, how its name ends, and which of the new sprints is the first IP sprint, picked by name. "Fill a year" next to How many sets it to the number of sprints that fit in 52 weeks.',
+  trade: 'The smallest change, and the dialog stays the same when the box is off. How many counts single sprints, IP sprints included, so making whole PIs means thinking in fives (or using "Fill a year").',
+  built: 'Checkbox, Input, Select, Collapsible',
+  rows: (s) => sequence(s.form, s.form.count),
+  body(s) {
+    const f = s.form
+    return `<div class="form">
+        <label>How many</label><div class="row">${numIn('count', f.count, 1, MAX)}<span class="muted">sprints</span><button class="link" data-act="year">Fill a year</button></div>
+        <label>Length</label><div class="row">${numIn('weeks', f.weeks, 1, 52)}<span class="muted">weeks</span></div>
+        <label>First starts</label><div class="row"><input class="f w-date" type="date" data-k="first" value="${f.first}"></div>
+        <label>First name</label><div class="row"><input class="f w-name" data-k="name" value="${esc(f.name)}"><span class="muted">and counting up</span></div>
+      </div>
+      <div class="ipbox ${f.ip ? 'on' : ''}">
+        <label class="cbrow"><input type="checkbox" class="cb" data-k="ip" ${f.ip ? 'checked' : ''}><span><span class="t">Add IP sprints</span><span class="s">A short sprint after every few sprints, over and over.</span></span></label>
+        ${f.ip ? `<div class="reveal ${s.anim ? 'anim' : ''}"><div><div class="form">
+          <label>Every</label><div class="row">${numIn('every', f.every, 1, 12)}<span class="muted">sprints, then an IP sprint</span></div>
+          <label>IP length</label><div class="row">${numIn('ipWeeks', f.ipWeeks, 1, 4)}<span class="muted" data-live="ipWeeksWord">${f.ipWeeks === 1 ? 'week' : 'weeks'}</span></div>
+          <label>IP name</label><div class="row"><span class="muted">number +</span><input class="f w-sfx" data-k="suffix" value="${esc(f.suffix)}"><span class="example" data-live="ipExample">${this.live.ipExample(s)}</span></div>
+          <label>First IP</label><div class="row" data-live="firstIp">${this.live.firstIp(s)}</div>
+        </div></div></div>` : ''}
+      </div>
+      <div class="pv-head">Preview<span class="sum num" data-live="summary">${summary(this.rows(s))}</span></div>
+      <div data-live="preview">${preview(this.rows(s))}</div>`
+  },
+  live: {
+    ipExample: (s) => `for example <b>${esc(ipName(s.form, s.form.firstIp))}</b>`,
+    ipWeeksWord: (s) => (s.form.ipWeeks === 1 ? 'week' : 'weeks'),
+    firstIp: (s) => {
+      const f = s.form
+      return `<select class="f" data-k="firstIp">${Array.from({ length: f.every + 1 }, (_, k) =>
+        `<option value="${k}" ${k === Math.min(f.firstIp, f.every) ? 'selected' : ''}>${esc(ipName(f, k))} · ${k === 0 ? 'straight away' : `after ${plural(k, 'sprint')}`}</option>`).join('')}</select>`
+    },
+  },
+}
+
+/* ---------- B: the dialog turns into PIs ---------- */
+const B = {
+  id: 'B', name: 'Plan in PIs', width: '35rem',
+  desc: 'The tickbox comes first. Ticked, the form is about PIs: a picture of one PI with a sentence to set it ("4 sprints of 3 weeks, then an IP sprint of 1 week"), How many counts PIs, and you say which part of the PI the first new sprint is. The picture shows where 27_06 sits. The preview is grouped by PI. Unticked, it is today\'s dialog.',
+  trade: 'Closest to how you plan: a year is "4 PIs", and the picture makes the rhythm obvious. More changes on screen when you tick the box, and starting halfway through a PI needs one more choice.',
+  built: 'Checkbox, Input, Select',
+  count: (f) => (f.ip ? Math.min(f.firstIp, f.every) + 1 + (f.pis - 1) * (f.every + 1) : f.count),
+  rows(s) { return sequence(s.form, B.count(s.form)) },
+  body(s) {
+    const f = s.form
+    const tick = `<label class="cbrow"><input type="checkbox" class="cb" data-k="ip" ${f.ip ? 'checked' : ''}><span><span class="t">Plan in PIs</span><span class="s">Sprints followed by a short IP sprint, repeating.</span></span></label>`
+    const off = `<div class="form">
+        <label>How many</label><div class="row">${numIn('count', f.count, 1, MAX)}<span class="muted">sprints</span></div>
+        <label>Length</label><div class="row">${numIn('weeks', f.weeks, 1, 52)}<span class="muted">weeks</span></div>
+        <label>First starts</label><div class="row"><input class="f w-date" type="date" data-k="first" value="${f.first}"></div>
+        <label>First name</label><div class="row"><input class="f w-name" data-k="name" value="${esc(f.name)}"><span class="muted">and counting up</span></div>
+      </div>`
+    const on = `<div class="reveal ${s.anim ? 'anim' : ''}"><div style="display:flex;flex-direction:column;gap:.875rem">
+        <div class="pi">
+          <div class="sentence"><span class="muted">Each PI is</span>${numIn('every', f.every, 1, 12)}<span class="muted">sprints of</span>${numIn('weeks', f.weeks, 1, 52)}<span class="muted">weeks, then an IP sprint of</span>${numIn('ipWeeks', f.ipWeeks, 1, 4)}<span class="muted" data-live="ipWeeksWord">${f.ipWeeks === 1 ? 'week' : 'weeks'}</span></div>
+          <div data-live="picture">${this.live.picture(s)}</div>
+        </div>
+        <div class="form">
+          <label>How many</label><div class="row">${numIn('pis', f.pis, 1, 8)}<span class="muted" data-live="pisWord">${this.live.pisWord(s)}</span></div>
+          <label>First starts</label><div class="row"><input class="f w-date" type="date" data-k="first" value="${f.first}"></div>
+          <label>First name</label><div class="row"><input class="f w-name" data-k="name" value="${esc(f.name)}"><span class="muted">is</span><span data-live="pos">${this.live.pos(s)}</span><span class="muted">of its PI</span></div>
+          <label>IP names</label><div class="row"><span class="muted">end in</span><input class="f w-sfx" data-k="suffix" value="${esc(f.suffix)}"><span class="example" data-live="ipExample">${this.live.ipExample(s)}</span></div>
+        </div>
+      </div></div>`
+    return `<div class="ipbox ${f.ip ? 'on' : ''}">${tick}${f.ip ? '' : '<div class="pi-off">Tick to make whole PIs, for example a year as 4 × (4 sprints + 1 IP sprint).</div>'}</div>
+      ${f.ip ? on : off}
+      <div class="pv-head">Preview<span class="sum num" data-live="summary">${summary(this.rows(s))}</span></div>
+      <div data-live="preview">${preview(this.rows(s), f.ip, f)}</div>`
+  },
+  live: {
+    ipWeeksWord: (s) => (s.form.ipWeeks === 1 ? 'week' : 'weeks'),
+    pisWord: (s) => `${s.form.pis === 1 ? 'PI' : 'PIs'} <span class="pi-total">· ${weeksText(s.form.every * s.form.weeks + s.form.ipWeeks)} each</span>`,
+    ipExample: (s) => `for example <b>${esc(ipName(s.form, Math.min(s.form.firstIp, s.form.every)))}</b>`,
+    pos: (s) => {
+      const f = s.form, p = f.every - Math.min(f.firstIp, f.every)
+      return `<select class="f" data-k="pos">${Array.from({ length: f.every + 1 }, (_, k) =>
+        `<option value="${k}" ${k === p ? 'selected' : ''}>${k < f.every ? `sprint ${k + 1}` : 'the IP sprint'}</option>`).join('')}</select>`
+    },
+    picture: (s) => {
+      const f = s.form, p = f.every - Math.min(f.firstIp, f.every)
+      const parts = Array.from({ length: f.every + 1 }, (_, k) => ({ ip: k === f.every, weeks: k === f.every ? f.ipWeeks : f.weeks }))
+      return `<div class="pi-blocks">${parts.map((x, k) => `<div class="pb ${x.ip ? 'ip' : ''} ${k === p ? 'start' : ''}" style="flex:${x.weeks}">${x.ip ? 'IP' : k + 1}</div>`).join('')}</div>
+        <div class="pi-under">${parts.map((x, k) => `<span style="flex:${x.weeks}">${k === p ? `<b style="color:var(--fg)">${esc(f.name.trim() || '—')}</b>` : `${x.weeks}w`}</span>`).join('')}</div>`
+    },
+  },
+}
+
+/* ---------- C: one sentence, a date to fill to, and a time line ---------- */
+const C = {
+  id: 'C', name: 'Sentence, "until" and a time line', width: '36rem',
+  desc: 'The IP rule is one sentence with a tickbox in front: "After every 4 sprints, an IP sprint of 1 week, named …_IP". It stays visible and greys out when unticked. Instead of How many you pick a day to fill up to, with shortcuts for 3 months, 6 months and a year. A time line shows the sprints to scale: click any sprint to make it the IP sprint, and the rest shift along.',
+  trade: 'Easiest for "a year": one click, no counting, and the time line shows the rhythm at a glance. Clicking the strip to move the IP sprint is quick but less obvious than a field; the hint under it has to say so.',
+  built: 'Checkbox, Input, Toggle Group, Tooltip',
+  rows(s) { const f = s.form; return sequence(f, MAX).filter((r) => r.end <= f.until) },
+  body(s) {
+    const f = s.form, dis = f.ip ? '' : 'disabled'
+    const chips = [['3 months', 13], ['6 months', 26], ['A year', 52]]
+    return `<div class="form">
+        <label>Length</label><div class="row">${numIn('weeks', f.weeks, 1, 52)}<span class="muted">weeks</span></div>
+        <label>First starts</label><div class="row"><input class="f w-date" type="date" data-k="first" value="${f.first}"></div>
+        <label>First name</label><div class="row"><input class="f w-name" data-k="name" value="${esc(f.name)}"><span class="muted">and counting up</span></div>
+        <label>Until</label><div class="row"><input class="f w-date" type="date" data-k="until" value="${f.until}"><span data-live="chips" style="display:flex;gap:.375rem">${this.live.chips(s, chips)}</span></div>
+      </div>
+      <div class="ipbox ${f.ip ? 'on' : ''}">
+        <div class="cbrow" style="align-items:center"><input type="checkbox" class="cb" id="c-ip" data-k="ip" ${f.ip ? 'checked' : ''}>
+          <div class="sentence"><label for="c-ip" class="${f.ip ? '' : 'muted'}" style="cursor:pointer">After every</label>${numIn('every', f.every, 1, 12, dis)}<span class="muted">sprints, an IP sprint of</span>${numIn('ipWeeks', f.ipWeeks, 1, 4, dis)}<span class="muted"><span data-live="ipWeeksWord">${f.ipWeeks === 1 ? 'week' : 'weeks'}</span>, named …</span><input class="f w-sfx" data-k="suffix" value="${esc(f.suffix)}" ${dis}></div>
+        </div>
+      </div>
+      <div class="strip-wrap" data-live="strip">${this.live.strip(s)}</div>
+      <div class="pv-head">Preview<span class="sum num" data-live="summary">${summary(this.rows(s))}</span></div>
+      <div data-live="preview">${preview(this.rows(s))}</div>`
+  },
+  live: {
+    ipWeeksWord: (s) => (s.form.ipWeeks === 1 ? 'week' : 'weeks'),
+    chips: (s, chips = [['3 months', 13], ['6 months', 26], ['A year', 52]]) =>
+      chips.map(([t, w]) => `<button class="chip ${s.form.until === addDays(s.form.first, w * 7 - 1) ? 'on' : ''}" data-act="until" data-arg="${w}">${t}</button>`).join(''),
+    strip: (s) => {
+      const rows = C.rows(s)
+      if (!rows.length) return ''
+      const a = rows[0].start, total = diff(a, rows.at(-1).end) + 1
+      let axis = ''
+      for (let m = a.slice(0, 7) + '-01', last = -99; m <= rows.at(-1).end;) {
+        const at = (diff(a, m) / total) * 100
+        if (m >= a && at - last > 7 && at < 95) { axis += `<span style="left:${at}%">${MON[Number(m.slice(5, 7)) - 1]}${m.slice(5, 7) === '01' ? ` ${m.slice(0, 4)}` : ''}</span>`; last = at }
+        const [y, mo] = m.split('-').map(Number)
+        m = mo === 12 ? `${y + 1}-01-01` : `${y}-${String(mo + 1).padStart(2, '0')}-01`
+      }
+      const blocks = rows.map((r) => {
+        const wide = ((r.weeks * 7) / total) * 560 > 38
+        return `<button class="tb ${r.ip ? 'ip' : ''} ${r.exists ? 'ex' : ''}" style="flex:${r.weeks}" data-act="makeIp" data-arg="${r.i}" title="${esc(r.name)} · ${range(r.start, r.end)}${r.ip ? '' : ' · click to make this the IP sprint'}">${wide ? esc(r.name.replace(/^\d+_/, '')) : ''}</button>`
+      }).join('')
+      return `<div class="strip">${blocks}</div><div class="axis">${axis}</div>
+        <div class="hint">${s.form.ip ? 'Click a sprint to make it the IP sprint. The ones after it shift along.' : 'Click a sprint to start IP sprints there.'}</div>`
+    },
+  },
+}
+
+/* ---------- Rendering ---------- */
+const OPTIONS = [A, B, C]
+const background = () => `<div class="app">
+  <aside class="sb"><div class="sb-team"><span class="tile">AD</span>Team Asset…</div>
+    <div class="sb-item">${icon('list')}Backlog</div><div class="sb-item">${icon('gantt')}Delivery plan</div><div class="sb-item on">${icon('calendar')}Sprints</div></aside>
+  <div class="pg"><div class="tabs"><span class="on">Project sprints</span><span>Team sprints</span></div>
+    <div class="pg-bar"><button class="btn primary">${icon('plus', 'sm')}New sprints</button></div>
+    <table class="grid"><thead><tr><th>Name</th><th>Dates</th></tr></thead><tbody>
+    ${BACKGROUND.map(([n, a, b, k]) => `<tr class="${k ?? ''}"><td>${n} ${k === 'cur' ? '<span class="badge cur">Current</span>' : ''}</td><td>${range(a, b)}</td></tr>`).join('')}</tbody></table></div></div>`
+
+function render(s) {
+  const o = s.opt, rows = o.rows(s)
+  const keep = s.el.querySelector('.dlg-body')?.scrollTop ?? 0
+  s.el.innerHTML = background() + `<div class="backdrop"></div>
+    <div class="dlg" role="dialog" aria-label="New sprints" style="--w:${o.width}">
+      <div class="dlg-head"><h4>New sprints</h4><p>Continues from 27_05_IP, the project's last sprint.</p></div>
+      <div class="dlg-body">${o.body(s)}</div>
+      <div class="dlg-foot"><button class="btn ghost sm" data-act="reset" title="Back to the start">${icon('rotate', 'sm')}Reset demo</button><span class="sp"></span>
+        <button class="btn outline">Cancel</button><button class="btn primary" data-act="create" data-live="create">${createLabel(rows)}</button></div>
+    </div>` + (s.toast ? `<div class="toast" role="status">${esc(s.toast)}</div>` : '')
+  s.el.querySelector('.dlg-body').scrollTop = keep
+  s.anim = false
+}
+// Updates the parts that follow the fields, without touching the field being typed in.
+function refresh(s) {
+  const o = s.opt
+  s.el.querySelectorAll('[data-live]').forEach((n) => {
+    const k = n.dataset.live
+    if (k === 'summary') n.textContent = summary(o.rows(s))
+    else if (k === 'preview') n.innerHTML = preview(o.rows(s), o === B && s.form.ip, s.form)
+    else if (k === 'create') n.textContent = createLabel(o.rows(s))
+    else if (o.live[k]) n.innerHTML = o.live[k](s)
+  })
+}
+const LIMITS = { count: [1, MAX], weeks: [1, 52], every: [1, 12], ipWeeks: [1, 4], pis: [1, 8] }
+function setField(s, el) {
+  const k = el.dataset.k, f = s.form
+  if (k === 'ip') { f.ip = el.checked; s.anim = f.ip; return 'full' }
+  if (k === 'firstIp') { f.firstIp = Number(el.value); return 'full' }
+  if (k === 'pos') { f.firstIp = f.every - Number(el.value); return 'full' }
+  if (LIMITS[k]) {
+    const n = Math.floor(Number(el.value))
+    if (!el.value.trim() || !(n >= LIMITS[k][0])) return 'none'
+    f[k] = Math.min(LIMITS[k][1], n)
+    if (k === 'every') f.firstIp = Math.min(f.firstIp, f.every)
+    return 'live'
+  }
+  if ((k === 'first' || k === 'until') && !el.value) return 'none'
+  f[k] = el.value
+  return 'live'
+}
+function act(s, a, arg) {
+  const f = s.form
+  if (a === 'year') f.count = yearCount(f)
+  if (a === 'until') f.until = addDays(f.first, Number(arg) * 7 - 1)
+  if (a === 'makeIp') { const cycle = f.every + 1; f.ip = true; f.firstIp = Number(arg) % cycle }
+  if (a === 'reset') { s.form = defaults(); s.toast = null }
+  if (a === 'create') {
+    const rows = s.opt.rows(s), made = rows.filter((r) => !r.exists), ips = made.filter((r) => r.ip).length
+    s.toast = `Demo: would create ${plural(made.length, 'sprint')}${ips ? `, ${ips} of them IP sprints` : ''}, ${made[0]?.name ?? ''} to ${made.at(-1)?.name ?? ''}.`
+    const t = (s.toastToken = {})
+    setTimeout(() => { if (s.toastToken === t) { s.toast = null; render(s) } }, 4200)
+  }
+  render(s)
+}
+
+const host = document.getElementById('options')
+for (const opt of OPTIONS) {
+  host.insertAdjacentHTML('beforeend', `<section id="${opt.id}"><div class="option-head"><span class="letter">${opt.id}</span><div><div class="option-name">${opt.name}</div><p>${opt.desc}</p><p class="tradeoff">${opt.trade}</p><p class="built">shadcn: ${opt.built}</p></div></div><div class="stage"></div></section>`)
+  const s = { opt, el: host.lastElementChild.querySelector('.stage'), form: defaults(), toast: null, anim: false }
+  s.el.addEventListener('click', (e) => { const t = e.target.closest('[data-act]'); if (t && !t.disabled) act(s, t.dataset.act, t.dataset.arg) })
+  s.el.addEventListener('input', (e) => {
+    const el = e.target
+    if (!el.dataset.k || el.type === 'checkbox' || el.tagName === 'SELECT') return
+    if (setField(s, el) === 'live') refresh(s)
+  })
+  s.el.addEventListener('change', (e) => {
+    const el = e.target
+    if (!el.dataset.k) return
+    if (el.type === 'checkbox' || el.tagName === 'SELECT') { setField(s, el); render(s) }
+    else if (el.type === 'number') el.value = s.form[el.dataset.k] // puts a cleared or out-of-range number back to what's used
+  })
+  render(s)
+}
+
+/* ---------- Theme ---------- */
+const themeBtn = document.getElementById('theme')
+const setTheme = (dark) => { document.documentElement.classList.toggle('dark', dark); themeBtn.innerHTML = icon(dark ? 'sun' : 'moon') }
+setTheme(matchMedia('(prefers-color-scheme: dark)').matches)
+themeBtn.addEventListener('click', () => setTheme(!document.documentElement.classList.contains('dark')))
+</script>
+</body>
+</html>

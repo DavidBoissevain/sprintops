@@ -5,7 +5,7 @@ import type { AzureDevOpsClient } from '../../lib/azure-devops.ts'
 import { formatRange, type Day } from '../../lib/sprint-dates.ts'
 import { EarlierRow, Incomplete } from './ProjectSprints.tsx'
 import type { SprintsData } from './sprints-api.ts'
-import { isCurrent, teamOrder, tickChanges, type SprintRow } from './sprints-logic.ts'
+import { isCurrent, isPast, teamOrder, tickChanges, type SprintRow } from './sprints-logic.ts'
 import { useTeamAssign } from './use-team-assign.ts'
 
 interface TeamSprintsProps {
@@ -50,14 +50,14 @@ export function TeamSprints({ client, data, rows, today, folded, showEarlier, on
   }, [focus])
 
   function tick(event: MouseEvent, row: SprintRow, team: string) {
-    const changes = tickChanges(rows, team, row.id, event.shiftKey ? anchor : undefined)
+    const changes = tickChanges(rows, team, row.id, today, event.shiftKey ? anchor : undefined)
     setAnchor({ id: row.id, team })
     if (changes.length) assign.mutate(changes)
   }
 
   return (
     <>
-      <div className="flex h-12 shrink-0 items-center gap-3 px-3 md:px-0">
+      <div className="flex h-12 shrink-0 items-center gap-3 px-3">
         <Incomplete teams={data.incomplete} />
         <span className="ml-auto text-xs text-muted-foreground">
           <kbd className="mr-1 rounded border border-b-2 px-1 font-sans">⇧ Shift</kbd>
@@ -85,7 +85,7 @@ export function TeamSprints({ client, data, rows, today, folded, showEarlier, on
             <EarlierRow folded={folded} showEarlier={showEarlier} onShowEarlier={onShowEarlier} columns={columns} />
             {shown.map((row) => {
               const current = isCurrent(row, today)
-              const past = row.end !== undefined && row.end < today
+              const past = isPast(row, today)
               const background = cellBackground(current)
               return (
                 <tr key={row.id} data-sprint={row.id} className={cn('group', past && 'text-muted-foreground')}>
@@ -100,16 +100,22 @@ export function TeamSprints({ client, data, rows, today, folded, showEarlier, on
                   </td>
                   {teams.map((team) => {
                     const on = row.teams.includes(team)
+                    // A past sprint can't be unticked; it can still be ticked.
+                    const locked = on && past
                     return (
                       <td key={team} className={cn('border-b p-0', background)}>
                         <button
                           type="button"
                           aria-pressed={on}
                           aria-label={`${team} uses ${row.name}`}
-                          disabled={data.incomplete.includes(team)}
+                          title={locked ? 'A past sprint stays with its teams' : undefined}
+                          disabled={data.incomplete.includes(team) || locked}
                           onMouseDown={(event) => event.shiftKey && event.preventDefault()}
                           onClick={(event) => tick(event, row, team)}
-                          className="group/tick grid h-10 w-full cursor-pointer place-items-center outline-none disabled:cursor-not-allowed disabled:opacity-40"
+                          className={cn(
+                            'group/tick grid h-10 w-full cursor-pointer place-items-center outline-none disabled:cursor-not-allowed',
+                            data.incomplete.includes(team) && 'opacity-40',
+                          )}
                         >
                           <span
                             className={cn(

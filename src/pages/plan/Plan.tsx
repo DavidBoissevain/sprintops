@@ -420,7 +420,7 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
     milestones.save(milestones.milestones.filter((_, position) => position !== index))
   }
 
-  // Drag a flag to move the milestone, by days. A click opens it.
+  // Drag a flag to move the milestone, by days. It is edited from its right-click menu only.
   function dragMilestone(event: ReactPointerEvent, index: number) {
     const element = scroller.current
     const original = milestones.milestones[index]
@@ -446,7 +446,6 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
         setMovingMilestone(undefined)
         if (day !== original.day) saveMilestone(index, { ...original, day })
       },
-      click: () => setMilestoneDialog({ index }),
       cancel: () => setMovingMilestone(undefined),
     })
   }
@@ -456,7 +455,7 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
 
   return (
     <>
-      <div className="flex h-11 shrink-0 items-center gap-2 px-3 md:px-0">
+      <div className="flex h-11 shrink-0 items-center gap-2 px-3">
         <div className="flex items-center gap-1.5">
           <span className="text-xs text-muted-foreground">Snap to</span>
           <div className="flex rounded-md bg-muted p-0.5" role="radiogroup" aria-label="Snap to">
@@ -570,9 +569,8 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
                               render={
                                 <button
                                   type="button"
-                                  title={`${milestone.label} · ${formatDay(milestone.day)}\nDrag to move, click to edit`}
+                                  title={`${milestone.label} · ${formatDay(milestone.day)}\nDrag to move, right-click to edit`}
                                   onPointerDown={(event) => dragMilestone(event, milestone.index)}
-                                  onClick={(event) => event.detail === 0 && setMilestoneDialog({ index: milestone.index })}
                                   className="absolute top-1 flex h-5 max-w-48 cursor-ew-resize touch-none items-center gap-1 rounded-r-full pr-2 pl-1 text-[0.6875rem] font-medium text-white shadow-xs select-none"
                                   style={{
                                     left: middleOf(milestone.day) - 1,

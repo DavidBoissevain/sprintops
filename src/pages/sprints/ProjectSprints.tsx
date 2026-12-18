@@ -6,7 +6,7 @@ import type { Day } from '../../lib/sprint-dates.ts'
 import { DeleteSprintDialog } from './DeleteSprintDialog.tsx'
 import { NewSprintsDialog } from './NewSprintsDialog.tsx'
 import type { SprintsData } from './sprints-api.ts'
-import { folderOf, isCurrent, newSprintsDefaults, type SprintRow } from './sprints-logic.ts'
+import { folderOf, isCurrent, isPast, newSprintsDefaults, type SprintRow } from './sprints-logic.ts'
 import { SprintRowView } from './SprintRow.tsx'
 import { useSprintWrites } from './use-sprint-writes.ts'
 
@@ -35,14 +35,11 @@ export function ProjectSprints({ client, data, rows, today, folded, showEarlier,
 
   return (
     <>
-      <div className="flex h-12 shrink-0 items-center gap-3 px-3 md:px-0">
+      <div className="flex h-12 shrink-0 items-center gap-3 px-3">
         <Button onClick={() => setCreating(true)} className="cursor-pointer">
           <Plus />
           New sprints
         </Button>
-        <span className="text-sm text-muted-foreground">
-          {rows.length === 1 ? '1 sprint' : `${rows.length} sprints`} in {project}
-        </span>
         <Incomplete teams={data.incomplete} />
       </div>
       <div className="min-h-0 flex-1 overflow-auto border-t bg-background md:rounded-lg md:border md:shadow-sm">
@@ -71,7 +68,7 @@ export function ProjectSprints({ client, data, rows, today, folded, showEarlier,
                 row={row}
                 others={othersOf(row)}
                 current={isCurrent(row, today)}
-                past={row.end !== undefined && row.end < today}
+                past={isPast(row, today)}
                 today={today}
                 editing={editing === row.id}
                 busy={writes.pending}
@@ -79,7 +76,7 @@ export function ProjectSprints({ client, data, rows, today, folded, showEarlier,
                 onCancel={() => setEditing(undefined)}
                 onSave={(draft) => writes.update.mutate({ row, draft }, { onSuccess: () => setEditing(undefined) })}
                 onAssign={() => onAssign(row.id)}
-                onDelete={() => setDeleting(row)}
+                onDelete={() => !isPast(row, today) && setDeleting(row)}
               />
             ))}
             {rows.length === 0 && (
@@ -95,7 +92,6 @@ export function ProjectSprints({ client, data, rows, today, folded, showEarlier,
       {creating && (
         <NewSprintsDialog
           defaults={newSprintsDefaults(rows, today)}
-          lastName={last?.name}
           existing={rows.map((row) => row.name)}
           creating={writes.create.isPending}
           onCreate={(drafts) =>
