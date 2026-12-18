@@ -125,6 +125,8 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
   const [settling, setSettling] = useState<{ id: number; span: Span }>()
   const settleTimer = useRef<number>(undefined)
   const [dragging, setDragging] = useState(false)
+  // Panning keeps the normal cursor, unlike dragging a bar or a flag.
+  const [panning, setPanning] = useState(false)
   // A milestone being dragged, by its index, and the day it would land on.
   const [movingMilestone, setMovingMilestone] = useState<{
     index: number
@@ -249,6 +251,30 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
     else if (event.clientX < rect.left + scrollEdge) element.scrollLeft -= scrollStep
     if (event.clientY > rect.bottom - scrollEdge && event.clientY < rect.bottom) element.scrollTop += scrollStep
     else if (event.clientY < rect.top + scrollEdge && event.clientY > rect.top) element.scrollTop -= scrollStep
+  }
+
+  // Drag the empty plan to pan it, like a board. Bars, flags and buttons keep
+  // their own drags and clicks; touch already pans natively.
+  function pan(event: ReactPointerEvent) {
+    const element = scroller.current
+    if (!element || event.button !== 0 || event.defaultPrevented || event.pointerType === 'touch') return
+    if ((event.target as Element).closest('button, a, input, textarea, [role="button"]')) return
+    const start = {
+      x: event.clientX,
+      y: event.clientY,
+      left: element.scrollLeft,
+      top: element.scrollTop,
+    }
+    setPanning(true)
+    startDrag(event, {
+      move(pointer) {
+        element.scrollLeft = start.left - (pointer.clientX - start.x)
+        element.scrollTop = start.top - (pointer.clientY - start.y)
+      },
+      end: () => setPanning(false),
+      click: () => setPanning(false),
+      cancel: () => setPanning(false),
+    })
   }
 
   // Keeps a dropped bar on its new span while it slides there, until the backlog
@@ -503,7 +529,7 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
         className={cn(
           'flex min-h-0 flex-1 flex-col overflow-hidden border-t bg-background md:rounded-lg md:border md:shadow-sm',
           dragging && 'select-none',
-          dragging && (resizing || movingMilestone ? '**:cursor-ew-resize!' : '**:cursor-grabbing!'),
+          dragging && !panning && (resizing || movingMilestone ? '**:cursor-ew-resize!' : '**:cursor-grabbing!'),
         )}
       >
         <ResizablePanelGroup
@@ -516,7 +542,7 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
             {sprints.length === 0 ? (
               <p className="p-3 text-muted-foreground">This team has no sprints with dates yet. Add one in Azure DevOps to plan against it.</p>
             ) : (
-              <div ref={scroller} className="relative h-full overflow-auto">
+              <div ref={scroller} className="relative h-full overflow-auto" onPointerDown={pan}>
                 <div className="relative" style={{ width }}>
                   <div className="sticky top-0 z-30 border-b bg-background">
                     <div className="flex">
