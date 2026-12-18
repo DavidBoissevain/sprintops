@@ -17,6 +17,18 @@ export const reasonOf = (error: unknown) =>
 // Where a deleted sprint's items go: another sprint, or none (the project's root).
 export type DeleteTarget = SprintRow | 'none'
 
+// The sprint a batch delete stopped at, and how many were deleted before it.
+class DeleteFailed extends Error {
+  readonly row: SprintRow
+  readonly index: number
+
+  constructor(row: SprintRow, index: number, cause: unknown) {
+    super(`Could not delete "${row.name}"`, { cause })
+    this.row = row
+    this.index = index
+  }
+}
+
 // The project-level writes of the Sprints page (D76, D77). None is retried.
 // Afterwards the page and the team's sprints reload; a rename or delete also changes
 // items' Iteration Path, so the backlogs reload too. `onAssign` opens Team sprints
@@ -68,19 +80,39 @@ export function useSprintWrites(client: SprintWritesClient, onAssign: (id: strin
     onSettled: () => reload(true),
   })
 
+  // Several sprints are deleted one after the other, stopping at the first that fails.
   const destroy = useMutation({
-    mutationFn: async ({ row, target }: { row: SprintRow; target: DeleteTarget }) => {
+    mutationFn: async ({ rows, target }: { rows: SprintRow[]; target: DeleteTarget }) => {
       // The node's number, which the delete needs; the root for "No sprint".
       const { id } = await retryOnReset(() => client.iterationNode(target === 'none' ? '' : target.path))
-      await client.deleteIteration(row.path, id)
+      for (const [index, row] of rows.entries()) {
+        try {
+          await client.deleteIteration(row.path, id)
+        } catch (error) {
+          throw new DeleteFailed(row, index, error)
+        }
+      }
     },
-    onSuccess: (_result, { row, target }) =>
+    onSuccess: (_result, { rows, target }) => {
+      const one = rows.length === 1
       toasts.add({
-        title: `Deleted "${row.name}"`,
-        description: target === 'none' ? 'Its items are in no sprint now.' : `Its items moved to "${target.name}".`,
+        title: one ? `Deleted "${rows[0].name}"` : `Deleted ${rows.length} sprints`,
+        description:
+          target === 'none'
+            ? `${one ? 'Its' : 'Their'} items are in no sprint now.`
+            : `${one ? 'Its' : 'Their'} items moved to "${target.name}".`,
         timeout: 5000,
-      }),
-    onError: (error, { row }) => toasts.add({ title: `Could not delete "${row.name}"`, description: reasonOf(error) }),
+      })
+    },
+    onError: (error, { rows }) => {
+      if (!(error instanceof DeleteFailed)) {
+        toasts.add({ title: rows.length === 1 ? `Could not delete "${rows[0].name}"` : `Could not delete the sprints`, description: reasonOf(error) })
+        return
+      }
+      const before = error.index === 0 ? '' : ` Deleted ${error.index === 1 ? '1 sprint' : `${error.index} sprints`} before it.`
+      const after = error.index < rows.length - 1 ? ' Nothing after it was tried.' : ''
+      toasts.add({ title: `Could not delete "${error.row.name}"`, description: `${reasonOf(error.cause)}${before}${after}` })
+    },
     onSettled: () => reload(true),
   })
 

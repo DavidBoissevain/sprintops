@@ -16,7 +16,8 @@ import {
 } from './table/backlog-columns.ts'
 import { filterRows, isFiltering, type BacklogFilter } from './filter/backlog-filter.ts'
 import { isItemDrag, itemDragData, locate, resolveMove, type BacklogMove, type DropPosition, type ItemDragData } from './move/backlog-move.ts'
-import { contextSelection, dragSelection, emptySelection, keepVisible, selectRow, type SelectMode } from './table/backlog-selection.ts'
+import { contextSelection, emptySelection, keepVisible, selectRow, type SelectMode } from '../../lib/row-selection.ts'
+import { dragSelection } from './table/backlog-selection.ts'
 import { descendantIds, visibleRows, type BacklogNode } from './backlog-tree.ts'
 import type { ItemChange } from './edit/bulk-edits.ts'
 import { BacklogContextMenu } from './edit/BacklogContextMenu.tsx'
@@ -74,7 +75,7 @@ export function Backlog({
   const filtering = isFiltering(filter)
   const rows = useMemo(() => (filtering ? filterRows(tree, filter) : visibleRows(tree, expanded)), [tree, expanded, filter, filtering])
   const visibleIds = useMemo(() => rows.map(({ node }) => node.id), [rows])
-  const [selection, setSelection] = useState(emptySelection)
+  const [selection, setSelection] = useState(emptySelection<number>)
   const [selectionRows, setSelectionRows] = useState(visibleIds)
   // Adjusted while rendering, not in an effect, so a hidden row never shows as selected.
   if (selectionRows !== visibleIds) {
