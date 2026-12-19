@@ -1,6 +1,7 @@
 import { ChevronDown, ListFilter, Search, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { PersonAvatar } from '@/components/person/Person'
+import { CurrentBadge } from '@/components/sprint/CurrentBadge'
 import { Button } from '@/components/ui/button'
 import {
   Command,
@@ -76,7 +77,8 @@ function FacetButton({ facet, tree, types, iterations, filter, onChange }: Filte
         )}
         <ChevronDown data-icon="inline-end" className="text-muted-foreground" />
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-64 gap-0 p-0">
+      {/* The Iteration list is wider, for the sprints' dates. */}
+      <PopoverContent align="start" className={cn('gap-0 p-0', facet === 'iteration' ? 'w-auto max-w-md min-w-64' : 'w-64')}>
         {/* Keyed so the highlight moves to the current sprint once the sprints load. */}
         <Command key={current} defaultValue={current && `${facet}:${current}`}>
           <CommandInput placeholder={`Find ${label.toLowerCase()}…`} aria-label={`Find ${label.toLowerCase()}`} />
@@ -97,6 +99,8 @@ function FacetButton({ facet, tree, types, iterations, filter, onChange }: Filte
                   {facet === 'assignedTo' && option.value && <PersonAvatar name={option.value} imageUrl={option.imageUrl} />}
                   {/* The name takes the free space, so every count lines up next to the check. */}
                   <span className={cn('min-w-0 flex-1 truncate', !option.value && 'text-muted-foreground')}>{option.label}</span>
+                  {option.dates && <span className="ml-3 shrink-0 text-xs text-muted-foreground tabular-nums">{option.dates}</span>}
+                  {option.current && <CurrentBadge />}
                   <span className="text-xs text-muted-foreground tabular-nums">{option.count}</span>
                 </CommandItem>
               ))}

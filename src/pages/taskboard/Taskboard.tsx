@@ -15,6 +15,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { PersonAvatar, PersonName } from '../../components/person/Person.tsx'
+import { CurrentBadge } from '../../components/sprint/CurrentBadge.tsx'
 import type { AzureDevOpsClient, Iteration } from '../../lib/azure-devops.ts'
 import { firstNameFirst, formatSprintDates } from '../../lib/presentation.ts'
 import type { BacklogNode } from '../backlog/backlog-tree.ts'
@@ -51,7 +52,7 @@ import { useMoveTask } from './use-move-task.ts'
 const datesOf = (sprint: Iteration) =>
   sprint.attributes.startDate && sprint.attributes.finishDate ? formatSprintDates(sprint.attributes.startDate, sprint.attributes.finishDate) : undefined
 
-const currentBadge = <span className="shrink-0 rounded-full bg-primary/12 px-1.5 text-xs font-medium text-primary">Current</span>
+const currentBadge = <CurrentBadge />
 
 // The picker's items mount each time it opens; center the one this is put on in the
 // list. Defined once so React calls it only on mount, not on every render.

@@ -82,8 +82,11 @@ export function HoursField({
         edit.onKeyDown(event)
       }}
       style={{ minWidth: width }}
-      // The value's own classes too, so it keeps its place in the row.
-      className={cn('-mx-1 -my-px field-sizing-content h-5 w-auto shrink-0 rounded-md border-0 bg-muted px-1 text-xs tabular-nums md:text-xs dark:bg-muted', className)}
+      // The value's own classes too, so it keeps its place in the row. Like the button,
+      // its height comes from the line height plus 1px padding each side, so neither the
+      // row's height nor the number's position changes. A set height, even an equal one,
+      // drops the number a pixel in Chromium (measured).
+      className={cn('-mx-1 -my-px field-sizing-content h-auto w-auto shrink-0 rounded-md border-0 bg-muted px-1 py-px text-xs tabular-nums md:text-xs dark:bg-muted', className)}
     />
   )
 }
