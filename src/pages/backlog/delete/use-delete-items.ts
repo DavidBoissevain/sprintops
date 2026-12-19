@@ -4,6 +4,8 @@ import { toasts } from '../../../lib/toasts.ts'
 import { deleteItems, restoreItems, type Backlog, type ItemFailure, type RestoreClient } from '../backlog-api.ts'
 import { withoutItems, type DeletedItem } from './delete-items.ts'
 import type { UndoStack } from '../undo/use-undo.ts'
+import { taskboardKey } from '../../taskboard/taskboard-api.ts'
+import { withoutTasks, type Board } from '../../taskboard/taskboard-logic.ts'
 
 const undoTimeout = 10_000
 
@@ -13,21 +15,25 @@ function failureToast(title: string, failures: ItemFailure[]) {
   toasts.add({ title, description: `${failures[0].reason} Reloading to show what was saved.` })
 }
 
-// Deletes go to the Recycle Bin, never permanently (D61). The rows go at once,
-// and a toast offers Undo, which restores them; Ctrl+Z does the same (D62).
+// Deletes go to the Recycle Bin, never permanently (D61). The rows go at once, from
+// the backlog and the team's taskboards, and a toast offers Undo, which restores
+// them; Ctrl+Z does the same (D62).
 export function useDeleteItems(client: Pick<AzureDevOpsClient, 'deleteWorkItems' | 'teamKey'> & RestoreClient, undo: UndoStack) {
   const queryClient = useQueryClient()
   const backlogKey = ['backlog', ...client.teamKey]
-  // Every team's backlog, since the items can show in another team too.
-  const reload = () => queryClient.invalidateQueries({ queryKey: ['backlog'] })
+  const boardsKey = taskboardKey(client)
+  // Every team's backlog, since the items can show in another team too, and this team's taskboards.
+  const reload = () =>
+    Promise.all([queryClient.invalidateQueries({ queryKey: ['backlog'] }), queryClient.invalidateQueries({ queryKey: boardsKey })])
 
   const remove = useMutation({
     mutationKey: ['delete-items'],
     mutationFn: (items: DeletedItem[]) => deleteItems(client, items.map(({ id }) => id)),
     onMutate: async (items) => {
-      await queryClient.cancelQueries({ queryKey: backlogKey })
+      await Promise.all([queryClient.cancelQueries({ queryKey: backlogKey }), queryClient.cancelQueries({ queryKey: boardsKey })])
       const ids = new Set(items.map(({ id }) => id))
       queryClient.setQueryData<Backlog>(backlogKey, (backlog) => backlog && { ...backlog, tree: withoutItems(backlog.tree, ids, backlog.types) })
+      queryClient.setQueriesData<Board>({ queryKey: boardsKey }, (board) => board && withoutTasks(board, ids))
     },
     onSuccess: ({ deleted, failures }, items) => {
       const done = new Set(deleted)

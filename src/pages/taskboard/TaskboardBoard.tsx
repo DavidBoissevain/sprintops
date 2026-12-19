@@ -3,12 +3,17 @@ import { draggable, dropTargetForElements, monitorForElements } from '@atlaskit/
 import { disableNativeDragPreview } from '@atlaskit/pragmatic-drag-and-drop/element/disable-native-drag-preview'
 import { autoScrollForElements } from '@atlaskit/pragmatic-drag-and-drop-auto-scroll/element'
 import { attachClosestEdge, extractClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge'
-import { ChevronDown, ChevronRight, Plus } from 'lucide-react'
+import { ChevronDown, ChevronRight, Clock, Ellipsis, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
+import { PersonName } from '../../components/person/Person.tsx'
 import { TypeIcon, TypeStripe } from '../backlog/BacklogIcons.tsx'
-import { AssigneePicker, NobodyAvatar, StatePicker, type CardEditing } from './CardPickers.tsx'
+import { titleField } from '../backlog/edit/item-edits.ts'
+import { useInlineEdit, useSavedValue } from '../backlog/item-dialog/inline-edit.ts'
+import { AssigneePicker, NobodyAvatar, PersonPicker, type CardEditing } from './CardPickers.tsx'
 import { HoursField } from './HoursField.tsx'
 import { liftCard } from './lifted-card.ts'
 import {
@@ -16,6 +21,7 @@ import {
   canDropOnCard,
   doneCount,
   isCardDrop,
+  isPendingId,
   isTaskDrag,
   remainingWorkField,
   taskDragData,
@@ -27,6 +33,8 @@ import {
   type CardDropData,
   type CardEdge,
   type CellDropData,
+  type NewTask,
+  type Person,
   type Row,
   type TaskDragData,
   type TaskPlace,
@@ -43,7 +51,7 @@ interface TaskboardBoardProps {
   // Puts a task in another column of its row, or above or below another card of it, after a drag.
   onMove: (task: BoardTask, column: string, place?: TaskPlace) => void
   // Makes a task under the item; settles once the board has reloaded with it.
-  onCreateTask: (item: BoardItem, title: string) => Promise<unknown>
+  onCreateTask: (task: NewTask) => Promise<unknown>
   // The board's scroll area, which scrolls while a card is dragged near its edge.
   scrollContainer: RefObject<HTMLElement | null>
 }
@@ -78,9 +86,9 @@ function Title({ title, className, onOpen }: { title: string; className?: string
 const card = 'relative rounded-sm border border-input bg-background shadow-sm'
 
 const unassigned = (className?: string): ReactNode => (
-  <span className={cn('flex items-center gap-1.5', className)}>
+  <span className={cn('flex min-w-0 items-center gap-1.5', className)}>
     <NobodyAvatar />
-    Unassigned
+    <span className="min-w-0 truncate">Unassigned</span>
   </span>
 )
 
@@ -93,12 +101,58 @@ interface TaskCardProps {
   editing: CardEditing
 }
 
-// A task as a card: type, id and state, title, then assignee and remaining hours.
-// It drags to another column of its row, or above or below another card of it, where
+// The card's "…" menu, in its top right while it is hovered or has the focus.
+// `titleBox` gets the focus once the menu closes after Edit title.
+function CardMenu({ title, titleBox, onRename, onDelete }: { title: string; titleBox: RefObject<HTMLTextAreaElement | null>; onRename: () => void; onDelete: () => void }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={`More for ${title}`}
+            className={cn('-my-1 size-5 cursor-pointer text-muted-foreground', onHover, 'data-popup-open:opacity-100')}
+          />
+        }
+      >
+        <Ellipsis />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-auto" finalFocus={() => titleBox.current ?? true}>
+        <DropdownMenuItem className="cursor-pointer" onClick={onRename}>
+          <Pencil />
+          Edit title
+        </DropdownMenuItem>
+        <DropdownMenuItem variant="destructive" className="cursor-pointer" onClick={onDelete}>
+          <Trash2 />
+          Delete
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+const titleBoxClass = 'min-h-0 resize-none rounded-sm px-1.5 py-1 leading-snug md:text-sm'
+
+// Holds a card's type icon at the height of the title's first line.
+const iconBox = 'flex h-5 shrink-0 items-center'
+
+// A task as a card: type icon, title and its "…" menu, then assignee and
+// remaining hours. Edit title turns the title into a box in place: Enter or leaving
+// it saves, Escape leaves it as it was. It drags to another column of its row, or above or below another card of it, where
 // a line shows where it goes. A solid copy of it follows the pointer; the card itself
 // stays faded in its place until the drop.
 function TaskCard({ task, rowKey, cellIds, onOpen, editing }: TaskCardProps) {
   const element = useRef<HTMLDivElement>(null)
+  const titleBox = useRef<HTMLTextAreaElement>(null)
+  const [title, showSaved] = useSavedValue(task.title)
+  const rename = useInlineEdit((draft) => {
+    const next = draft.trim()
+    if (next && next !== title) {
+      showSaved(next)
+      editing.onEdit(task, titleField, next)
+    }
+  })
   const [dragging, setDragging] = useState(false)
   const [edge, setEdge] = useState<CardEdge>()
   // Read during the drag, so a reload of the board doesn't set the card up again.
@@ -116,8 +170,8 @@ function TaskCard({ task, rowKey, cellIds, onOpen, editing }: TaskCardProps) {
     return combine(
       draggable({
         element: card,
-        // Not while the hours are being typed, so selecting text in the box doesn't drag.
-        canDrag: () => !card.querySelector('input'),
+        // Not while the hours or the title are being typed, so selecting text in the box doesn't drag.
+        canDrag: () => !card.querySelector('input, textarea'),
         getInitialData: () => {
           const data: TaskDragData = { kind: taskDragKind, id: task.id, rowKey, column: task.column }
           return { ...data }
@@ -161,21 +215,38 @@ function TaskCard({ task, rowKey, cellIds, onOpen, editing }: TaskCardProps) {
         </span>
       )}
       <TypeStripe type={task.type} />
-      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <TypeIcon type={task.type} />
-        <span className="tabular-nums">{task.id}</span>
-        <span className="ml-auto">
-          <StatePicker item={task} editing={editing} iconOnly />
+      <div className="flex items-start gap-1.5">
+        <span className={iconBox}>
+          <TypeIcon type={task.type} />
         </span>
-      </span>
-      <Title title={task.title} onOpen={onOpen} />
+        {rename.draft === undefined ? (
+          <Title title={title} className="min-w-0 break-words" onOpen={onOpen} />
+        ) : (
+          <Textarea
+            ref={titleBox}
+            autoFocus
+            aria-label="Title"
+            maxLength={255}
+            rows={1}
+            value={rename.draft}
+            onChange={(event) => rename.setDraft(event.target.value.replace(/\r?\n/g, ' '))}
+            onFocus={(event) => event.target.setSelectionRange(event.target.value.length, event.target.value.length)}
+            onBlur={() => rename.finish(true)}
+            onKeyDown={rename.onKeyDown}
+            className={cn('-ml-1.5 min-w-0 flex-1', titleBoxClass)}
+          />
+        )}
+        <span className="ml-auto flex h-5 shrink-0 items-center">
+          <CardMenu title={title} titleBox={titleBox} onRename={() => rename.start(title)} onDelete={() => editing.onDelete(task)} />
+        </span>
+      </div>
       <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
         <AssigneePicker item={task} editing={editing} unassigned={unassigned()} />
         <HoursField
           value={task.remaining}
           label="Remaining work"
-          // Empty, a faint "–h" shows on hover so it can be filled in.
-          shown={(value) => (value === undefined ? '–h' : `${value}h`)}
+          // Empty, a faint clock shows on hover so it can be filled in.
+          shown={(value) => (value === undefined ? <Clock aria-hidden className="size-3.5" /> : `${value}h`)}
           className={cn('ml-auto shrink-0 text-foreground', task.remaining === undefined && cn('text-muted-foreground', onHover))}
           onSave={(value) => editing.onEdit(task, remainingWorkField, value)}
         />
@@ -212,14 +283,15 @@ function Cell({ rowKey, column, children }: { rowKey: string; column: string; ch
   )
 }
 
-// At the bottom of an item row's first cell: opens a new task card in its place.
+// In the bottom left of an item row's first cell, however tall the row is: opens a
+// new task card at the top of the cell. The hover covers only the button's own text.
 function NewTaskButton({ title, onClick }: { title: string; onClick: () => void }) {
   return (
     <button
       type="button"
       aria-label={`New task under ${title}`}
       onClick={onClick}
-      className="-mx-1 flex cursor-pointer items-center gap-1 self-stretch rounded-md px-1 py-0.5 text-left text-xs text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      className="-mx-1 mt-auto flex cursor-pointer items-center gap-1 self-start rounded-md px-1 py-0.5 text-left text-xs text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >
       <Plus className="size-3.5" />
       New task
@@ -227,63 +299,104 @@ function NewTaskButton({ title, onClick }: { title: string; onClick: () => void 
   )
 }
 
-// A task before it exists, as in Azure DevOps: only the title is typed. Enter, or
-// leaving the box with a title in it, creates the task; Escape, or leaving it empty,
-// creates nothing. The card stays until the board has reloaded with the real one; if
-// the create fails, it stays open with the title kept.
-function NewTaskCard({ type, onCreate, onClose }: { type: string; onCreate: (title: string) => Promise<unknown>; onClose: () => void }) {
-  const [title, setTitle] = useState('')
-  const [creating, setCreating] = useState(false)
-  // Enter makes the box read-only, which doesn't stop a blur from sending it again.
-  const sent = useRef(false)
+// The new task card open on a row, with what was typed in it when a create that
+// failed opens it again.
+interface Draft {
+  rowKey: string
+  title?: string
+  assignedTo?: Person
+}
 
-  async function create() {
-    const next = title.trim()
-    if (!next) {
-      onClose()
-      return
-    }
+interface NewTaskCardProps {
+  type: string
+  // Who the assignee can be picked from.
+  people: Person[]
+  initialTitle?: string
+  initialAssignee?: Person
+  onCreate: (title: string, assignedTo: Person | undefined) => void
+  onClose: () => void
+}
+
+// A task before it exists, at the top of the cell, as in Azure DevOps: a title box
+// and the assignee, nothing else. Enter, or leaving the card with a title in it,
+// creates the task and closes the card at once, while the task shows below it; Escape, or leaving it empty, creates nothing. Picking the assignee
+// doesn't count as leaving.
+function NewTaskCard({ type, people, initialTitle = '', initialAssignee, onCreate, onClose }: NewTaskCardProps) {
+  const [title, setTitle] = useState(initialTitle)
+  const [assignedTo, setAssignedTo] = useState(initialAssignee)
+  // Enter closes the card, and the blur as it goes must not send it again.
+  const sent = useRef(false)
+  // While the assignee list is open, the focus is in it, outside the card.
+  const picking = useRef(false)
+
+  function create() {
     if (sent.current) return
     sent.current = true
-    setCreating(true)
-    try {
-      await onCreate(next)
-      onClose()
-    } catch {
-      // The toast says why; the title stays so it can be sent again.
-      sent.current = false
-      setCreating(false)
-    }
+    const next = title.trim()
+    if (next) onCreate(next, assignedTo)
+    onClose()
   }
 
   return (
-    <div className={cn(card, 'flex flex-col gap-1.5 py-2 pr-2.5 pl-3')}>
+    <div
+      // Focus events from the assignee list bubble here too, through the portal.
+      onBlur={(event) => {
+        if (picking.current || event.currentTarget.contains(event.relatedTarget)) return
+        create()
+      }}
+      className={cn(card, 'flex flex-col gap-1.5 py-2 pr-2.5 pl-3')}
+    >
       <TypeStripe type={type} />
-      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <TypeIcon type={type} />
-        {creating ? 'Creating…' : `New ${type}`}
-      </span>
       <Textarea
         autoFocus
         aria-label={`New ${type} title`}
-        placeholder="Title"
         maxLength={255}
         rows={1}
-        readOnly={creating}
         value={title}
         onChange={(event) => setTitle(event.target.value.replace(/\r?\n/g, ' '))}
-        onBlur={() => void create()}
+        onFocus={(event) => event.target.setSelectionRange(event.target.value.length, event.target.value.length)}
         onKeyDown={(event) => {
-          if (event.key === 'Escape' && !creating) {
+          if (event.key === 'Escape') {
             event.preventDefault()
+            sent.current = true
             onClose()
           }
           if (event.key !== 'Enter') return
           event.preventDefault()
-          void create()
+          create()
         }}
-        className="-mx-1 min-h-0 w-[calc(100%+0.5rem)] resize-none rounded-md border-0 px-1 py-px leading-snug md:text-sm dark:bg-transparent"
+        className={titleBoxClass}
       />
+      <span className="flex min-w-0 items-center text-xs text-muted-foreground">
+        <PersonPicker
+          person={assignedTo}
+          people={people}
+          onPick={setAssignedTo}
+          unassigned={unassigned()}
+          onOpenChange={(open) => {
+            picking.current = open
+          }}
+        />
+      </span>
+    </div>
+  )
+}
+
+// A task still being made, with a temporary id: laid out as a task card, but it
+// can't be opened, changed or dragged until it has its real id.
+function PendingTaskCard({ task }: { task: BoardTask }) {
+  return (
+    <div aria-busy className={cn(card, 'flex flex-col gap-1.5 py-2 pr-2.5 pl-3')}>
+      <TypeStripe type={task.type} />
+      <div className="flex items-start gap-1.5">
+        <span className={iconBox}>
+          <TypeIcon type={task.type} />
+        </span>
+        <span className="min-w-0 leading-snug break-words">{task.title}</span>
+      </div>
+      <span className="flex min-w-0 items-center text-xs text-muted-foreground">
+        {task.assignedTo ? <PersonName name={task.assignedTo.displayName} imageUrl={task.assignedTo.imageUrl} /> : unassigned()}
+      </span>
     </div>
   )
 }
@@ -362,9 +475,11 @@ function FoldedRow({ row, onToggle }: { row: Row; onToggle: () => void }) {
   )
 }
 
-// The ids of the cards shown in a row's cell, top to bottom.
+// The ids of the made cards in a row's cell, top to bottom; a card still being
+// made has no place among them yet.
+const madeIds = (tasks: BoardTask[]) => tasks.flatMap((task) => (isPendingId(task.id) ? [] : [task.id]))
 const cellIdsOf = (board: Board, rows: Row[], rowKey: string, column: string) =>
-  rows.find((row) => row.key === rowKey)?.cells[board.columns.findIndex((candidate) => candidate.id === column)]?.map((task) => task.id) ?? []
+  madeIds(rows.find((row) => row.key === rowKey)?.cells[board.columns.findIndex((candidate) => candidate.id === column)] ?? [])
 
 // Option A of design/taskboard-options.html: the backlog item in a left column, the
 // tasks as cards under the team's own columns. A title opens the item; state,
@@ -372,7 +487,13 @@ const cellIdsOf = (board: Board, rows: Row[], rowKey: string, column: string) =>
 // another column of its row, or above or below another card of it.
 export function TaskboardBoard({ board, rows, closed, onToggle, onOpen, editing, onMove, onCreateTask, scrollContainer }: TaskboardBoardProps) {
   // The row with a new task card open; one at a time.
-  const [adding, setAdding] = useState<string>()
+  const [adding, setAdding] = useState<Draft>()
+
+  // The card closes at once. If the create fails, the toast says why and the card
+  // opens again as it was, unless another one has been opened since.
+  function create(rowKey: string, task: NewTask) {
+    onCreateTask(task).catch(() => setAdding((current) => current ?? { rowKey, title: task.title, assignedTo: task.assignedTo }))
+  }
 
   // Read at the drop, so a reload of the board doesn't set the monitor up again. The
   // innermost target counts: a card, else the cell around it.
@@ -424,28 +545,25 @@ export function TaskboardBoard({ board, rows, closed, onToggle, onOpen, editing,
             <RowHead row={row} board={board} onToggle={() => onToggle(row.key)} onOpen={onOpen} editing={editing} />
             {row.cells.map((tasks, index) => (
               <Cell key={board.columns[index].id} rowKey={row.key} column={board.columns[index].id}>
-                {tasks.map((task) => (
-                  <TaskCard
-                    key={task.id}
-                    task={task}
-                    rowKey={row.key}
-                    cellIds={tasks.map((each) => each.id)}
-                    onOpen={() => onOpen(task)}
-                    editing={editing}
+                {index === 0 && row.item && adding?.rowKey === row.key && (
+                  <NewTaskCard
+                    type={board.taskType}
+                    people={editing.people}
+                    initialTitle={adding.title}
+                    initialAssignee={adding.assignedTo}
+                    onCreate={(title, assignedTo) => create(row.key, { item: row.item as BoardItem, title, assignedTo })}
+                    // Only this card closes, not one opened since.
+                    onClose={() => setAdding((current) => (current === adding ? undefined : current))}
                   />
-                ))}
-                {index === 0 &&
-                  row.item &&
-                  (adding === row.key ? (
-                    <NewTaskCard
-                      type={board.taskType}
-                      onCreate={(title) => onCreateTask(row.item as BoardItem, title)}
-                      // Only this row's card closes, not one opened on another row since.
-                      onClose={() => setAdding((current) => (current === row.key ? undefined : current))}
-                    />
+                )}
+                {tasks.map((task) =>
+                  isPendingId(task.id) ? (
+                    <PendingTaskCard key={task.id} task={task} />
                   ) : (
-                    <NewTaskButton title={rowTitle(row)} onClick={() => setAdding(row.key)} />
-                  ))}
+                    <TaskCard key={task.id} task={task} rowKey={row.key} cellIds={madeIds(tasks)} onOpen={() => onOpen(task)} editing={editing} />
+                  ),
+                )}
+                {index === 0 && row.item && <NewTaskButton title={rowTitle(row)} onClick={() => setAdding({ rowKey: row.key })} />}
               </Cell>
             ))}
           </div>

@@ -6,7 +6,7 @@ import { bulkPatch, changesFor } from '../backlog/edit/bulk-edits.ts'
 import { stateField } from '../backlog/edit/item-edits.ts'
 import { taskboardKey } from './taskboard-api.ts'
 import { applyTaskMove, asNode, stateForColumn, type Board, type BoardTask, type TaskPlace } from './taskboard-logic.ts'
-import { boardWriteKey, isConflict } from './use-edit-board.ts'
+import { boardWriteKey, isConflict, otherBoardWrites } from './use-edit-board.ts'
 
 export interface TaskMove {
   task: BoardTask
@@ -54,8 +54,7 @@ export function useMoveTask(
     onSettled: (_saved, _error, { task }) => {
       // An open dialog reloads too, so it shows the new state.
       const item = queryClient.invalidateQueries({ queryKey: ['work-item', task.id] })
-      // While another write to the board is still saving, a reload would undo its change on screen.
-      if (queryClient.isMutating({ mutationKey: boardWriteKey }) > 1) return item
+      if (otherBoardWrites(queryClient)) return item
       return Promise.all([
         item,
         queryClient.invalidateQueries({ queryKey: taskboardKey(client) }),

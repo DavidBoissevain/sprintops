@@ -249,7 +249,12 @@ export default function App() {
               {page === 'sprints' ? (
                 <Sprints key={client.teamKey.join('/')} client={client} />
               ) : page === 'taskboard' ? (
-                <Taskboard key={client.teamKey.join('/')} client={client} backlogTree={backlog.data?.tree ?? noTree} />
+                <Taskboard
+                  key={client.teamKey.join('/')}
+                  client={client}
+                  backlogTree={backlog.data?.tree ?? noTree}
+                  onDeleteTask={(task) => deleteItems.remove.mutate([{ id: task.id, parent: task.parent, title: task.title }])}
+                />
               ) : page === 'plan' ? (
                 <>
                   {!(backlog.data && iterations.data) && <PageHeader title="Delivery plan" />}

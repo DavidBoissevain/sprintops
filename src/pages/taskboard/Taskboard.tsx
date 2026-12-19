@@ -39,6 +39,7 @@ import {
   remainingWorkField,
   toDialogItem,
   type BoardItem,
+  type BoardTask,
 } from './taskboard-logic.ts'
 import { TaskboardBoard } from './TaskboardBoard.tsx'
 import { TaskboardEmpty } from './TaskboardEmpty.tsx'
@@ -61,8 +62,17 @@ const scrollToCenter = (element: HTMLElement | null) => element?.scrollIntoView(
 // dialog; state, assignee, effort and remaining work change on the cards, and a card
 // drags to another column of its row, or above or below another card of it. Each
 // item row's first column has "New task", which types a task in place. The
-// sprint, person and folded rows last for the visit.
-export function Taskboard({ client, backlogTree }: { client: AzureDevOpsClient; backlogTree: BacklogNode[] }) {
+// sprint, person and folded rows last for the visit. A card's "…" menu edits its
+// title or deletes it (`onDeleteTask`, with Undo).
+export function Taskboard({
+  client,
+  backlogTree,
+  onDeleteTask,
+}: {
+  client: AzureDevOpsClient
+  backlogTree: BacklogNode[]
+  onDeleteTask: (task: BoardTask) => void
+}) {
   const iterations = useIterations(client)
   const [chosenId, setChosenId] = useState<string>()
   const sprints = iterations.data ?? []
@@ -112,7 +122,7 @@ export function Taskboard({ client, backlogTree }: { client: AzureDevOpsClient; 
     enabled: sprint !== undefined,
   })
   const makeDoTasks = useMakeDoTasks(client, board.data?.taskType)
-  const makeTask = useMakeTask(client, board.data?.taskType)
+  const makeTask = useMakeTask(client, sprint?.id)
   const editBoard = useEditBoard(client, sprint?.id)
   const moveTask = useMoveTask(client, sprint?.id)
   // The board's scroll area, which scrolls while a card is dragged near its edge.
@@ -124,11 +134,14 @@ export function Taskboard({ client, backlogTree }: { client: AzureDevOpsClient; 
   const assignable = useMemo(() => (board.data ? assignablePeople(board.data, backlogTree) : []), [board.data, backlogTree])
   const effortField = board.data?.effortField ?? ''
   const editing: CardEditing = {
-    client,
     people: assignable,
     onEdit: (item: BoardItem, field: string, value: ItemEdit['value']) => {
       const [change] = changesFor([asNode(item, effortField)], field, () => value)
       if (change) editBoard.mutate(change)
+    },
+    onDelete: (task) => {
+      if (openItem?.item.id === task.id) setOpenItem(undefined)
+      onDeleteTask(task)
     },
   }
   const anyOpen = rows.some((row) => !closed.has(row.key))
@@ -307,7 +320,7 @@ export function Taskboard({ client, backlogTree }: { client: AzureDevOpsClient; 
             onOpen={(item) => setOpenItem({ item, task: isTask(board.data, item) })}
             editing={editing}
             onMove={(task, column, place) => moveTask.mutate({ task, column, place })}
-            onCreateTask={(item, title) => makeTask.mutateAsync({ item, title })}
+            onCreateTask={(task) => makeTask.mutateAsync(task)}
             scrollContainer={scrollArea}
           />
         )}

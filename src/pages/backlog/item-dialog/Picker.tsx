@@ -29,6 +29,7 @@ export function Picker({
   triggerClassName = editableValue,
   triggerLabel,
   contentClassName = 'w-(--anchor-width)',
+  onOpenChange,
   children,
 }: {
   label: string
@@ -42,9 +43,16 @@ export function Picker({
   triggerLabel?: string
   // The list's width; by default as wide as the value it opens from.
   contentClassName?: string
+  // Told when the list opens or closes, such as by the new task card, which the
+  // list's focus leaves without the card being done.
+  onOpenChange?: (open: boolean) => void
   children: ReactNode
 }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpenState] = useState(false)
+  const setOpen = (next: boolean) => {
+    setOpenState(next)
+    onOpenChange?.(next)
+  }
   const list = useRef<HTMLDivElement>(null)
   // Stable, so it runs as the list opens and not again on every render while scrolling.
   const listRef = useCallback((element: HTMLDivElement | null) => {
@@ -53,7 +61,7 @@ export function Picker({
   }, [])
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={(next) => setOpen(next)}>
       <PopoverTrigger disabled={!editable} render={<button type="button" aria-label={triggerLabel} className={triggerClassName} />}>
         {children}
       </PopoverTrigger>
