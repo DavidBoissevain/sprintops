@@ -146,6 +146,16 @@ describe('facetOptions', () => {
       ])
     })
 
+    it('brings each sprint its dates and marks the current one', () => {
+      const withCurrent = facetOptions([...sprintTree, ...buildTree([inSprint(6, '26_09')], [], types)], 'iteration', types, iterations)
+      const byLabel = new Map(withCurrent.map((option) => [option.label, option]))
+      expect(byLabel.get('26_09')).toMatchObject({ dates: expect.any(String), current: true })
+      expect(byLabel.get('26_10')).toMatchObject({ dates: expect.any(String) })
+      expect(byLabel.get('26_10')?.current).toBeUndefined()
+      expect(byLabel.get('Old')).toEqual({ value: 'Project\\Old', label: 'Old', count: 1 })
+      expect(byLabel.get('No iteration')).toEqual({ value: '', label: 'No iteration', count: 1 })
+    })
+
     it('opens on the current sprint, or the next one when the current one has no items', () => {
       const options = facetOptions(sprintTree, 'iteration', types, iterations)
       expect(currentSprintValue(options, iterations)).toBe('Project\\26_10')

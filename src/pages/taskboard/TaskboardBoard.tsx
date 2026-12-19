@@ -66,7 +66,8 @@ const rowTitle = (row: Row) => (row.kind === 'item' ? (row.item?.title ?? '') : 
 const onHover = 'opacity-0 group-hover/card:opacity-100 group-focus-within/card:opacity-100 focus-visible:opacity-100'
 
 // The title opens the item dialog, with the hover of the backlog's and sprints' titles.
-function Title({ title, className, onOpen }: { title: string; className?: string; onOpen: () => void }) {
+// An `icon` sits inline before the text, so wrapped lines start back at the left.
+function Title({ title, icon, className, onOpen }: { title: string; icon?: ReactNode; className?: string; onOpen: () => void }) {
   return (
     <button
       type="button"
@@ -76,6 +77,7 @@ function Title({ title, className, onOpen }: { title: string; className?: string
         className,
       )}
     >
+      {icon && <span className="mr-1.5 inline-block align-[-3px]">{icon}</span>}
       {title}
     </button>
   )
@@ -419,13 +421,11 @@ function RowHead({ row, board, onToggle, onOpen, editing }: { row: Row; board: B
           <ChevronDown className="size-3.5" />
         </button>
         <div className="flex min-w-0 flex-col gap-1">
-          {item && (
-            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <TypeIcon type={item.type} />
-              <span className="tabular-nums">{item.id}</span>
-            </span>
+          {item ? (
+            <Title title={title} icon={<TypeIcon type={item.type} />} className="min-w-0 font-semibold break-words" onOpen={() => onOpen(item)} />
+          ) : (
+            <span className="leading-snug font-semibold">{title}</span>
           )}
-          {item ? <Title title={title} className="font-semibold" onOpen={() => onOpen(item)} /> : <span className="leading-snug font-semibold">{title}</span>}
           {item ? (
             <>
               <AssigneePicker
@@ -455,7 +455,8 @@ function RowHead({ row, board, onToggle, onOpen, editing }: { row: Row; board: B
   )
 }
 
-// A folded row: one line with its progress.
+// A folded row: one line with its progress. Its border, padding, chevron box and
+// inline type icon match RowHead's, so folding doesn't shift the chevron or the icon.
 function FoldedRow({ row, onToggle }: { row: Row; onToggle: () => void }) {
   const title = rowTitle(row)
   return (
@@ -463,13 +464,23 @@ function FoldedRow({ row, onToggle }: { row: Row; onToggle: () => void }) {
       type="button"
       aria-expanded={false}
       onClick={onToggle}
-      className="flex h-9 w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg bg-muted/50 px-2 text-left hover:bg-muted"
+      className="flex h-9 w-full min-w-0 cursor-pointer items-start gap-1.5 rounded-lg border border-transparent bg-muted/50 pt-2 pr-2.5 pl-2 text-left hover:bg-muted"
     >
-      <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
-      {row.item && <TypeIcon type={row.item.type} />}
-      <span className="min-w-0 truncate font-medium">{title}</span>
-      <span className="shrink-0 text-xs text-muted-foreground">
-        {row.tasks.length ? `${doneCount(row)} of ${plural(row.tasks.length, 'task')} done` : 'No tasks'}
+      <span className="grid size-5 shrink-0 place-items-center text-muted-foreground">
+        <ChevronRight className="size-3.5" />
+      </span>
+      <span className="flex min-w-0 items-baseline gap-2 leading-snug">
+        <span className="min-w-0 truncate font-medium">
+          {row.item && (
+            <span className="mr-1.5 inline-block align-[-3px]">
+              <TypeIcon type={row.item.type} />
+            </span>
+          )}
+          {title}
+        </span>
+        <span className="shrink-0 text-xs text-muted-foreground">
+          {row.tasks.length ? `${doneCount(row)} of ${plural(row.tasks.length, 'task')} done` : 'No tasks'}
+        </span>
       </span>
     </button>
   )

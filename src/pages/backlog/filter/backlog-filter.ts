@@ -1,6 +1,6 @@
 import type { Iteration } from '../../../lib/azure-devops.ts'
 import type { BacklogNode, BacklogRow } from '../backlog-tree.ts'
-import { firstNameFirst, progressOf } from '../../../lib/presentation.ts'
+import { firstNameFirst, formatSprintDates, progressOf } from '../../../lib/presentation.ts'
 import { iterationLabel } from '../item-dialog/item-details.ts'
 
 export const facets = ['type', 'state', 'assignedTo', 'iteration', 'tags', 'areaPath'] as const
@@ -115,6 +115,19 @@ export interface FacetOption {
   count: number
   // The person's photo, for Assigned to.
   imageUrl?: string
+  // For Iteration: the sprint's dates, and whether it is the current one.
+  dates?: string
+  current?: boolean
+}
+
+function sprintInfo(iterations: Iteration[], value: string) {
+  const sprint = iterations.find(({ path }) => path === value)
+  if (!sprint) return {}
+  const { startDate, finishDate, timeFrame } = sprint.attributes
+  return {
+    ...(startDate && finishDate && { dates: formatSprintDates(startDate, finishDate) }),
+    ...(timeFrame === 'current' && { current: true }),
+  }
 }
 
 function assigneeImage(node: BacklogNode) {
@@ -168,6 +181,7 @@ export function facetOptions(
     label: facetValueLabel(facet, value),
     count: counts.get(value) ?? 0,
     ...(images.has(value) && { imageUrl: images.get(value) }),
+    ...(facet === 'iteration' && sprintInfo(iterations, value)),
   }))
   return options.sort(
     (a, b) =>
