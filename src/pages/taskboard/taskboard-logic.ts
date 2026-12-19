@@ -141,16 +141,63 @@ export function doTaskOperations(item: BoardItem, parentUrl: string): PatchOpera
   ]
 }
 
+// A task typed on the board: its title, and whoever was picked on the card.
+export interface NewTask {
+  item: BoardItem
+  title: string
+  assignedTo?: Person
+}
+
 // A task added on the board under the item, in its sprint and area. As in Azure
-// DevOps, it starts unassigned, without remaining work, in the type's first state.
-export function newTaskOperations(item: BoardItem, title: string, parentUrl: string): PatchOperation[] {
+// DevOps, it gets no remaining work and the type's first state, and is assigned
+// only when someone was picked on the card.
+export function newTaskOperations({ item, title, assignedTo }: NewTask, parentUrl: string): PatchOperation[] {
   return [
     { op: 'add', path: '/fields/System.Title', value: title },
     { op: 'add', path: '/fields/System.AreaPath', value: item.areaPath },
     { op: 'add', path: '/fields/System.IterationPath', value: item.iterationPath },
+    ...(assignedTo ? [{ op: 'add' as const, path: '/fields/System.AssignedTo', value: assignedTo.uniqueName }] : []),
     { op: 'add', path: '/relations/-', value: { rel: childParentLink, url: parentUrl } },
   ]
 }
+
+// The item's first made task in backlog order, which a new task goes above, so it
+// shows at the top of its cell as in Azure DevOps.
+export const firstTaskOf = (board: Board, item: BoardItem) => board.tasks.find((task) => task.parent === item.id && !isPendingId(task.id))?.id
+
+// A task still being made has a temporary id below 0 until Azure DevOps gives it one.
+export const isPendingId = (id: number) => id < 0
+
+// The card a new task shows as at once, at the top of its row's first column, as
+// it will be once made: the type's first state, in the item's sprint and area.
+export function pendingTask(board: Board, { item, title, assignedTo }: NewTask, id: number): BoardTask {
+  const column = board.columns[0]
+  return {
+    id,
+    title,
+    type: board.taskType,
+    state: column?.mappings.find((mapping) => mapping.workItemType === board.taskType)?.state ?? '',
+    assignedTo,
+    areaPath: item.areaPath,
+    iterationPath: item.iterationPath,
+    parent: item.id,
+    column: column?.id ?? '',
+  }
+}
+
+export const withPendingTask = (board: Board, task: BoardTask): Board => ({ ...board, tasks: [task, ...board.tasks] })
+
+// The pending card becomes the made task, in its place, so it never shows twice.
+// If a reload has dropped it, the task goes on top; if the reload already has the
+// task, only the pending card goes.
+export function settlePendingTask(board: Board, pending: BoardTask, id: number): Board {
+  if (board.tasks.some((task) => task.id === id)) return withoutTasks(board, new Set([pending.id]))
+  if (!board.tasks.some((task) => task.id === pending.id)) return withPendingTask(board, { ...pending, id })
+  return { ...board, tasks: board.tasks.map((task) => (task.id === pending.id ? { ...task, id } : task)) }
+}
+
+// The board without these tasks, such as once they are deleted.
+export const withoutTasks = (board: Board, ids: Set<number>): Board => ({ ...board, tasks: board.tasks.filter((task) => !ids.has(task.id)) })
 
 export const isTask = (board: Board, item: BoardItem) => board.tasks.some((task) => task.id === item.id)
 

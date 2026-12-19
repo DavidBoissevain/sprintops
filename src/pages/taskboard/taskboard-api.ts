@@ -1,6 +1,16 @@
 import { retryOnReset, type AzureDevOpsClient, type WorkItem } from '../../lib/azure-devops.ts'
 import { backlogFieldNames, fieldsToRequest, reasonOf, type ItemFailure } from '../backlog/backlog-api.ts'
-import { byOrder, columnOf, doTaskOperations, newTaskOperations, remainingWorkField, type Board, type BoardItem, type Person } from './taskboard-logic.ts'
+import {
+  byOrder,
+  columnOf,
+  doTaskOperations,
+  newTaskOperations,
+  remainingWorkField,
+  type Board,
+  type BoardItem,
+  type NewTask,
+  type Person,
+} from './taskboard-logic.ts'
 
 const batchSize = 200
 
@@ -89,6 +99,19 @@ export async function makeDoTasks(client: DoTaskClient, items: BoardItem[], task
   return { made, failures }
 }
 
-// One task under the item, typed on the board. Never retried (D35).
-export const makeTask = (client: DoTaskClient, item: BoardItem, title: string, taskType: string) =>
-  client.createWorkItem(taskType, newTaskOperations(item, title, client.workItemUrl(item.id)))
+export type NewTaskClient = Pick<AzureDevOpsClient, 'createWorkItem' | 'workItemUrl' | 'reorder'>
+
+// One task under the item, typed on the board, then a reorder that puts it above
+// the item's first task (`firstTaskId`), so it shows at the top. Neither is retried
+// (D35). A failed reorder leaves the task made, so it comes back as
+// `placementFailure` instead of an error.
+export async function makeTask(client: NewTaskClient, task: NewTask, taskType: string, firstTaskId: number | undefined) {
+  const workItem = await client.createWorkItem(taskType, newTaskOperations(task, client.workItemUrl(task.item.id)))
+  if (firstTaskId === undefined) return { workItem }
+  try {
+    await client.reorder({ ids: [workItem.id], parentId: task.item.id, previousId: 0, nextId: firstTaskId })
+    return { workItem }
+  } catch (error) {
+    return { workItem, placementFailure: reasonOf(error) }
+  }
+}

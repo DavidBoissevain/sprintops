@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { AzureDevOpsError, type AzureDevOpsClient } from '../../lib/azure-devops.ts'
 import { toasts } from '../../lib/toasts.ts'
 import { reasonOf } from '../backlog/backlog-api.ts'
@@ -9,6 +9,13 @@ import { applyBoardEdit, type Board } from './taskboard-logic.ts'
 // Shared by every write to the board (edits and moves), so the reload waits for the last one.
 export const boardWriteKey = ['edit-board']
 const mutationKey = boardWriteKey
+// New tasks typed on the board, shown at once with a temporary id.
+export const makeTaskKey = ['make-task']
+
+// Whether another write to the board is still saving, besides the one settling.
+// A reload then would undo its change on screen, or drop a card still being made.
+export const otherBoardWrites = (queryClient: QueryClient) =>
+  queryClient.isMutating({ mutationKey: boardWriteKey }) + queryClient.isMutating({ mutationKey: makeTaskKey }) > 1
 
 // A failed `test` comes back as 412, or as its VS403351 message.
 export const isConflict = (error: unknown) =>
@@ -35,8 +42,7 @@ export function useEditBoard(client: Pick<AzureDevOpsClient, 'updateWorkItem' | 
     onSettled: (_saved, _error, { node }) => {
       // An open dialog reloads too, so its next edit sends the new `rev`.
       const item = queryClient.invalidateQueries({ queryKey: ['work-item', node.id] })
-      // While another edit is still saving, a reload would put its old value back.
-      if (queryClient.isMutating({ mutationKey }) > 1) return item
+      if (otherBoardWrites(queryClient)) return item
       return Promise.all([
         item,
         queryClient.invalidateQueries({ queryKey: taskboardKey(client) }),

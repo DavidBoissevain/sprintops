@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { parseEffort } from '../backlog/edit/item-edits.ts'
@@ -27,6 +27,9 @@ export function HoursField({
 }) {
   const [value, showSaved] = useSavedValue(loaded)
   const [invalid, setInvalid] = useState(false)
+  // The input takes the value's place at its size, and only widens for a longer number.
+  const button = useRef<HTMLButtonElement>(null)
+  const [width, setWidth] = useState<number>()
   const edit = useInlineEdit((draft) => {
     const parsed = parseEffort(draft)
     if (!parsed) {
@@ -42,7 +45,16 @@ export function HoursField({
 
   if (edit.draft === undefined) {
     return (
-      <button type="button" title={label} onClick={() => edit.start(value?.toString() ?? '')} className={cn(cardValue, 'tabular-nums', className)}>
+      <button
+        ref={button}
+        type="button"
+        title={label}
+        onClick={() => {
+          setWidth(button.current?.offsetWidth)
+          edit.start(value?.toString() ?? '')
+        }}
+        className={cn(cardValue, 'tabular-nums', className)}
+      >
         {shown(value)}
       </button>
     )
@@ -69,7 +81,9 @@ export function HoursField({
         if (event.key === 'Escape') setInvalid(false)
         edit.onKeyDown(event)
       }}
-      className="-my-px h-5 w-14 shrink-0 rounded-md border-0 bg-muted px-1 text-xs tabular-nums md:text-xs dark:bg-muted"
+      style={{ minWidth: width }}
+      // The value's own classes too, so it keeps its place in the row.
+      className={cn('-mx-1 -my-px field-sizing-content h-5 w-auto shrink-0 rounded-md border-0 bg-muted px-1 text-xs tabular-nums md:text-xs dark:bg-muted', className)}
     />
   )
 }

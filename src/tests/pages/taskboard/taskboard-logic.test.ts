@@ -19,15 +19,21 @@ import {
   doTaskCandidates,
   doTaskOperations,
   everyone,
+  firstTaskOf,
   needsDoTask,
   newTaskOperations,
+  isPendingId,
   peopleOf,
+  pendingTask,
   personKey,
   pickableSprints,
   remainingWorkField,
   stateForColumn,
   taskDragKind,
   toDialogItem,
+  settlePendingTask,
+  withoutTasks,
+  withPendingTask,
   type Board,
   type BoardItem,
   type BoardTask,
@@ -167,7 +173,7 @@ describe('do tasks', () => {
 
 describe('newTaskOperations', () => {
   it('makes the typed task under the item, in its sprint and area', () => {
-    expect(newTaskOperations(item(1), 'Write tests', 'https://dev.azure.com/org/_apis/wit/workItems/1')).toEqual([
+    expect(newTaskOperations({ item: item(1), title: 'Write tests' }, 'https://dev.azure.com/org/_apis/wit/workItems/1')).toEqual([
       { op: 'add', path: '/fields/System.Title', value: 'Write tests' },
       { op: 'add', path: '/fields/System.AreaPath', value: 'Fabrikam\\Data' },
       { op: 'add', path: '/fields/System.IterationPath', value: 'Fabrikam\\Sprint 10' },
@@ -176,9 +182,69 @@ describe('newTaskOperations', () => {
   })
 
   it("takes neither the item's assignee nor its effort, as in Azure DevOps", () => {
-    const paths = newTaskOperations(item(1, { assignedTo: lotte, effort: 8 }), 'Write tests', 'url').map((operation) => operation.path)
+    const paths = newTaskOperations({ item: item(1, { assignedTo: lotte, effort: 8 }), title: 'Write tests' }, 'url').map((operation) => operation.path)
     expect(paths).not.toContain('/fields/System.AssignedTo')
     expect(paths).not.toContain('/fields/Microsoft.VSTS.Scheduling.RemainingWork')
+  })
+
+  it('assigns whoever was picked on the card', () => {
+    expect(newTaskOperations({ item: item(1), title: 'Write tests', assignedTo: lotte }, 'url')).toContainEqual({
+      op: 'add',
+      path: '/fields/System.AssignedTo',
+      value: 'Lotte.Visser@example.com',
+    })
+  })
+})
+
+describe('firstTaskOf', () => {
+  it("gives the item's first task in backlog order, and nothing when it has none", () => {
+    const board = { tasks: [task(10, 2, 'todo'), task(11, 1, 'doing'), task(12, 1, 'todo')] } as Board
+    expect(firstTaskOf(board, item(1))).toBe(11)
+    expect(firstTaskOf(board, item(3))).toBeUndefined()
+  })
+})
+
+describe('pending tasks', () => {
+  const made = pendingTask(board, { item: item(1, { areaPath: 'Fabrikam\\Data', iterationPath: 'Fabrikam\\Sprint 10' }), title: 'New', assignedTo: ruben }, -1)
+
+  it("shows as the task will be: in the first column with its state, under the item, in its sprint and area", () => {
+    expect(made).toEqual({
+      id: -1,
+      title: 'New',
+      type: 'Task',
+      state: 'To Do',
+      assignedTo: ruben,
+      areaPath: 'Fabrikam\\Data',
+      iterationPath: 'Fabrikam\\Sprint 10',
+      parent: 1,
+      column: 'todo',
+    })
+    expect(isPendingId(made.id)).toBe(true)
+    expect(isPendingId(11)).toBe(false)
+  })
+
+  it('goes on top, and the first made task skips it', () => {
+    const next = withPendingTask(board, made)
+    expect(buildRows(next, everyone)[0].cells[0].map(({ id }) => id)).toEqual([-1, 11])
+    expect(firstTaskOf(next, item(1))).toBe(11)
+  })
+
+  it('takes the real id in its place, once', () => {
+    const next = withPendingTask(board, made)
+    expect(settlePendingTask(next, made, 50).tasks.map(({ id }) => id)).toEqual([50, 11, 12, 13, 14])
+    // A reload dropped the pending card: the task goes on top.
+    expect(settlePendingTask(board, made, 50).tasks.map(({ id }) => id)).toEqual([50, 11, 12, 13, 14])
+    // A reload already has the task: only the pending card goes.
+    const reloaded = withPendingTask({ ...board, tasks: [task(50, 1, 'todo'), ...board.tasks] }, made)
+    expect(settlePendingTask(reloaded, made, 50).tasks.map(({ id }) => id)).toEqual([50, 11, 12, 13, 14])
+  })
+})
+
+describe('withoutTasks', () => {
+  it('drops the tasks and keeps the rest of the board', () => {
+    const next = withoutTasks(board, new Set([11, 13]))
+    expect(next.tasks.map(({ id }) => id)).toEqual([12, 14])
+    expect(next.items).toBe(board.items)
   })
 })
 
