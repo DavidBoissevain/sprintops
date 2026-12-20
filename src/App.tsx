@@ -36,6 +36,7 @@ import { Home } from './pages/home/Home.tsx'
 import { Plan } from './pages/plan/Plan.tsx'
 import { sprintsKey } from './pages/sprints/sprints-api.ts'
 import { Sprints } from './pages/sprints/Sprints.tsx'
+import { capacityKey } from './pages/taskboard/capacity/capacity-api.ts'
 import { taskboardKey } from './pages/taskboard/taskboard-api.ts'
 import { useMoveSprintItem } from './pages/taskboard/list/use-move-sprint-item.ts'
 import { Taskboard } from './pages/taskboard/Taskboard.tsx'
@@ -50,6 +51,7 @@ const pagePaths = {
   backlog: '/$project/$team/backlog',
   taskboard: '/$project/$team/taskboard',
   taskboardList: '/$project/$team/taskboard/list',
+  taskboardCapacity: '/$project/$team/taskboard/capacity',
   plan: '/$project/$team/plan',
   sprints: '/$project/$team/sprints',
 } as const
@@ -87,6 +89,7 @@ export default function App() {
   const teamKey = `${team.project}/${team.team}`
   const sprintsFetching = useIsFetching({ queryKey: sprintsKey(client) })
   const taskboardFetching = useIsFetching({ queryKey: taskboardKey(client) })
+  const capacityFetching = useIsFetching({ queryKey: capacityKey(client) })
   // Ctrl+Z undoes deletes, right-click edits and moves, for this team and visit (D62).
   const undo = useUndo(runUndo)
   const moveItem = useMoveItem(client, undo)
@@ -174,8 +177,13 @@ export default function App() {
     },
     taskboard: {
       label: 'Refresh taskboard',
-      fetching: iterations.isFetching || taskboardFetching > 0,
-      run: () => Promise.all([iterations.refetch(), queryClient.invalidateQueries({ queryKey: taskboardKey(client) })]),
+      fetching: iterations.isFetching || taskboardFetching > 0 || capacityFetching > 0,
+      run: () =>
+        Promise.all([
+          iterations.refetch(),
+          queryClient.invalidateQueries({ queryKey: taskboardKey(client) }),
+          queryClient.invalidateQueries({ queryKey: capacityKey(client) }),
+        ]),
     },
     sprints: {
       label: 'Refresh sprints',
@@ -201,14 +209,16 @@ export default function App() {
     void navigate({ to: pagePaths.backlog, params: { project: next.project, team: next.team } })
   }
 
+  const viewPaths = { board: pagePaths.taskboard, list: pagePaths.taskboardList, capacity: pagePaths.taskboardCapacity }
+
   // The current page of the new team, on the same tab.
   function changeTeam(next: TeamRef) {
-    const to = page === 'home' ? pagePaths.backlog : page === 'taskboard' && view === 'list' ? pagePaths.taskboardList : pagePaths[page]
+    const to = page === 'home' ? pagePaths.backlog : page === 'taskboard' ? viewPaths[view] : pagePaths[page]
     void navigate({ to, params: { project: next.project, team: next.team } })
   }
 
   function changeView(next: TaskboardView) {
-    void navigate({ to: next === 'list' ? pagePaths.taskboardList : pagePaths.taskboard, params: { project: team.project, team: team.team } })
+    void navigate({ to: viewPaths[next], params: { project: team.project, team: team.team } })
   }
 
   function changeColumns(next: ColumnSettings) {

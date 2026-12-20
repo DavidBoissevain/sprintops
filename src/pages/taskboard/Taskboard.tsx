@@ -18,7 +18,9 @@ import { cn } from '@/lib/utils'
 import { PersonAvatar, PersonName } from '../../components/person/Person.tsx'
 import { CurrentBadge } from '../../components/sprint/CurrentBadge.tsx'
 import type { AzureDevOpsClient, Iteration } from '../../lib/azure-devops.ts'
+import { toMe } from '../../lib/me.ts'
 import { firstNameFirst, formatSprintDates } from '../../lib/presentation.ts'
+import { todayOf } from '../../lib/sprint-dates.ts'
 import type { TaskboardView } from '../../router.tsx'
 import type { BacklogNode } from '../backlog/backlog-tree.ts'
 import type { DeletedItem } from '../backlog/delete/delete-items.ts'
@@ -32,6 +34,8 @@ import type { ColumnSettings } from '../backlog/table/backlog-columns.ts'
 import type { SprintRef } from '../backlog/undo/undo.ts'
 import { listColumnStore } from './list/sprint-list.ts'
 import { SprintList } from './list/SprintList.tsx'
+import { CapacityActions, CapacityGrid } from './capacity/CapacityGrid.tsx'
+import { useCapacity } from './capacity/use-capacity.ts'
 import type { CardEditing } from './CardPickers.tsx'
 import { DoTasksDialog } from './DoTasksDialog.tsx'
 import { loadTaskboard, taskboardKey } from './taskboard-api.ts'
@@ -66,6 +70,7 @@ const currentBadge = <CurrentBadge />
 const views: [TaskboardView, string][] = [
   ['board', 'Board'],
   ['list', 'List'],
+  ['capacity', 'Capacity'],
 ]
 
 // The picker's items mount each time it opens; center the one this is put on in the
@@ -148,11 +153,16 @@ export function Taskboard({
   // The list's columns are kept in this browser for all teams.
   const [listSettings, setListSettings] = useState(listColumnStore.load)
 
+  const capacityView = view === 'capacity'
   const board = useQuery({
     queryKey: taskboardKey(client, sprint?.id),
     queryFn: () => loadTaskboard(client, sprint?.id ?? ''),
-    enabled: sprint !== undefined,
+    enabled: sprint !== undefined && !capacityView,
   })
+  // Capacity carries the team over from the sprint before (D82). Sprints come by date.
+  const previous = sprint ? sprints[sprints.indexOf(sprint) - 1] : undefined
+  const capacity = useCapacity(client, sprint, previous, capacityView)
+  const me = useQuery({ queryKey: ['me'], queryFn: async () => toMe(await client.connectionData()), staleTime: Infinity, enabled: capacityView })
   const makeDoTasks = useMakeDoTasks(client, board.data?.taskType)
   const makeTask = useMakeTask(client, sprint?.id)
   const editBoard = useEditBoard(client, sprint?.id)
@@ -283,6 +293,13 @@ export function Taskboard({
                   )}
                 </DropdownMenuContent>
               </DropdownMenu>
+              {capacityView && (
+                <span className="ml-2 text-xs text-muted-foreground">
+                  Click the days you're off · drag or <kbd className="mr-1 rounded border border-b-2 px-1 font-sans">⇧ Shift</kbd>
+                  click for a range
+                </span>
+              )}
+              {!capacityView && (
               <DropdownMenu>
                 <DropdownMenuTrigger
                   render={
@@ -316,6 +333,7 @@ export function Taskboard({
                   </DropdownMenuRadioGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
+              )}
               {view === 'list' && board.data && (
                 <BacklogColumnsMenu
                   columns={board.data.listColumns}
@@ -328,6 +346,9 @@ export function Taskboard({
           )
         }
         actions={
+          capacityView ? (
+            sprint && <CapacityActions client={client} sprint={sprint} previous={previous} tree={backlogTree} />
+          ) : (
           board.data && (
             <>
               {rows.length > 0 && (
@@ -345,6 +366,7 @@ export function Taskboard({
               )}
             </>
           )
+          )
         }
       />
       <div ref={scrollArea} className="min-h-0 flex-1 overflow-auto border-t bg-background md:rounded-lg md:border md:shadow-sm">
@@ -355,13 +377,22 @@ export function Taskboard({
           </p>
         )}
         {iterations.data && !sprint && <p className="p-3 text-muted-foreground">This team has no sprints yet.</p>}
-        {sprint && board.isPending && <p className="p-3 text-muted-foreground">Loading the taskboard…</p>}
-        {board.isError && (
+        {capacityView && sprint && capacity.isPending && <p className="p-3 text-muted-foreground">Loading the capacity…</p>}
+        {capacityView && capacity.isError && (
+          <p role="alert" className="p-3">
+            Could not load the capacity: {capacity.error.message}
+          </p>
+        )}
+        {capacityView && sprint && capacity.data && (
+          <CapacityGrid key={sprint.id} client={client} sprint={sprint} data={capacity.data} meId={me.data?.id} today={todayOf()} />
+        )}
+        {!capacityView && sprint && board.isPending && <p className="p-3 text-muted-foreground">Loading the taskboard…</p>}
+        {!capacityView && board.isError && (
           <p role="alert" className="p-3">
             Could not load the taskboard: {board.error.message}
           </p>
         )}
-        {board.data && rows.length === 0 && (
+        {!capacityView && board.data && rows.length === 0 && (
           person === everyone ? (
             <TaskboardEmpty title="Nothing planned yet">
               No backlog items are planned in {sprint?.name}. Once items are added to this sprint, they show up here with their tasks.

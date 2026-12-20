@@ -243,6 +243,39 @@ export function createClient(tokens: TokenProvider, connection: Connection) {
     teamIterations: (teamName: string) => get<{ value: Iteration[] }>(`${teamUrl(teamName)}/_apis/work/teamsettings/iterations`),
     // The teams of this project.
     teams: () => request<{ value: Team[] }>(`${organization}/_apis/projects/${encodeURIComponent(connection.project)}/teams?$top=500&${apiVersion}`),
+    // The team's direct members only: people in it through a group aren't listed (D65).
+    teamMembers: () =>
+      request<{ value: TeamMember[] }>(
+        `${organization}/_apis/projects/${encodeURIComponent(connection.project)}/teams/${encodeURIComponent(connection.team)}/members?$top=500&${apiVersion}`,
+      ),
+    // A sprint's capacity. Only people with a record are listed: on a new sprint nobody
+    // is (`spike/capacity-probe.mjs`, 2026-12-20).
+    capacities: (iterationId: string) =>
+      get<TeamCapacity>(`${team}/_apis/work/teamsettings/iterations/${encodeURIComponent(iterationId)}/capacities`),
+    // Creates or replaces one person's record, for anyone with an identity id, not only
+    // team members. `activities` can't be empty (400). Never retried (D35).
+    updateCapacity: (iterationId: string, memberId: string, capacity: CapacityUpdate) =>
+      patch<TeamMemberCapacity>(
+        `${team}/_apis/work/teamsettings/iterations/${encodeURIComponent(iterationId)}/capacities/${encodeURIComponent(memberId)}`,
+        capacity,
+        'application/json',
+      ),
+    // A sprint without team days off can answer 404 rather than an empty list (2026-12-20).
+    teamDaysOff: async (iterationId: string): Promise<{ daysOff: DateRange[] }> => {
+      try {
+        return await get<{ daysOff: DateRange[] }>(`${team}/_apis/work/teamsettings/iterations/${encodeURIComponent(iterationId)}/teamdaysoff`)
+      } catch (error) {
+        if (error instanceof AzureDevOpsError && error.status === 404) return { daysOff: [] }
+        throw error
+      }
+    },
+    // Replaces the sprint's team days off. Never retried (D35).
+    updateTeamDaysOff: (iterationId: string, daysOff: DateRange[]) =>
+      patch<{ daysOff: DateRange[] }>(
+        `${team}/_apis/work/teamsettings/iterations/${encodeURIComponent(iterationId)}/teamdaysoff`,
+        { daysOff },
+        'application/json',
+      ),
     // A flat WIQL query over the project, for the ids it finds.
     queryIds: (query: string) => post<{ workItems: { id: number }[] }>(`${project}/_apis/wit/wiql`, { query }),
     attachment: async (url: string) => {
@@ -355,6 +388,48 @@ export interface TeamSettings {
   backlogIteration: TeamSettingsIteration
   // The iteration a new item gets, when the team has chosen one.
   defaultIteration?: TeamSettingsIteration | null
+  // Lower-case day names, such as "monday".
+  workingDays?: string[]
+}
+
+// A person as Azure DevOps names them in capacity and team lists.
+export interface Identity {
+  id: string
+  displayName: string
+  uniqueName: string
+  imageUrl?: string
+}
+
+export interface TeamMember {
+  identity: Identity
+}
+
+// First and last day, both at midnight UTC and both included. A range may span
+// non-working days, which Azure DevOps doesn't count.
+export interface DateRange {
+  start: string
+  end: string
+}
+
+// An empty `name` is Azure DevOps' "Unassigned" activity.
+export interface CapacityActivity {
+  name: string
+  capacityPerDay: number
+}
+
+export interface TeamMemberCapacity {
+  teamMember: Identity
+  activities: CapacityActivity[]
+  daysOff: DateRange[]
+}
+
+export interface CapacityUpdate {
+  activities: CapacityActivity[]
+  daysOff: DateRange[]
+}
+
+export interface TeamCapacity {
+  teamMembers: TeamMemberCapacity[]
 }
 
 export interface WorkItemTypeField {

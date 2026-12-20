@@ -3,8 +3,8 @@ import App from './App.tsx'
 import { loadSelectedTeam } from './lib/teams.ts'
 
 export type Page = 'home' | 'backlog' | 'taskboard' | 'plan' | 'sprints'
-// The taskboard page's tabs: the board, or the sprint's list.
-export type TaskboardView = 'board' | 'list'
+// The taskboard page's tabs: the board, the sprint's list, or its capacity.
+export type TaskboardView = 'board' | 'list' | 'capacity'
 
 // Every page has its own address, with the team in it (D80). App renders every
 // page itself and reads the page from the matched route's staticData.
@@ -57,6 +57,12 @@ const taskboardListRoute = createRoute({
   staticData: { page: 'taskboard', view: 'list' },
 })
 
+const taskboardCapacityRoute = createRoute({
+  getParentRoute: () => teamRoute,
+  path: 'taskboard/capacity',
+  staticData: { page: 'taskboard', view: 'capacity' },
+})
+
 const planRoute = createRoute({
   getParentRoute: () => teamRoute,
   path: 'plan',
@@ -72,7 +78,7 @@ const sprintsRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   indexRoute,
   projectsRoute,
-  teamRoute.addChildren([teamIndexRoute, backlogRoute, taskboardRoute, taskboardListRoute, planRoute, sprintsRoute]),
+  teamRoute.addChildren([teamIndexRoute, backlogRoute, taskboardRoute, taskboardListRoute, taskboardCapacityRoute, planRoute, sprintsRoute]),
 ])
 
 // An unknown address goes to /, rendered by App's Outlet.
