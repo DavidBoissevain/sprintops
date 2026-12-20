@@ -1,6 +1,17 @@
 import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
 
 const dragThreshold = 4
+const scrollEdge = 48
+const scrollStep = 18
+
+// Scrolls the plan while the pointer is near its edge.
+export function autoScroll(element: HTMLElement, event: PointerEvent) {
+  const rect = element.getBoundingClientRect()
+  if (event.clientX > rect.right - scrollEdge) element.scrollLeft += scrollStep
+  else if (event.clientX < rect.left + scrollEdge) element.scrollLeft -= scrollStep
+  if (event.clientY > rect.bottom - scrollEdge && event.clientY < rect.bottom) element.scrollTop += scrollStep
+  else if (event.clientY < rect.top + scrollEdge && event.clientY > rect.top) element.scrollTop -= scrollStep
+}
 
 export interface DragSession {
   // Called on every move once the pointer has moved past the threshold.
@@ -64,3 +75,5 @@ export function usePointerDrag(onActiveChange?: (active: boolean) => void) {
     [onActiveChange],
   )
 }
+
+export type StartDrag = ReturnType<typeof usePointerDrag>
