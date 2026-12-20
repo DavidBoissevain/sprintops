@@ -12,7 +12,8 @@ export interface Column {
   kind: ColumnKind
   // In rem.
   width: number
-  rollup?: 'progress' | 'sumEffort'
+  // Worked out from the leaves: the average progress, or the total of `field`.
+  rollup?: 'progress' | 'sum'
 }
 
 export interface ColumnSettings {
@@ -29,8 +30,6 @@ export const titleId = 'title'
 // In rem.
 export const columnWidthLimits = { min: 3, titleMin: 12, max: 48 }
 
-const storageKey = 'sprintops.backlog-columns'
-
 // From the options page (D47). Title is not a column here: it is always first.
 export function columnCatalogue(effortField: string): Column[] {
   return [
@@ -45,7 +44,7 @@ export function columnCatalogue(effortField: string): Column[] {
     { id: 'valueArea', label: 'Value area', field: 'Microsoft.VSTS.Common.ValueArea', kind: 'text', width: 6.5 },
     { id: 'targetDate', label: 'Target date', field: 'Microsoft.VSTS.Scheduling.TargetDate', kind: 'date', width: 6.5 },
     { id: 'progress', label: 'Progress', field: 'System.State', kind: 'progress', width: 7, rollup: 'progress' },
-    { id: 'sumEffort', label: 'Sum of effort', field: effortField, kind: 'number', width: 7, rollup: 'sumEffort' },
+    { id: 'sumEffort', label: 'Sum of effort', field: effortField, kind: 'number', width: 7, rollup: 'sum' },
     { id: 'boardColumn', label: 'Board column', field: 'System.BoardColumn', kind: 'text', width: 7.5 },
     { id: 'reason', label: 'Reason', field: 'System.Reason', kind: 'text', width: 11 },
     { id: 'createdDate', label: 'Created', field: 'System.CreatedDate', kind: 'date', width: 6 },
@@ -55,13 +54,6 @@ export function columnCatalogue(effortField: string): Column[] {
   ]
 }
 
-const columnIds = columnCatalogue('').map((column) => column.id)
-
-export const defaultColumnSettings: ColumnSettings = {
-  order: columnIds,
-  shown: ['state', 'assignedTo', 'effort', 'iteration', 'tags'],
-  widths: {},
-}
 
 // Drops the columns whose field the team's backlog types lack (D52). Effort takes
 // the field's own name, such as "Story Points" in an Agile project.
@@ -122,76 +114,106 @@ export function resetColumnWidth(settings: ColumnSettings, id: string): ColumnSe
   return { ...settings, widths: Object.fromEntries(Object.entries(settings.widths).filter(([other]) => other !== id)) }
 }
 
-function parseWidths(saved: unknown): Record<string, number> {
-  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return {}
-  return Object.fromEntries(
-    Object.entries(saved)
-      .filter(([id, width]) => (id === titleId || columnIds.includes(id)) && typeof width === 'number' && Number.isFinite(width))
-      .map(([id, width]) => [id, clampColumnWidth(id, width as number)]),
-  )
-}
+// Column settings kept in this browser under `storageKey`, for a table whose columns
+// come from a catalogue with these ids. Unknown ids are dropped when read, and columns
+// added to the catalogue later start hidden.
+export function columnStore(storageKey: string, columnIds: string[], shown: string[]) {
+  const defaults: ColumnSettings = { order: columnIds, shown, widths: {} }
 
-// Unknown ids are dropped, and columns added to the catalogue later start hidden.
-export function parseColumnSettings(saved: unknown): ColumnSettings {
-  if (!saved || typeof saved !== 'object' || !('order' in saved) || !('shown' in saved)) return defaultColumnSettings
-  const { order, shown } = saved
-  if (!Array.isArray(order) || !Array.isArray(shown)) return defaultColumnSettings
-
-  const known = (ids: unknown[]) => [...new Set(ids.filter((id): id is string => typeof id === 'string' && columnIds.includes(id)))]
-  const savedOrder = known(order)
-  return {
-    order: [...savedOrder, ...columnIds.filter((id) => !savedOrder.includes(id))],
-    shown: known(shown),
-    widths: parseWidths('widths' in saved ? saved.widths : undefined),
+  function parseWidths(saved: unknown): Record<string, number> {
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return {}
+    return Object.fromEntries(
+      Object.entries(saved)
+        .filter(([id, width]) => (id === titleId || columnIds.includes(id)) && typeof width === 'number' && Number.isFinite(width))
+        .map(([id, width]) => [id, clampColumnWidth(id, width as number)]),
+    )
   }
+
+  function parse(saved: unknown): ColumnSettings {
+    if (!saved || typeof saved !== 'object' || !('order' in saved) || !('shown' in saved)) return defaults
+    const { order, shown } = saved
+    if (!Array.isArray(order) || !Array.isArray(shown)) return defaults
+
+    const known = (ids: unknown[]) => [...new Set(ids.filter((id): id is string => typeof id === 'string' && columnIds.includes(id)))]
+    const savedOrder = known(order)
+    return {
+      order: [...savedOrder, ...columnIds.filter((id) => !savedOrder.includes(id))],
+      shown: known(shown),
+      widths: parseWidths('widths' in saved ? saved.widths : undefined),
+    }
+  }
+
+  function load(): ColumnSettings {
+    try {
+      return parse(JSON.parse(localStorage.getItem(storageKey) ?? 'null'))
+    } catch {
+      return defaults
+    }
+  }
+
+  function save(settings: ColumnSettings) {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(settings))
+    } catch {
+      // Storage is unavailable, so the columns last until the page reloads.
+    }
+  }
+
+  return { defaults, parse, load, save }
 }
 
-// Kept in this browser for all teams (D51).
-export function loadColumnSettings(): ColumnSettings {
-  try {
-    return parseColumnSettings(JSON.parse(localStorage.getItem(storageKey) ?? 'null'))
-  } catch {
-    return defaultColumnSettings
-  }
-}
+export type ColumnStore = ReturnType<typeof columnStore>
 
-export function saveColumnSettings(settings: ColumnSettings) {
-  try {
-    localStorage.setItem(storageKey, JSON.stringify(settings))
-  } catch {
-    // Storage is unavailable, so the columns last until the page reloads.
-  }
-}
+// The backlog's columns, kept in this browser for all teams (D51).
+const backlogColumns = columnStore(
+  'sprintops.backlog-columns',
+  columnCatalogue('').map((column) => column.id),
+  ['state', 'assignedTo', 'effort', 'iteration', 'tags'],
+)
+export const defaultColumnSettings = backlogColumns.defaults
+export const parseColumnSettings = backlogColumns.parse
+export const loadColumnSettings = backlogColumns.load
+export const saveColumnSettings = backlogColumns.save
 
 export interface Rollup {
   progress: number
-  sumEffort?: number
+  // The total of each summed field over the leaves; missing when no leaf has a value.
+  sums: Record<string, number | undefined>
 }
 
 // Worked out from the leaves of each item: the average state progress, and the
-// total effort. A leaf counts itself.
-export function rollups(tree: BacklogNode[], effortField: string) {
+// total of each of `sumFields`. A leaf counts itself.
+export function rollups(tree: BacklogNode[], sumFields: string[]) {
   const result = new Map<number, Rollup>()
 
-  function visit(node: BacklogNode): { progress: number; leaves: number; effort?: number } {
+  function visit(node: BacklogNode): Rollup & { leaves: number } {
     if (node.children.length === 0) {
-      const effort = node.fields[effortField]
-      const own = { progress: progressOf(node.state), leaves: 1, effort: typeof effort === 'number' ? effort : undefined }
-      result.set(node.id, { progress: own.progress, sumEffort: own.effort })
-      return own
+      const sums = Object.fromEntries(
+        sumFields.map((field) => {
+          const value = node.fields[field]
+          return [field, typeof value === 'number' ? value : undefined]
+        }),
+      )
+      const own = { progress: progressOf(node.state), sums }
+      result.set(node.id, own)
+      return { ...own, leaves: 1 }
     }
 
     let progress = 0
     let leaves = 0
-    let effort: number | undefined
+    const sums: Record<string, number | undefined> = Object.fromEntries(sumFields.map((field) => [field, undefined]))
     for (const child of node.children) {
       const sub = visit(child)
       progress += sub.progress * sub.leaves
       leaves += sub.leaves
-      if (sub.effort !== undefined) effort = (effort ?? 0) + sub.effort
+      for (const field of sumFields) {
+        const value = sub.sums[field]
+        if (value !== undefined) sums[field] = (sums[field] ?? 0) + value
+      }
     }
-    result.set(node.id, { progress: progress / leaves, sumEffort: effort })
-    return { progress: progress / leaves, leaves, effort }
+    const own = { progress: progress / leaves, sums }
+    result.set(node.id, own)
+    return { ...own, leaves }
   }
 
   tree.forEach(visit)

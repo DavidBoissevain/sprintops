@@ -77,6 +77,9 @@ const board: Board = {
   ],
   taskType: 'Task',
   effortField: 'Microsoft.VSTS.Scheduling.Effort',
+  itemTypes: ['Product Backlog Item'],
+  taskTypes: ['Task'],
+  listColumns: [],
 }
 
 describe('columnOf', () => {

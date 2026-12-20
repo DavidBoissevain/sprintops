@@ -158,12 +158,12 @@ describe('rollups', () => {
       ],
       ['Epic', 'Feature', 'PBI'],
     )
-    const result = rollups(tree, effort)
+    const result = rollups(tree, [effort])
 
-    expect(result.get(11)).toEqual({ progress: 0.25, sumEffort: 8 })
+    expect(result.get(11)).toEqual({ progress: 0.25, sums: { [effort]: 8 } })
     // Leaves 111 (0.5), 112 (0) and the childless Feature 12 (0.25).
     expect(result.get(1)?.progress).toBeCloseTo(0.25)
-    expect(result.get(1)?.sumEffort).toBe(8)
-    expect(result.get(12)).toEqual({ progress: 0.25, sumEffort: undefined })
+    expect(result.get(1)?.sums[effort]).toBe(8)
+    expect(result.get(12)).toEqual({ progress: 0.25, sums: { [effort]: undefined } })
   })
 })

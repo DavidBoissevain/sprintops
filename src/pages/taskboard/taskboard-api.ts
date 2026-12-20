@@ -1,5 +1,7 @@
 import { retryOnReset, type AzureDevOpsClient, type WorkItem } from '../../lib/azure-devops.ts'
 import { backlogFieldNames, fieldsToRequest, reasonOf, type ItemFailure } from '../backlog/backlog-api.ts'
+import { availableColumns } from '../backlog/table/backlog-columns.ts'
+import { listCatalogue } from './list/sprint-list.ts'
 import {
   byOrder,
   columnOf,
@@ -25,7 +27,7 @@ export const taskboardKey = (client: Pick<AzureDevOpsClient, 'teamKey'>, iterati
 
 const numberOf = (value: unknown) => (typeof value === 'number' ? value : undefined)
 
-function toBoardItem(workItem: WorkItem, orderField: string, effortField: string): BoardItem {
+function toBoardItem(workItem: WorkItem, orderField: string, effortField: string, listFields: string[]): BoardItem {
   const { fields } = workItem
   const assignedTo = fields['System.AssignedTo'] as Person | undefined
   return {
@@ -40,11 +42,13 @@ function toBoardItem(workItem: WorkItem, orderField: string, effortField: string
     parent: numberOf(fields['System.Parent']),
     effort: numberOf(fields[effortField]),
     remaining: numberOf(fields[remainingWorkField]),
+    fields: Object.fromEntries(listFields.flatMap((field) => (field in fields ? [[field, fields[field]]] : []))),
   }
 }
 
 // A sprint's taskboard: the team's columns, the backlog items and tasks in the sprint,
-// and each task's column as Azure DevOps keeps it.
+// and each task's column as Azure DevOps keeps it. The list draws from the same data,
+// so its column fields come along.
 export async function loadTaskboard(client: TaskboardClient, iterationId: string): Promise<Board> {
   const [configuration, { columns }, positions, { workItemRelations }] = await Promise.all([
     retryOnReset(() => client.backlogConfiguration()),
@@ -59,13 +63,15 @@ export async function loadTaskboard(client: TaskboardClient, iterationId: string
   const effortField = configuration.backlogFields.typeFields.Effort
 
   const fieldNames = await backlogFieldNames(client, [...itemTypes, ...taskTypes])
-  const fields = fieldsToRequest(['System.AreaPath', 'System.IterationPath', effortField, remainingWorkField], fieldNames, orderField)
+  const listColumns = availableColumns(listCatalogue(effortField), fieldNames)
+  const listFields = [...new Set(listColumns.map((column) => column.field))]
+  const fields = fieldsToRequest(['System.AreaPath', 'System.IterationPath', effortField, remainingWorkField, ...listFields], fieldNames, orderField)
   const ids = [...new Set(workItemRelations.map(({ target }) => target.id))]
   const batches = []
   for (let start = 0; start < ids.length; start += batchSize) {
     batches.push(retryOnReset(() => client.workItems(ids.slice(start, start + batchSize), fields)))
   }
-  const all = (await Promise.all(batches)).flatMap(({ value }) => value.map((workItem) => toBoardItem(workItem, orderField, effortField)))
+  const all = (await Promise.all(batches)).flatMap(({ value }) => value.map((workItem) => toBoardItem(workItem, orderField, effortField, listFields)))
 
   const sorted = [...columns].sort((a, b) => a.order - b.order)
   const placed = new Map(positions.value.map(({ workItemId, columnId }) => [workItemId, columnId]))
@@ -78,6 +84,9 @@ export async function loadTaskboard(client: TaskboardClient, iterationId: string
       .map((task) => ({ ...task, column: columnOf(task, sorted, placed) })),
     taskType,
     effortField,
+    itemTypes,
+    taskTypes,
+    listColumns,
   }
 }
 

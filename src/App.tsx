@@ -27,6 +27,7 @@ import { useEditItems } from './pages/backlog/edit/use-edit-items.ts'
 import { useIterations } from './pages/backlog/item-dialog/use-item-details.ts'
 import type { UndoEntry } from './pages/backlog/undo/undo.ts'
 import { useDeleteItems } from './pages/backlog/delete/use-delete-items.ts'
+import { levelsOf } from './pages/backlog/move/backlog-move.ts'
 import { useMoveItem } from './pages/backlog/move/use-move-item.ts'
 import { useUndo } from './pages/backlog/undo/use-undo.ts'
 import { SignIn } from './pages/sign-in/SignIn.tsx'
@@ -36,8 +37,9 @@ import { Plan } from './pages/plan/Plan.tsx'
 import { sprintsKey } from './pages/sprints/sprints-api.ts'
 import { Sprints } from './pages/sprints/Sprints.tsx'
 import { taskboardKey } from './pages/taskboard/taskboard-api.ts'
+import { useMoveSprintItem } from './pages/taskboard/list/use-move-sprint-item.ts'
 import { Taskboard } from './pages/taskboard/Taskboard.tsx'
-import type { Page } from './router.tsx'
+import type { Page, TaskboardView } from './router.tsx'
 
 const tokens = new PatTokenProvider()
 const noIterations: Iteration[] = []
@@ -47,12 +49,13 @@ const homeStaleTime = 60 * 60 * 1000
 const pagePaths = {
   backlog: '/$project/$team/backlog',
   taskboard: '/$project/$team/taskboard',
+  taskboardList: '/$project/$team/taskboard/list',
   plan: '/$project/$team/plan',
   sprints: '/$project/$team/sprints',
 } as const
 
 // The page and the team come from the address (D80): /<project>/<team>/backlog,
-// /taskboard, /plan or /sprints. The app starts on the backlog, and the logo opens the home
+// /taskboard (or its list, /taskboard/list), /plan or /sprints. The app starts on the backlog, and the logo opens the home
 // page at /projects (D64). The home page has no team in its address, so it uses
 // the team chosen last. An unknown address matches no page; the router's
 // not-found component then sends it to /, so its words are never taken as a team.
@@ -64,6 +67,7 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(loadSidebarOpen)
   const matchedPage = useMatches({ select: (matches) => matches.at(-1)?.staticData.page })
   const page: Page = matchedPage ?? 'backlog'
+  const view: TaskboardView = useMatches({ select: (matches) => matches.at(-1)?.staticData.view }) ?? 'board'
   const teamInUrl = matchedPage !== undefined && matchedPage !== 'home'
   const { project = '', team: teamName = '' } = useParams({ strict: false })
   const team = useMemo<TeamRef>(
@@ -86,6 +90,7 @@ export default function App() {
   // Ctrl+Z undoes deletes, right-click edits and moves, for this team and visit (D62).
   const undo = useUndo(runUndo)
   const moveItem = useMoveItem(client, undo)
+  const moveSprintItem = useMoveSprintItem(client, undo)
   const editItems = useEditItems(client, undo)
   const deleteItems = useDeleteItems(client, undo)
 
@@ -114,6 +119,7 @@ export default function App() {
   function runUndo(entry: UndoEntry) {
     if (entry.kind === 'edit') return editItems.mutateAsync({ changes: entry.changes, isUndo: true })
     if (entry.kind === 'move') return moveItem.mutateAsync({ undo: entry.moves })
+    if (entry.kind === 'sprint-move') return moveSprintItem.mutateAsync({ sprint: entry.sprint, undo: entry.moves })
     return deleteItems.restore.mutateAsync(entry.items)
   }
 
@@ -131,6 +137,9 @@ export default function App() {
   })
 
   const iterations = useIterations(client, signedIn)
+  // Stable while the types are, since every backlog row sets up its drag with it.
+  const backlogTypes = backlog.data?.types
+  const backlogLevels = useMemo(() => levelsOf(backlogTypes ?? []), [backlogTypes])
   const createItem = useCreateItem(client, backlog.data?.createDefaults, backlog.data?.orderField)
 
   function startNew(type: string, parent?: BacklogNode) {
@@ -192,9 +201,14 @@ export default function App() {
     void navigate({ to: pagePaths.backlog, params: { project: next.project, team: next.team } })
   }
 
+  // The current page of the new team, on the same tab.
   function changeTeam(next: TeamRef) {
-    const to = page === 'home' ? pagePaths.backlog : pagePaths[page]
+    const to = page === 'home' ? pagePaths.backlog : page === 'taskboard' && view === 'list' ? pagePaths.taskboardList : pagePaths[page]
     void navigate({ to, params: { project: next.project, team: next.team } })
+  }
+
+  function changeView(next: TaskboardView) {
+    void navigate({ to: next === 'list' ? pagePaths.taskboardList : pagePaths.taskboard, params: { project: team.project, team: team.team } })
   }
 
   function changeColumns(next: ColumnSettings) {
@@ -253,7 +267,12 @@ export default function App() {
                   key={client.teamKey.join('/')}
                   client={client}
                   backlogTree={backlog.data?.tree ?? noTree}
+                  view={view}
+                  onViewChange={changeView}
                   onDeleteTask={(task) => deleteItems.remove.mutate([{ id: task.id, parent: task.parent, title: task.title }])}
+                  onListMove={(sprint, move) => moveSprintItem.mutate({ sprint: { id: sprint.id, path: sprint.path }, move })}
+                  onListEdit={(changes) => editItems.mutate({ changes })}
+                  onListDelete={deleteItems.remove.mutate}
                 />
               ) : page === 'plan' ? (
                 <>
@@ -317,7 +336,7 @@ export default function App() {
                     <Backlog
                       key={client.teamKey.join('/')}
                       tree={backlog.data.tree}
-                      types={backlog.data.types}
+                      levelOf={backlogLevels}
                       childTypes={backlog.data.childTypes}
                       effortField={backlog.data.effortField}
                       columns={backlog.data.columns}

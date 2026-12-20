@@ -1,7 +1,8 @@
 import type { Iteration, PatchOperation, TaskboardColumn } from '../../lib/azure-devops.ts'
 import { firstNameFirst } from '../../lib/presentation.ts'
 import type { BacklogItem, BacklogNode } from '../backlog/backlog-tree.ts'
-import { assigneeField, isPerson, peopleFromBacklog, stateField, titleField, type ItemEdit } from '../backlog/edit/item-edits.ts'
+import { assigneeField, isPerson, iterationField, peopleFromBacklog, stateField, titleField, type ItemEdit } from '../backlog/edit/item-edits.ts'
+import type { Column } from '../backlog/table/backlog-columns.ts'
 
 export const doTitle = 'do'
 export const remainingWorkField = 'Microsoft.VSTS.Scheduling.RemainingWork'
@@ -28,6 +29,8 @@ export interface BoardItem {
   effort?: number
   // Tasks only.
   remaining?: number
+  // Raw values of the list's column fields, by reference name, as loaded.
+  fields?: Record<string, unknown>
 }
 
 export interface BoardTask extends BoardItem {
@@ -45,6 +48,11 @@ export interface Board {
   taskType: string
   // The field backlog items keep their effort in, such as Microsoft.VSTS.Scheduling.Effort.
   effortField: string
+  // The backlog item types and the task types, for the list's levels.
+  itemTypes: string[]
+  taskTypes: string[]
+  // The columns the list can show: those whose field the team's types have.
+  listColumns: Column[]
 }
 
 // The Person filter's value for everyone.
@@ -196,8 +204,16 @@ export function settlePendingTask(board: Board, pending: BoardTask, id: number):
   return { ...board, tasks: board.tasks.map((task) => (task.id === pending.id ? { ...task, id } : task)) }
 }
 
-// The board without these tasks, such as once they are deleted.
+// The board without these tasks, such as a card still being made that failed.
 export const withoutTasks = (board: Board, ids: Set<number>): Board => ({ ...board, tasks: board.tasks.filter((task) => !ids.has(task.id)) })
+
+// The board without these backlog items and tasks, such as once they are deleted.
+// Tasks of a deleted item that stay show under Unparented until the reload.
+export const withoutBoardItems = (board: Board, ids: ReadonlySet<number>): Board => ({
+  ...board,
+  items: board.items.filter((item) => !ids.has(item.id)),
+  tasks: board.tasks.filter((task) => !ids.has(task.id)),
+})
 
 export const isTask = (board: Board, item: BoardItem) => board.tasks.some((task) => task.id === item.id)
 
@@ -315,12 +331,17 @@ export function applyTaskMove(board: Board, id: number, columnId: string, place?
 }
 
 // The item as a backlog row, so the backlog's right-click writes (`changesFor`,
-// `bulkPatch`) can check and send its fields.
+// `bulkPatch`) can check and send its fields, and the list can show them. The
+// fields the board keeps itself win over the loaded ones, since edits change those at once.
 export function asNode(item: BoardItem, effortField: string): BacklogNode {
-  const fields: Record<string, unknown> = {}
-  if (item.assignedTo) fields[assigneeField] = item.assignedTo
-  if (item.effort !== undefined) fields[effortField] = item.effort
-  if (item.remaining !== undefined) fields[remainingWorkField] = item.remaining
+  const fields: Record<string, unknown> = { ...item.fields, [iterationField]: item.iterationPath }
+  const set = (field: string, value: unknown) => {
+    if (value === undefined) delete fields[field]
+    else fields[field] = value
+  }
+  set(assigneeField, item.assignedTo)
+  set(effortField, item.effort)
+  set(remainingWorkField, item.remaining)
   return { ...toDialogItem(item), fields, children: [] }
 }
 

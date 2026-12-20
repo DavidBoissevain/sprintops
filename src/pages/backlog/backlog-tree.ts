@@ -64,7 +64,7 @@ export function descendantIds(node: BacklogNode): number[] {
   return node.children.flatMap((child) => [child.id, ...descendantIds(child)])
 }
 
-export function visibleRows(tree: BacklogNode[], expanded: Set<number>) {
+export function visibleRows(tree: BacklogNode[], expanded: ReadonlySet<number>) {
   const rows: BacklogRow[] = []
 
   function visit(nodes: BacklogNode[], depth: number) {

@@ -5,9 +5,20 @@ export interface DragRow {
   type: string
   parent?: number
   depth: number
+  // Takes no drop above or below it, such as a task in the sprint list's
+  // Unparented group, which has no parent to be ordered under.
+  fixed?: boolean
 }
 
 export type DropPosition = 'above' | 'below' | 'inside'
+
+// A type's level in a tree: rows of one level reorder among each other, and a row
+// one level up takes them inside. The backlog gives each type its own level (D63);
+// the sprint list puts every backlog item type on one level and the tasks below.
+export type LevelOf = (type: string) => number
+
+// The backlog's levels: the types from the top level down.
+export const levelsOf = (types: string[]): LevelOf => (type) => types.indexOf(type)
 
 // Several items move as one block, in the order given, so they all share a level.
 export interface BacklogMove {
@@ -31,14 +42,14 @@ export interface UndoMove {
 // the items inside. This also rules out dropping an item inside itself.
 // Orphans have no parent to order within, so only Epics reorder at the top level.
 // `sources` are the dragged rows, all of one level.
-export function dropKind(sources: DragRow[], target: DragRow, types: string[]) {
+export function dropKind(sources: DragRow[], target: DragRow, levelOf: LevelOf) {
   const [first] = sources
   if (!first || sources.some(({ id }) => id === target.id)) return undefined
 
-  const level = types.indexOf(first.type)
-  const targetLevel = types.indexOf(target.type)
+  const level = levelOf(first.type)
+  const targetLevel = levelOf(target.type)
 
-  if (targetLevel === level) return level === 0 || target.depth > 0 ? 'edge' : undefined
+  if (targetLevel === level) return !target.fixed && (level === 0 || target.depth > 0) ? 'edge' : undefined
   return targetLevel === level - 1 && sources.some(({ parent }) => parent !== target.id) ? 'inside' : undefined
 }
 
@@ -52,7 +63,7 @@ export function locate(nodes: BacklogNode[], id: number, parent?: BacklogNode): 
 }
 
 // `ids` are the moved items in list order. Returns nothing when the drop would leave them where they are.
-export function resolveMove(tree: BacklogNode[], ids: number[], targetId: number, position: DropPosition) {
+export function resolveMove(tree: BacklogNode[], ids: number[], targetId: number, position: DropPosition, levelOf: LevelOf) {
   const moved = ids.map((id) => locate(tree, id))
   const target = locate(tree, targetId)
   const [first] = moved
@@ -60,7 +71,8 @@ export function resolveMove(tree: BacklogNode[], ids: number[], targetId: number
 
   const movedIds = new Set(ids)
   const toParent = position === 'inside' ? target.node : target.parent
-  const siblings = (position === 'inside' ? target.node.children : target.siblings).filter(({ type }) => type === first.node.type)
+  const level = levelOf(first.node.type)
+  const siblings = (position === 'inside' ? target.node.children : target.siblings).filter(({ type }) => levelOf(type) === level)
   const others = siblings.filter((node) => !movedIds.has(node.id))
 
   let insertAt = others.length
@@ -122,13 +134,14 @@ export function applyMove(tree: BacklogNode[], move: BacklogMove) {
 // that sat together under one parent go back as one run, between the unmoved
 // items around them. The runs go back in list order, so a run can follow one
 // that is put back before it.
-export function inverseMoves(tree: BacklogNode[], move: BacklogMove): UndoMove[] {
+export function inverseMoves(tree: BacklogNode[], move: BacklogMove, levelOf: LevelOf): UndoMove[] {
   const movedIds = new Set(move.items.map(({ id }) => id))
   const lists: { parent?: BacklogNode; siblings: BacklogNode[] }[] = []
   for (const { id } of move.items) {
     const found = locate(tree, id)
     if (!found) continue
-    const siblings = found.siblings.filter(({ type }) => type === found.node.type)
+    const level = levelOf(found.node.type)
+    const siblings = found.siblings.filter(({ type }) => levelOf(type) === level)
     if (!lists.some((list) => list.siblings[0] === siblings[0])) lists.push({ parent: found.parent, siblings })
   }
 

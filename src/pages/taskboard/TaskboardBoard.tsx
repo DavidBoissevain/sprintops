@@ -4,11 +4,12 @@ import { disableNativeDragPreview } from '@atlaskit/pragmatic-drag-and-drop/elem
 import { autoScrollForElements } from '@atlaskit/pragmatic-drag-and-drop-auto-scroll/element'
 import { attachClosestEdge, extractClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge'
 import { ChevronDown, ChevronRight, Clock, Ellipsis, Pencil, Plus, Trash2 } from 'lucide-react'
-import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
+import { animateHeight } from '../../lib/animate-height.ts'
 import { PersonName } from '../../components/person/Person.tsx'
 import { TypeIcon, TypeStripe } from '../backlog/BacklogIcons.tsx'
 import { titleField } from '../backlog/edit/item-edits.ts'
@@ -19,7 +20,6 @@ import { liftCard } from './lifted-card.ts'
 import {
   canDropInCell,
   canDropOnCard,
-  doneCount,
   isCardDrop,
   isPendingId,
   isTaskDrag,
@@ -58,8 +58,6 @@ interface TaskboardBoardProps {
 
 const rowHeadWidth = '13rem'
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
-
 const rowTitle = (row: Row) => (row.kind === 'item' ? (row.item?.title ?? '') : 'Unparented')
 
 // Shown only while the card is hovered or has the focus, for a value that is empty.
@@ -86,6 +84,11 @@ function Title({ title, icon, className, onOpen }: { title: string; icon?: React
 // Option A of design/taskboard-row-options-2.html: a square card with a straight
 // stripe in the type's colour (TypeStripe) over its left border.
 const card = 'relative rounded-sm border border-input bg-background shadow-sm'
+
+// A task card fills its cell up to a fixed width, as in Azure DevOps, so it keeps
+// its shape on a wide screen; the cell itself still grows with the board. As wide
+// as the backlog item cards (rowHeadWidth), so the board has one card width.
+const taskCard = cn(card, 'w-full max-w-52')
 
 const unassigned = (className?: string): ReactNode => (
   <span className={cn('flex min-w-0 items-center gap-1.5', className)}>
@@ -134,7 +137,8 @@ function CardMenu({ title, titleBox, onRename, onDelete }: { title: string; titl
   )
 }
 
-const titleBoxClass = 'min-h-0 resize-none rounded-sm px-1.5 py-1 leading-snug md:text-sm'
+// Its text keeps the card's size, not the Textarea's own.
+const titleBoxClass = 'min-h-0 resize-none rounded-sm px-1.5 py-1 text-[length:inherit] leading-snug md:text-[length:inherit]'
 
 // Holds a card's type icon at the height of the title's first line.
 const iconBox = 'flex h-5 shrink-0 items-center'
@@ -209,7 +213,7 @@ function TaskCard({ task, rowKey, cellIds, onOpen, editing }: TaskCardProps) {
   }, [task.id, task.column, rowKey])
 
   return (
-    <div ref={element} className={cn(card, 'group/card flex cursor-grab flex-col gap-1.5 py-2 pr-2.5 pl-3', dragging && 'opacity-40')}>
+    <div ref={element} className={cn(taskCard, 'group/card flex cursor-grab flex-col gap-1.5 py-2.5 pr-2.5 pl-3', dragging && 'opacity-40')}>
       {/* Centred in the gap between two cards, with a small circle at its left end. */}
       {edge && (
         <span aria-hidden className={cn('pointer-events-none absolute inset-x-0 h-0.5 rounded-full bg-primary', edge === 'top' ? '-top-1' : '-bottom-1')}>
@@ -232,10 +236,12 @@ function TaskCard({ task, rowKey, cellIds, onOpen, editing }: TaskCardProps) {
             rows={1}
             value={rename.draft}
             onChange={(event) => rename.setDraft(event.target.value.replace(/\r?\n/g, ' '))}
-            onFocus={(event) => event.target.setSelectionRange(event.target.value.length, event.target.value.length)}
+            // The whole title is selected, so typing replaces it and Backspace clears it.
+            onFocus={(event) => event.target.select()}
             onBlur={() => rename.finish(true)}
             onKeyDown={rename.onKeyDown}
-            className={cn('-ml-1.5 min-w-0 flex-1', titleBoxClass)}
+            // Its border and padding go out into the card's spacing, so the text stays where the title was and wraps the same.
+            className={cn('min-w-0 flex-1', titleBoxClass, '-mx-[5px] -my-[3px] px-1 py-0.5')}
           />
         )}
         <span className="ml-auto flex h-5 shrink-0 items-center">
@@ -346,7 +352,7 @@ function NewTaskCard({ type, people, initialTitle = '', initialAssignee, onCreat
         if (picking.current || event.currentTarget.contains(event.relatedTarget)) return
         create()
       }}
-      className={cn(card, 'flex flex-col gap-1.5 py-2 pr-2.5 pl-3')}
+      className={cn(taskCard, 'flex flex-col gap-1.5 py-2.5 pr-2.5 pl-3')}
     >
       <TypeStripe type={type} />
       <Textarea
@@ -388,7 +394,7 @@ function NewTaskCard({ type, people, initialTitle = '', initialAssignee, onCreat
 // can't be opened, changed or dragged until it has its real id.
 function PendingTaskCard({ task }: { task: BoardTask }) {
   return (
-    <div aria-busy className={cn(card, 'flex flex-col gap-1.5 py-2 pr-2.5 pl-3')}>
+    <div aria-busy className={cn(taskCard, 'flex flex-col gap-1.5 py-2.5 pr-2.5 pl-3')}>
       <TypeStripe type={task.type} />
       <div className="flex items-start gap-1.5">
         <span className={iconBox}>
@@ -408,7 +414,7 @@ function RowHead({ row, board, onToggle, onOpen, editing }: { row: Row; board: B
   const title = rowTitle(row)
   const { item } = row
   return (
-    <div className={cn(card, 'group/card flex flex-col gap-2 py-2 pr-2.5 pl-2')}>
+    <div className={cn(card, 'group/card flex flex-col gap-2 py-2.5 pr-2.5 pl-2')}>
       {item && <TypeStripe type={item.type} />}
       <div className="flex items-start gap-1.5">
         <button
@@ -427,25 +433,28 @@ function RowHead({ row, board, onToggle, onOpen, editing }: { row: Row; board: B
             <span className="leading-snug font-semibold">{title}</span>
           )}
           {item ? (
-            <>
+            // As wide as the wider of assignee and effort, so the number's hover can reach
+            // the right edge of the assignee's.
+            <div className="flex flex-col gap-1.5 self-start text-xs text-muted-foreground">
               <AssigneePicker
                 item={item}
                 editing={editing}
                 // When nobody is on it, it shows on hover so someone can be picked.
-                className={cn('self-start text-xs text-muted-foreground', !item.assignedTo && onHover)}
+                className={cn('self-start', !item.assignedTo && onHover)}
                 unassigned={unassigned()}
               />
               {/* Only the number is clickable; the "Effort" label stays as text. */}
-              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span className="flex items-center gap-2.5">
                 Effort
                 <HoursField
                   value={item.effort}
                   label="Effort"
                   shown={(value) => value ?? '–'}
+                  className="flex-1"
                   onSave={(value) => editing.onEdit(item, board.effortField, value)}
                 />
               </span>
-            </>
+            </div>
           ) : (
             <span className="text-xs text-muted-foreground">Tasks without a backlog item in this sprint</span>
           )}
@@ -455,7 +464,7 @@ function RowHead({ row, board, onToggle, onOpen, editing }: { row: Row; board: B
   )
 }
 
-// A folded row: one line with its progress. Its border, padding, chevron box and
+// A folded row: one line with its title. Its border, padding, chevron box and
 // inline type icon match RowHead's, so folding doesn't shift the chevron or the icon.
 function FoldedRow({ row, onToggle }: { row: Row; onToggle: () => void }) {
   const title = rowTitle(row)
@@ -469,21 +478,53 @@ function FoldedRow({ row, onToggle }: { row: Row; onToggle: () => void }) {
       <span className="grid size-5 shrink-0 place-items-center text-muted-foreground">
         <ChevronRight className="size-3.5" />
       </span>
-      <span className="flex min-w-0 items-baseline gap-2 leading-snug">
-        <span className="min-w-0 truncate font-medium">
-          {row.item && (
-            <span className="mr-1.5 inline-block align-[-3px]">
-              <TypeIcon type={row.item.type} />
-            </span>
-          )}
-          {title}
-        </span>
-        <span className="shrink-0 text-xs text-muted-foreground">
-          {row.tasks.length ? `${doneCount(row)} of ${plural(row.tasks.length, 'task')} done` : 'No tasks'}
-        </span>
+      <span className="min-w-0 truncate leading-snug font-medium">
+        {row.item && (
+          <span className="mr-1.5 inline-block align-[-3px]">
+            <TypeIcon type={row.item.type} />
+          </span>
+        )}
+        {title}
       </span>
     </button>
   )
+}
+
+// Holds a row, folded or open. When it folds or opens, one row or all at once, its
+// height slides from where it was to its new height while the new layout fades in.
+// Its height is kept up to date as it changes, so a fold starts from where the row
+// was, even part way through the last one.
+function FoldingRow({ folded, children }: { folded: boolean; children: ReactNode }) {
+  const element = useRef<HTMLDivElement>(null)
+  const height = useRef<number>(undefined)
+  const wasFolded = useRef(folded)
+
+  useEffect(() => {
+    const row = element.current
+    if (!row) return undefined
+    const observer = new ResizeObserver(() => {
+      height.current = row.offsetHeight
+    })
+    observer.observe(row)
+    return () => observer.disconnect()
+  }, [])
+
+  // Before the paint, so the new layout never flashes at its full height. The
+  // observer reports the new height only after this, so `height` is still the old one.
+  useLayoutEffect(() => {
+    if (folded === wasFolded.current) return undefined
+    wasFolded.current = folded
+    const row = element.current
+    if (!row || height.current === undefined || matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined
+    const stopHeight = animateHeight(row, height.current)
+    const fade = row.animate({ opacity: [0, 1] }, { duration: 200, easing: 'ease-out' })
+    return () => {
+      stopHeight?.()
+      fade.cancel()
+    }
+  }, [folded])
+
+  return <div ref={element}>{children}</div>
 }
 
 // The ids of the made cards in a row's cell, top to bottom; a card still being
@@ -548,38 +589,40 @@ export function TaskboardBoard({ board, rows, closed, onToggle, onOpen, editing,
           </span>
         ))}
       </div>
-      {rows.map((row) =>
-        closed.has(row.key) ? (
-          <FoldedRow key={row.key} row={row} onToggle={() => onToggle(row.key)} />
-        ) : (
-          <div key={row.key} className="grid gap-2" style={grid}>
-            <RowHead row={row} board={board} onToggle={() => onToggle(row.key)} onOpen={onOpen} editing={editing} />
-            {row.cells.map((tasks, index) => (
-              <Cell key={board.columns[index].id} rowKey={row.key} column={board.columns[index].id}>
-                {index === 0 && row.item && adding?.rowKey === row.key && (
-                  <NewTaskCard
-                    type={board.taskType}
-                    people={editing.people}
-                    initialTitle={adding.title}
-                    initialAssignee={adding.assignedTo}
-                    onCreate={(title, assignedTo) => create(row.key, { item: row.item as BoardItem, title, assignedTo })}
-                    // Only this card closes, not one opened since.
-                    onClose={() => setAdding((current) => (current === adding ? undefined : current))}
-                  />
-                )}
-                {tasks.map((task) =>
-                  isPendingId(task.id) ? (
-                    <PendingTaskCard key={task.id} task={task} />
-                  ) : (
-                    <TaskCard key={task.id} task={task} rowKey={row.key} cellIds={madeIds(tasks)} onOpen={() => onOpen(task)} editing={editing} />
-                  ),
-                )}
-                {index === 0 && row.item && <NewTaskButton title={rowTitle(row)} onClick={() => setAdding({ rowKey: row.key })} />}
-              </Cell>
-            ))}
-          </div>
-        ),
-      )}
+      {rows.map((row) => (
+        <FoldingRow key={row.key} folded={closed.has(row.key)}>
+          {closed.has(row.key) ? (
+            <FoldedRow row={row} onToggle={() => onToggle(row.key)} />
+          ) : (
+            <div className="grid gap-2" style={grid}>
+              <RowHead row={row} board={board} onToggle={() => onToggle(row.key)} onOpen={onOpen} editing={editing} />
+              {row.cells.map((tasks, index) => (
+                <Cell key={board.columns[index].id} rowKey={row.key} column={board.columns[index].id}>
+                  {index === 0 && row.item && adding?.rowKey === row.key && (
+                    <NewTaskCard
+                      type={board.taskType}
+                      people={editing.people}
+                      initialTitle={adding.title}
+                      initialAssignee={adding.assignedTo}
+                      onCreate={(title, assignedTo) => create(row.key, { item: row.item as BoardItem, title, assignedTo })}
+                      // Only this card closes, not one opened since.
+                      onClose={() => setAdding((current) => (current === adding ? undefined : current))}
+                    />
+                  )}
+                  {tasks.map((task) =>
+                    isPendingId(task.id) ? (
+                      <PendingTaskCard key={task.id} task={task} />
+                    ) : (
+                      <TaskCard key={task.id} task={task} rowKey={row.key} cellIds={madeIds(tasks)} onOpen={() => onOpen(task)} editing={editing} />
+                    ),
+                  )}
+                  {index === 0 && row.item && <NewTaskButton title={rowTitle(row)} onClick={() => setAdding({ rowKey: row.key })} />}
+                </Cell>
+              ))}
+            </div>
+          )}
+        </FoldingRow>
+      ))}
     </div>
   )
 }

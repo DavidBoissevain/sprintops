@@ -85,11 +85,13 @@ interface BacklogColumnsMenuProps {
   // The columns this team has, so missing fields never show up here (D52).
   columns: Column[]
   settings: ColumnSettings
+  // What "Reset to default" gives; the backlog's own columns unless another table says.
+  defaults?: ColumnSettings
   onChange: (settings: ColumnSettings) => void
 }
 
 // The Columns button at the right of the Backlog bar: tick to show, drag to order.
-export function BacklogColumnsMenu({ columns, settings, onChange }: BacklogColumnsMenuProps) {
+export function BacklogColumnsMenu({ columns, settings, defaults = defaultColumnSettings, onChange }: BacklogColumnsMenuProps) {
   const drop = useEffectEvent((id: string, targetId: string, edge: Edge) => {
     if (edge === 'top' || edge === 'bottom') onChange(moveColumn(settings, id, targetId, edge))
   })
@@ -132,7 +134,7 @@ export function BacklogColumnsMenu({ columns, settings, onChange }: BacklogColum
           />
         ))}
         <div className="-mx-1 my-1 h-px bg-border" />
-        <Button variant="ghost" size="sm" className="justify-start" onClick={() => onChange(defaultColumnSettings)}>
+        <Button variant="ghost" size="sm" className="justify-start" onClick={() => onChange(defaults)}>
           Reset to default
         </Button>
       </PopoverContent>

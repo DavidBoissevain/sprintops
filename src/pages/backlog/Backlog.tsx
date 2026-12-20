@@ -15,7 +15,7 @@ import {
   type ColumnSettings,
 } from './table/backlog-columns.ts'
 import { filterRows, isFiltering, type BacklogFilter } from './filter/backlog-filter.ts'
-import { isItemDrag, itemDragData, locate, resolveMove, type BacklogMove, type DropPosition, type ItemDragData } from './move/backlog-move.ts'
+import { isItemDrag, itemDragData, locate, resolveMove, type BacklogMove, type DropPosition, type ItemDragData, type LevelOf } from './move/backlog-move.ts'
 import { contextSelection, emptySelection, keepVisible, selectRow, type SelectMode } from '../../lib/row-selection.ts'
 import { dragSelection } from './table/backlog-selection.ts'
 import { descendantIds, visibleRows, type BacklogNode } from './backlog-tree.ts'
@@ -30,7 +30,8 @@ import { isBacklogKey } from './undo/undo.ts'
 
 interface BacklogProps {
   tree: BacklogNode[]
-  types: string[]
+  // Each type's level, which says what can be dropped where. Keep it stable: rows set up their drag with it.
+  levelOf: LevelOf
   // Each type to the type a new child of it gets (D63).
   childTypes: Record<string, string>
   effortField: string
@@ -48,11 +49,23 @@ interface BacklogProps {
   onOpen: (item: BacklogNode) => void
   // Opens the dialog for a new child of `parent`.
   onAdd: (parent: BacklogNode, type: string) => void
+  // The rest is for other tables built on this one, such as the sprint list.
+  ariaLabel?: string
+  // The open rows, when the table's owner keeps them; otherwise the table does, all closed at first.
+  expanded?: ReadonlySet<number>
+  onExpandedChange?: (expanded: Set<number>) => void
+  // Rows don't drag, such as while the sprint list's Person filter hides some.
+  dragDisabled?: boolean
+  // A heading row that only groups the rows under it (see `BacklogRow.isGroup`).
+  groupId?: number
+  // The field and name the right-click menu edits as effort for these rows, or
+  // nothing to leave it out. Defaults to the Effort column.
+  effortFor?: (selected: BacklogNode[]) => { field: string; label: string } | undefined
 }
 
 export function Backlog({
   tree,
-  types,
+  levelOf,
   childTypes,
   effortField,
   columns,
@@ -66,15 +79,28 @@ export function Backlog({
   onDelete,
   onOpen,
   onAdd,
+  ariaLabel = 'Backlog',
+  expanded: keptExpanded,
+  onExpandedChange,
+  dragDisabled = false,
+  groupId,
+  effortFor,
 }: BacklogProps) {
-  const [expanded, setExpanded] = useState(new Set<number>())
+  const [ownExpanded, setOwnExpanded] = useState<ReadonlySet<number>>(new Set<number>())
+  const expanded = keptExpanded ?? ownExpanded
+  const setExpanded = (change: (current: ReadonlySet<number>) => Set<number>) => {
+    if (onExpandedChange) onExpandedChange(change(expanded))
+    else setOwnExpanded(change)
+  }
   const [dragged, setDragged] = useState<DraggedItem>()
   // The rows the delete dialog asks about, kept while it is open.
   const [deleting, setDeleting] = useState<BacklogNode[]>()
   const grid = useRef<HTMLDivElement>(null)
   const filtering = isFiltering(filter)
   const rows = useMemo(() => (filtering ? filterRows(tree, filter) : visibleRows(tree, expanded)), [tree, expanded, filter, filtering])
-  const visibleIds = useMemo(() => rows.map(({ node }) => node.id), [rows])
+  const visibleIds = useMemo(() => rows.flatMap(({ node }) => (node.id === groupId ? [] : [node.id])), [rows, groupId])
+  // The group's rows have no parent in common to be ordered under.
+  const fixedIds = useMemo(() => new Set(tree.find((node) => node.id === groupId)?.children.map((node) => node.id)), [tree, groupId])
   const [selection, setSelection] = useState(emptySelection<number>)
   const [selectionRows, setSelectionRows] = useState(visibleIds)
   // Adjusted while rendering, not in an effect, so a hidden row never shows as selected.
@@ -84,12 +110,13 @@ export function Backlog({
   }
   const selectedNodes = useMemo(() => rows.flatMap(({ node }) => (selection.ids.has(node.id) ? [node] : [])), [rows, selection])
   const effortLabel = columns.find((column) => column.id === 'effort')?.label
+  const effort = effortFor ? effortFor(selectedNodes) : effortLabel ? { field: effortField, label: effortLabel } : undefined
   const dimmedIds = useMemo(() => new Set(dragged?.nodes.flatMap((node) => [node.id, ...descendantIds(node)])), [dragged])
   const shown = useMemo(() => shownColumns(columns, settings), [columns, settings])
-  const rollupById = useMemo(
-    () => (shown.some((column) => column.rollup) ? rollups(tree, effortField) : undefined),
-    [shown, tree, effortField],
-  )
+  const rollupById = useMemo(() => {
+    if (!shown.some((column) => column.rollup)) return undefined
+    return rollups(tree, shown.flatMap((column) => (column.rollup === 'sum' ? [column.field] : [])))
+  }, [shown, tree])
 
   const titleWidth = settings.widths[titleId]
 
@@ -146,7 +173,7 @@ export function Backlog({
     setSelection((current) => contextSelection(current, id))
   }
 
-  const dragRows = (id: number) => dragSelection(rows, types, selection, id)
+  const dragRows = (id: number) => dragSelection(rows, levelOf, selection, id)
 
   // Grabbing a row outside the selection selects just that row, which is the one that moves.
   const startDrag = useEffectEvent(({ id, rows: moving }: ItemDragData, input: Input) => {
@@ -156,7 +183,7 @@ export function Backlog({
   })
 
   const drop = useEffectEvent((ids: number[], targetId: number, position: DropPosition) => {
-    const move = resolveMove(tree, ids, targetId, position)
+    const move = resolveMove(tree, ids, targetId, position, levelOf)
     if (!move) return
     if (position === 'inside') expand(targetId)
     onMove(move)
@@ -198,7 +225,7 @@ export function Backlog({
     <div
       ref={grid}
       role="treegrid"
-      aria-label="Backlog"
+      aria-label={ariaLabel}
       aria-readonly
       aria-multiselectable
       className="min-w-fit data-column-resizing:cursor-col-resize data-column-resizing:select-none"
@@ -229,8 +256,8 @@ export function Backlog({
       <BacklogContextMenu
         selected={selectedNodes}
         tree={tree}
-        effortField={effortField}
-        effortLabel={effortLabel}
+        effortField={effort?.field ?? effortField}
+        effortLabel={effort?.label}
         client={client}
         onEdit={onEdit}
         onDelete={() => setDeleting(selectedNodes)}
@@ -243,7 +270,7 @@ export function Backlog({
               key={node.id}
               node={node}
               depth={depth}
-              types={types}
+              levelOf={levelOf}
               columns={shown}
               rollup={rollupById?.get(node.id)}
               isExpanded={filtering ? (rows[index + 1]?.depth ?? -1) > depth : expanded.has(node.id)}
@@ -251,6 +278,9 @@ export function Backlog({
               isSelected={selection.ids.has(node.id)}
               isContext={context ?? false}
               isFiltering={filtering}
+              canDrag={!dragDisabled}
+              isGroup={node.id === groupId}
+              isFixed={fixedIds.has(node.id)}
               onToggle={toggle}
               onExpand={expand}
               onSelect={select}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptySelection, type Selection } from '../../../../lib/row-selection.ts'
+import { levelsOf } from '../../../../pages/backlog/move/backlog-move.ts'
 import { dragSelection } from '../../../../pages/backlog/table/backlog-selection.ts'
 import { buildTree, visibleRows, type BacklogItem } from '../../../../pages/backlog/backlog-tree.ts'
 
@@ -19,14 +20,14 @@ describe('dragSelection', () => {
   const rows = visibleRows(buildTree(items, links, types), new Set([1, 11, 12]))
 
   const selected = (...ids: number[]): Selection<number> => ({ ids: new Set(ids) })
-  const dragged = (selection: Selection<number>, grabbedId: number) => dragSelection(rows, types, selection, grabbedId)?.map(({ id }) => id)
+  const dragged = (selection: Selection<number>, grabbedId: number) => dragSelection(rows, levelsOf(types), selection, grabbedId)?.map(({ id }) => id)
 
   it('drags an unselected row alone', () => {
     expect(dragged(selected(111, 112), 121)).toEqual([121])
   })
 
   it('describes the dragged rows for the drop rules', () => {
-    expect(dragSelection(rows, types, emptySelection<number>(), 111)).toEqual([{ id: 111, type: 'Product Backlog Item', parent: 11, depth: 2 }])
+    expect(dragSelection(rows, levelsOf(types), emptySelection<number>(), 111)).toEqual([{ id: 111, type: 'Product Backlog Item', parent: 11, depth: 2 }])
   })
 
   it('drags every selected row of one level, top to bottom', () => {

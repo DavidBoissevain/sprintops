@@ -5,7 +5,7 @@ import { deleteItems, restoreItems, type Backlog, type ItemFailure, type Restore
 import { withoutItems, type DeletedItem } from './delete-items.ts'
 import type { UndoStack } from '../undo/use-undo.ts'
 import { taskboardKey } from '../../taskboard/taskboard-api.ts'
-import { withoutTasks, type Board } from '../../taskboard/taskboard-logic.ts'
+import { withoutBoardItems, type Board } from '../../taskboard/taskboard-logic.ts'
 
 const undoTimeout = 10_000
 
@@ -33,7 +33,7 @@ export function useDeleteItems(client: Pick<AzureDevOpsClient, 'deleteWorkItems'
       await Promise.all([queryClient.cancelQueries({ queryKey: backlogKey }), queryClient.cancelQueries({ queryKey: boardsKey })])
       const ids = new Set(items.map(({ id }) => id))
       queryClient.setQueryData<Backlog>(backlogKey, (backlog) => backlog && { ...backlog, tree: withoutItems(backlog.tree, ids, backlog.types) })
-      queryClient.setQueriesData<Board>({ queryKey: boardsKey }, (board) => board && withoutTasks(board, ids))
+      queryClient.setQueriesData<Board>({ queryKey: boardsKey }, (board) => board && withoutBoardItems(board, ids))
     },
     onSuccess: ({ deleted, failures }, items) => {
       const done = new Set(deleted)

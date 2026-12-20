@@ -280,6 +280,15 @@ export function createClient(tokens: TokenProvider, connection: Connection) {
       patch<WorkItemDeleteResult>(`${project}/_apis/wit/recyclebin/${id}`, { isDeleted: false }, 'application/json'),
     reorder: (operation: ReorderOperation) =>
       patch<{ value: { id: number; order: number }[] }>(`${team}/_apis/work/workitemsorder`, operation, 'application/json'),
+    // The same within a sprint, as Azure DevOps' sprint backlog does. Unlike the team
+    // reorder, it also moves closed items, which aren't on the team's backlog: the
+    // team reorder refuses those with TF400486 (`spike/sprint-done-reorder-probe.mjs`, 2026-12-20).
+    reorderInSprint: (iterationId: string, operation: ReorderOperation & { iterationPath: string }) =>
+      patch<{ value: { id: number; order: number }[] }>(
+        `${team}/_apis/work/iterations/${encodeURIComponent(iterationId)}/workitemsorder`,
+        operation,
+        'application/json',
+      ),
   }
 }
 

@@ -194,8 +194,8 @@ export function BacklogContextMenu({
       <ContextMenu
         open={open}
         onOpenChange={(next, details) => {
-          // Only a row opens the menu; the browser's own menu shows elsewhere.
-          if (next && !(details.event.target instanceof Element && details.event.target.closest('[role="row"]'))) {
+          // Only an item's row opens the menu, not a group's; the browser's own menu shows elsewhere.
+          if (next && !(details.event.target instanceof Element && details.event.target.closest('[role="row"]:not([data-group])'))) {
             details.cancel()
             return
           }

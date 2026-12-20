@@ -6,7 +6,7 @@ import { ChevronRight, Plus } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { sidePadding, type Column, type Rollup } from './backlog-columns.ts'
-import { dropKind, isItemDrag, itemDragData, itemDragKind, type DragRow, type DropPosition, type ItemDragData } from '../move/backlog-move.ts'
+import { dropKind, isItemDrag, itemDragData, itemDragKind, type DragRow, type DropPosition, type ItemDragData, type LevelOf } from '../move/backlog-move.ts'
 import { hasModifier, selectMode, type SelectMode } from '../../../lib/row-selection.ts'
 import type { BacklogNode } from '../backlog-tree.ts'
 import { BacklogCell } from './BacklogCell.tsx'
@@ -23,7 +23,7 @@ export interface RowDropData {
 interface BacklogRowProps {
   node: BacklogNode
   depth: number
-  types: string[]
+  levelOf: LevelOf
   columns: Column[]
   rollup?: Rollup
   isExpanded: boolean
@@ -34,6 +34,13 @@ interface BacklogRowProps {
   // While filtering, rows don't drag or toggle (D49), and `isExpanded` says
   // whether the row has visible children.
   isFiltering: boolean
+  // False while rows can't be moved, such as with the sprint list's Person filter on.
+  canDrag: boolean
+  // A heading row that only groups the rows under it, such as the sprint list's
+  // Unparented: it doesn't select, open, drag or take drops.
+  isGroup?: boolean
+  // Takes no drop above or below it (see `DragRow.fixed`).
+  isFixed?: boolean
   onToggle: (id: number) => void
   onExpand: (id: number) => void
   onSelect: (id: number, mode: SelectMode) => void
@@ -50,7 +57,7 @@ interface BacklogRowProps {
 export function BacklogRow({
   node,
   depth,
-  types,
+  levelOf,
   columns,
   rollup,
   isExpanded,
@@ -58,6 +65,9 @@ export function BacklogRow({
   isSelected,
   isContext,
   isFiltering,
+  canDrag,
+  isGroup = false,
+  isFixed = false,
   onToggle,
   onExpand,
   onSelect,
@@ -79,15 +89,15 @@ export function BacklogRow({
 
   useEffect(() => {
     if (!element.current) return undefined
-    const row: DragRow = { id, type, parent, depth }
-    const accepts = (data: Record<string | symbol, unknown>) =>
-      !isFiltering && isItemDrag(data) && dropKind(itemDragData(data).rows, row, types) !== undefined
+    const row: DragRow = { id, type, parent, depth, fixed: isFixed }
+    const movable = canDrag && !isFiltering && !isGroup
+    const accepts = (data: Record<string | symbol, unknown>) => movable && isItemDrag(data) && dropKind(itemDragData(data).rows, row, levelOf) !== undefined
     let openTimer: ReturnType<typeof setTimeout> | undefined
 
     return combine(
       draggable({
         element: element.current,
-        canDrag: () => !isFiltering && draggedRows() !== undefined,
+        canDrag: () => movable && draggedRows() !== undefined,
         getInitialData: () => {
           const data: ItemDragData = { kind: itemDragKind, id, rows: draggedRows() ?? [] }
           return { ...data }
@@ -98,7 +108,7 @@ export function BacklogRow({
         element: element.current,
         canDrop: ({ source }) => accepts(source.data),
         getData: ({ source, input, element }) => {
-          if (dropKind(itemDragData(source.data).rows, row, types) === 'inside') return { id, position: 'inside' }
+          if (dropKind(itemDragData(source.data).rows, row, levelOf) === 'inside') return { id, position: 'inside' }
           // "Below" an open row would land between it and its own children.
           const allowedEdges = isExpanded && hasChildren ? (['top'] as const) : (['top', 'bottom'] as const)
           const edge = extractClosestEdge(attachClosestEdge({}, { element, input, allowedEdges: [...allowedEdges] }))
@@ -121,7 +131,7 @@ export function BacklogRow({
       }),
       () => clearTimeout(openTimer),
     )
-  }, [id, type, parent, depth, types, isExpanded, hasChildren, isFiltering])
+  }, [id, type, parent, depth, levelOf, isExpanded, hasChildren, isFiltering, canDrag, isGroup, isFixed])
 
   return (
     <li
@@ -129,7 +139,8 @@ export function BacklogRow({
       role="row"
       aria-level={depth + 1}
       aria-expanded={hasChildren ? isExpanded : undefined}
-      aria-selected={isSelected}
+      aria-selected={isGroup ? undefined : isSelected}
+      data-group={isGroup || undefined}
       className={cn(
         'group relative grid h-8.5 cursor-default grid-cols-(--backlog-grid) items-center',
         // Hover is lighter than selection; a selected row keeps its colour under the pointer.
@@ -140,8 +151,8 @@ export function BacklogRow({
       )}
       // Without this, Shift+click would also select text between the two rows.
       onMouseDown={(event) => event.shiftKey && event.preventDefault()}
-      onClick={(event) => onSelect(id, selectMode(event))}
-      onContextMenu={() => onContextSelect(id)}
+      onClick={(event) => !isGroup && onSelect(id, selectMode(event))}
+      onContextMenu={() => !isGroup && onContextSelect(id)}
     >
       {(position === 'above' || position === 'below') && (
         <span
@@ -167,47 +178,53 @@ export function BacklogRow({
         ) : (
           <span className="size-7 shrink-0" />
         )}
-        <TypeIcon type={type} />
-        {/* Only the text opens the item: the rest of the row drags and selects.
-            With Shift or Ctrl held, the text selects too. */}
-        <span className="flex min-w-0 flex-1">
-          <button
-            type="button"
-            className={cn(
-              '-mx-1 -my-px min-w-0 truncate rounded-md px-1 py-px text-left ring-inset transition-colors hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-              depth === 0 && 'font-medium',
+        {isGroup ? (
+          <span className="min-w-0 flex-1 truncate font-medium text-muted-foreground">{title}</span>
+        ) : (
+          <>
+            <TypeIcon type={type} />
+            {/* Only the text opens the item: the rest of the row drags and selects.
+                With Shift or Ctrl held, the text selects too. */}
+            <span className="flex min-w-0 flex-1">
+              <button
+                type="button"
+                className={cn(
+                  '-mx-1 -my-px min-w-0 truncate rounded-md px-1 py-px text-left ring-inset transition-colors hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                  depth === 0 && 'font-medium',
+                )}
+                onClick={(event) => {
+                  if (hasModifier(event)) return
+                  event.stopPropagation()
+                  onOpen(node)
+                }}
+              >
+                {title}
+              </button>
+            </span>
+            {/* At the right edge of the Title column, so it sits in the same place on every row. */}
+            {childType && (
+              <button
+                type="button"
+                aria-label={`Add ${childType} under ${title}`}
+                title={`Add ${childType}`}
+                className={cn(
+                  'flex size-7 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-foreground/10 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                  isSelected && 'opacity-100',
+                )}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  onAdd(node, childType)
+                }}
+              >
+                <Plus className="size-4" />
+              </button>
             )}
-            onClick={(event) => {
-              if (hasModifier(event)) return
-              event.stopPropagation()
-              onOpen(node)
-            }}
-          >
-            {title}
-          </button>
-        </span>
-        {/* At the right edge of the Title column, so it sits in the same place on every row. */}
-        {childType && (
-          <button
-            type="button"
-            aria-label={`Add ${childType} under ${title}`}
-            title={`Add ${childType}`}
-            className={cn(
-              'flex size-7 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-foreground/10 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-              isSelected && 'opacity-100',
-            )}
-            onClick={(event) => {
-              event.stopPropagation()
-              onAdd(node, childType)
-            }}
-          >
-            <Plus className="size-4" />
-          </button>
+          </>
         )}
       </div>
       {columns.map((column) => (
         <div key={column.id} role="gridcell" className="min-w-0 px-2">
-          <BacklogCell node={node} column={column} rollup={rollup} />
+          {!isGroup && <BacklogCell node={node} column={column} rollup={rollup} />}
         </div>
       ))}
       <span aria-hidden />

@@ -5,6 +5,8 @@ import type { Backlog } from '../backlog-api.ts'
 import { bulkPatch, inverseChanges, type ItemChange } from './bulk-edits.ts'
 import { applyEdit } from './item-edits.ts'
 import type { UndoStack } from '../undo/use-undo.ts'
+import { taskboardKey } from '../../taskboard/taskboard-api.ts'
+import { applyBoardEdit, type Board } from '../../taskboard/taskboard-logic.ts'
 
 const mutationKey = ['edit-items']
 
@@ -21,13 +23,15 @@ export interface EditRequest {
   isUndo?: boolean
 }
 
-// One field on several items, from the right-click menu. Each item is its own
-// PATCH, sent together and never retried (D54). The rows change at once, and a
+// One field on several items, from the right-click menu of the backlog or a sprint's
+// list. Each item is its own PATCH, sent together and never retried (D54). The rows
+// change at once, on the backlog and the team's taskboards, and a
 // failure on some items shows one toast; the reload then shows what was saved.
 // The items that saved can be put back with Ctrl+Z (D62).
 export function useEditItems(client: Pick<AzureDevOpsClient, 'updateWorkItem' | 'teamKey'>, undo: UndoStack) {
   const queryClient = useQueryClient()
   const backlogKey = ['backlog', ...client.teamKey]
+  const boardsKey = taskboardKey(client)
 
   return useMutation({
     mutationKey,
@@ -39,10 +43,14 @@ export function useEditItems(client: Pick<AzureDevOpsClient, 'updateWorkItem' | 
       }
     },
     onMutate: async ({ changes }) => {
-      await queryClient.cancelQueries({ queryKey: backlogKey })
+      await Promise.all([queryClient.cancelQueries({ queryKey: backlogKey }), queryClient.cancelQueries({ queryKey: boardsKey })])
       queryClient.setQueryData<Backlog>(
         backlogKey,
         (backlog) => backlog && { ...backlog, tree: changes.reduce((tree, { node, edit }) => applyEdit(tree, node.id, edit), backlog.tree) },
+      )
+      queryClient.setQueriesData<Board>(
+        { queryKey: boardsKey },
+        (board) => board && changes.reduce((next, { node, edit }) => applyBoardEdit(next, node.id, edit), board),
       )
     },
     onSuccess: ({ saved, failures }, { changes, isUndo }) => {
@@ -65,8 +73,8 @@ export function useEditItems(client: Pick<AzureDevOpsClient, 'updateWorkItem' | 
       // An open dialog reloads too, so its next edit sends the new `rev`.
       const items = changes.map(({ node }) => queryClient.invalidateQueries({ queryKey: ['work-item', node.id] }))
       if (queryClient.isMutating({ mutationKey }) > 1) return Promise.all(items)
-      // Every team's backlog, since the items can show in another team too.
-      return Promise.all([...items, queryClient.invalidateQueries({ queryKey: ['backlog'] })])
+      // Every team's backlog, since the items can show in another team too, and this team's taskboards.
+      return Promise.all([...items, queryClient.invalidateQueries({ queryKey: ['backlog'] }), queryClient.invalidateQueries({ queryKey: boardsKey })])
     },
   })
 }

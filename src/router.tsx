@@ -3,6 +3,8 @@ import App from './App.tsx'
 import { loadSelectedTeam } from './lib/teams.ts'
 
 export type Page = 'home' | 'backlog' | 'taskboard' | 'plan' | 'sprints'
+// The taskboard page's tabs: the board, or the sprint's list.
+export type TaskboardView = 'board' | 'list'
 
 // Every page has its own address, with the team in it (D80). App renders every
 // page itself and reads the page from the matched route's staticData.
@@ -46,7 +48,13 @@ const backlogRoute = createRoute({
 const taskboardRoute = createRoute({
   getParentRoute: () => teamRoute,
   path: 'taskboard',
-  staticData: { page: 'taskboard' },
+  staticData: { page: 'taskboard', view: 'board' },
+})
+
+const taskboardListRoute = createRoute({
+  getParentRoute: () => teamRoute,
+  path: 'taskboard/list',
+  staticData: { page: 'taskboard', view: 'list' },
 })
 
 const planRoute = createRoute({
@@ -64,7 +72,7 @@ const sprintsRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   indexRoute,
   projectsRoute,
-  teamRoute.addChildren([teamIndexRoute, backlogRoute, taskboardRoute, planRoute, sprintsRoute]),
+  teamRoute.addChildren([teamIndexRoute, backlogRoute, taskboardRoute, taskboardListRoute, planRoute, sprintsRoute]),
 ])
 
 // An unknown address goes to /, rendered by App's Outlet.
@@ -79,5 +87,6 @@ declare module '@tanstack/react-router' {
   }
   interface StaticDataRouteOption {
     page?: Page
+    view?: TaskboardView
   }
 }

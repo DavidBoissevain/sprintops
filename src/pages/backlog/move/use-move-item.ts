@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { AzureDevOpsClient } from '../../../lib/azure-devops.ts'
 import { toasts } from '../../../lib/toasts.ts'
 import { MoveConflictError, moveItem, type Backlog, type MoveClient } from '../backlog-api.ts'
-import { applyMove, inverseMoves, type BacklogMove, type UndoMove } from './backlog-move.ts'
+import { applyMove, inverseMoves, levelsOf, type BacklogMove, type UndoMove } from './backlog-move.ts'
 import type { UndoStack } from '../undo/use-undo.ts'
 
 const mutationKey = ['move-item']
@@ -30,7 +30,7 @@ export function useMoveItem(client: MoveClient & Pick<AzureDevOpsClient, 'teamKe
       const before = queryClient.getQueryData<Backlog>(backlogKey)
       const moves = 'move' in request ? [request.move] : request.undo.map(({ move, treeParent }) => ({ ...move, toParent: treeParent }))
       queryClient.setQueryData<Backlog>(backlogKey, (backlog) => backlog && { ...backlog, tree: moves.reduce(applyMove, backlog.tree) })
-      return { inverse: 'move' in request && before ? inverseMoves(before.tree, request.move) : [] }
+      return { inverse: 'move' in request && before ? inverseMoves(before.tree, request.move, levelsOf(before.types)) : [] }
     },
     onSuccess: (_result, request, context) => {
       if ('move' in request) {

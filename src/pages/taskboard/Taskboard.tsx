@@ -12,17 +12,26 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { PersonAvatar, PersonName } from '../../components/person/Person.tsx'
 import { CurrentBadge } from '../../components/sprint/CurrentBadge.tsx'
 import type { AzureDevOpsClient, Iteration } from '../../lib/azure-devops.ts'
 import { firstNameFirst, formatSprintDates } from '../../lib/presentation.ts'
+import type { TaskboardView } from '../../router.tsx'
 import type { BacklogNode } from '../backlog/backlog-tree.ts'
-import { changesFor } from '../backlog/edit/bulk-edits.ts'
+import type { DeletedItem } from '../backlog/delete/delete-items.ts'
+import { changesFor, type ItemChange } from '../backlog/edit/bulk-edits.ts'
 import type { ItemEdit } from '../backlog/edit/item-edits.ts'
 import { ItemDialog } from '../backlog/item-dialog/ItemDialog.tsx'
 import { useIterations } from '../backlog/item-dialog/use-item-details.ts'
+import type { BacklogMove } from '../backlog/move/backlog-move.ts'
+import { BacklogColumnsMenu } from '../backlog/table/BacklogColumnsMenu.tsx'
+import type { ColumnSettings } from '../backlog/table/backlog-columns.ts'
+import type { SprintRef } from '../backlog/undo/undo.ts'
+import { listColumnStore } from './list/sprint-list.ts'
+import { SprintList } from './list/SprintList.tsx'
 import type { CardEditing } from './CardPickers.tsx'
 import { DoTasksDialog } from './DoTasksDialog.tsx'
 import { loadTaskboard, taskboardKey } from './taskboard-api.ts'
@@ -54,25 +63,42 @@ const datesOf = (sprint: Iteration) =>
 
 const currentBadge = <CurrentBadge />
 
+const views: [TaskboardView, string][] = [
+  ['board', 'Board'],
+  ['list', 'List'],
+]
+
 // The picker's items mount each time it opens; center the one this is put on in the
 // list. Defined once so React calls it only on mount, not on every render.
 const scrollToCenter = (element: HTMLElement | null) => element?.scrollIntoView({ block: 'center' })
 
-// A sprint's taskboard (option A of design/taskboard-options.html): the team's
-// columns, a row per backlog item, and "Make do tasks". A title opens the item
-// dialog; state, assignee, effort and remaining work change on the cards, and a card
-// drags to another column of its row, or above or below another card of it. Each
-// item row's first column has "New task", which types a task in place. The
-// sprint, person and folded rows last for the visit. A card's "…" menu edits its
-// title or deletes it (`onDeleteTask`, with Undo).
+// A sprint's taskboard, with two tabs that share the sprint, the person and the
+// folded rows, which last for the visit. Board (option A of
+// design/taskboard-options.html): the team's columns, a row per backlog item, and
+// "Make do tasks". A title opens the item dialog; state, assignee, effort and
+// remaining work change on the cards, and a card drags to another column of its row,
+// or above or below another card of it. Each item row's first column has "New task",
+// which types a task in place. A card's "…" menu edits its title or deletes it
+// (`onDeleteTask`, with Undo). List (`SprintList`): the items with their tasks as a
+// table, where a drag sets the order, with the backlog's right-click menu and Undo.
 export function Taskboard({
   client,
   backlogTree,
+  view,
+  onViewChange,
   onDeleteTask,
+  onListMove,
+  onListEdit,
+  onListDelete,
 }: {
   client: AzureDevOpsClient
   backlogTree: BacklogNode[]
+  view: TaskboardView
+  onViewChange: (view: TaskboardView) => void
   onDeleteTask: (task: BoardTask) => void
+  onListMove: (sprint: SprintRef, move: BacklogMove) => void
+  onListEdit: (changes: ItemChange[]) => void
+  onListDelete: (items: DeletedItem[]) => void
 }) {
   const iterations = useIterations(client)
   const [chosenId, setChosenId] = useState<string>()
@@ -112,10 +138,15 @@ export function Taskboard({
     picker.scrollTop += row.getBoundingClientRect().top - kept.top
   }, [showOlder])
   const [person, setPerson] = useState(everyone)
+  // The board's folded rows and the list's unfolded ones: the board opens with every row
+  // open, the list with every row folded, and a fold on one does not show on the other.
   const [closed, setClosed] = useState(() => new Set<string>())
+  const [listOpen, setListOpen] = useState(() => new Set<string>())
   const [making, setMaking] = useState(false)
   // A copy of the card, so the dialog stays open if a reload drops it from the board.
   const [openItem, setOpenItem] = useState<{ item: BoardItem; task: boolean }>()
+  // The list's columns are kept in this browser for all teams.
+  const [listSettings, setListSettings] = useState(listColumnStore.load)
 
   const board = useQuery({
     queryKey: taskboardKey(client, sprint?.id),
@@ -145,7 +176,12 @@ export function Taskboard({
       onDeleteTask(task)
     },
   }
-  const anyOpen = rows.some((row) => !closed.has(row.key))
+  const anyOpen = view === 'list' ? rows.some((row) => listOpen.has(row.key)) : rows.some((row) => !closed.has(row.key))
+
+  function toggleAll() {
+    if (view === 'list') setListOpen(anyOpen ? new Set() : new Set(rows.map((row) => row.key)))
+    else setClosed(anyOpen ? new Set([...closed, ...rows.map((row) => row.key)]) : new Set())
+  }
   const chosenPerson = people.people.find((who) => personKey(who) === person)
   const personLabel = person === everyone ? 'All' : person === '' ? 'Unassigned' : firstNameFirst(chosenPerson?.displayName ?? 'All')
 
@@ -153,6 +189,16 @@ export function Taskboard({
     setChosenId(id)
     setPerson(everyone)
     setOpenItem(undefined)
+  }
+
+  function changeListSettings(next: ColumnSettings) {
+    setListSettings(next)
+    listColumnStore.save(next)
+  }
+
+  function deleteFromList(items: DeletedItem[]) {
+    if (openItem && items.some(({ id }) => id === openItem.item.id)) setOpenItem(undefined)
+    onListDelete(items)
   }
 
   function toggle(key: string) {
@@ -175,6 +221,17 @@ export function Taskboard({
     <>
       <PageHeader
         title="Taskboard"
+        tabs={
+          <Tabs value={view} onValueChange={(value: TaskboardView) => onViewChange(value)}>
+            <TabsList variant="line" className="gap-5 px-0">
+              {views.map(([value, label]) => (
+                <TabsTrigger key={value} value={value} className="flex-none cursor-pointer px-0.5 after:bg-primary">
+                  {label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+        }
         toolbar={
           sprint && (
             <>
@@ -259,6 +316,14 @@ export function Taskboard({
                   </DropdownMenuRadioGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
+              {view === 'list' && board.data && (
+                <BacklogColumnsMenu
+                  columns={board.data.listColumns}
+                  settings={listSettings}
+                  defaults={listColumnStore.defaults}
+                  onChange={changeListSettings}
+                />
+              )}
             </>
           )
         }
@@ -266,11 +331,7 @@ export function Taskboard({
           board.data && (
             <>
               {rows.length > 0 && (
-                <Button
-                  variant="ghost"
-                  className="cursor-pointer"
-                  onClick={() => setClosed(anyOpen ? new Set([...closed, ...rows.map((row) => row.key)]) : new Set())}
-                >
+                <Button variant="ghost" className="cursor-pointer" onClick={toggleAll}>
                   {anyOpen ? 'Collapse all' : 'Expand all'}
                 </Button>
               )}
@@ -312,7 +373,25 @@ export function Taskboard({
             </TaskboardEmpty>
           )
         )}
-        {board.data && rows.length > 0 && (
+        {board.data && rows.length > 0 && view === 'list' && sprint && (
+          <SprintList
+            key={sprint.id}
+            board={board.data}
+            rows={rows}
+            unfolded={listOpen}
+            onUnfoldedChange={setListOpen}
+            settings={listSettings}
+            onSettingsChange={changeListSettings}
+            dragDisabled={person !== everyone}
+            scrollContainer={scrollArea}
+            client={client}
+            onMove={(move) => onListMove(sprint, move)}
+            onEdit={onListEdit}
+            onDelete={deleteFromList}
+            onOpen={(item) => setOpenItem({ item, task: isTask(board.data, item) })}
+          />
+        )}
+        {board.data && rows.length > 0 && view === 'board' && (
           <TaskboardBoard
             board={board.data}
             rows={rows}

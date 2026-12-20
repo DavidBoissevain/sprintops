@@ -15,7 +15,7 @@ type Tab = 'project' | 'teams'
 
 // The project's sprints, in two tabs (D77): "Project sprints" makes, edits and
 // deletes them; "Team sprints" ticks which team uses which. It always opens on the
-// first tab. The tabs sit in the page header's toolbar row (D79).
+// first tab. The tabs sit in the page header's tabs row, as on Taskboard (D79).
 export function Sprints({ client }: { client: AzureDevOpsClient }) {
   const today = todayOf()
   const data = useQuery({ queryKey: sprintsKey(client), queryFn: () => loadSprints(client) })
@@ -42,7 +42,7 @@ export function Sprints({ client }: { client: AzureDevOpsClient }) {
     <Tabs value={tab} onValueChange={(value: Tab) => setTab(value)} className="min-h-0 flex-1 gap-0">
       <PageHeader
         title="Sprints"
-        toolbar={
+        tabs={
           <TabsList variant="line" className="gap-5 px-0">
             {[
               ['project', 'Project sprints'],
