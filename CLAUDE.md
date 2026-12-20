@@ -34,7 +34,7 @@ There is no formatter. Never run Prettier. Match the existing style by hand (sin
 
 **Auth (D4, D5).** Every request gets its credentials from the `TokenProvider` interface in `src/lib/token-provider.ts`. Today the only implementation is `PatTokenProvider`, which stores a PAT in `localStorage`. Don't read the PAT anywhere else.
 
-**One API client.** `src/lib/azure-devops.ts` holds `createClient(tokens, connection)`, a small typed `fetch` client with every endpoint the app uses, and all the Azure DevOps response types. Rules from `TECHNICAL.md` it follows:
+**One API client.** `src/lib/azure-devops.ts` exports `createClient(tokens, connection)`, a small typed `fetch` client with every endpoint the app uses, and all the Azure DevOps response types. It builds the client from one file per area in `src/lib/azure-devops/`: `http.ts` (requests, errors, `retryOnReset`), `urls.ts` (checks a URL passes before it gets the PAT), and `projects`, `people`, `team-settings`, `work-items`, `taskboard`, `capacity`, `iteration-nodes` and `plans`, each with its endpoints and their types. Add a new endpoint to its area's file. Import from `azure-devops.ts`, never from the area files. Rules from `TECHNICAL.md` it follows:
 - Wrap reads in `retryOnReset` (this machine's connection to Azure DevOps sometimes resets). Never retry writes (D35). A failed write reloads to show what was saved.
 - Work item HTML is untrusted. Sanitize it with DOMPurify (`pages/backlog/item-dialog/rich-text.ts`). Load images through `client.attachment` as blob URLs, so the PAT is never sent to a URL that came from work item HTML.
 - `vite.config.ts` sets a strict CSP for the build only. A call to a new host needs that host in `connect-src`, or it works in `pnpm dev` and fails in the build.

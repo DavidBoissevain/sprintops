@@ -1,0 +1,98 @@
+import { apiVersion, AzureDevOpsError, commentsApiVersion, retryOnReset, type Api } from './http.ts'
+import { isAttachmentUrl } from './urls.ts'
+
+export const workItemEndpoints = ({ connection, urls: { organization, project, team }, send, request, get, post, write, patch }: Api) => ({
+  // The fields a work item type has in this project's process.
+  typeFields: (type: string) =>
+    get<{ value: WorkItemTypeField[] }>(`${project}/_apis/wit/workitemtypes/${encodeURIComponent(type)}/fields`),
+  // The states a work item type has in this project's process, in workflow order.
+  workItemTypeStates: (type: string) =>
+    get<{ value: WorkItemTypeState[] }>(`${project}/_apis/wit/workitemtypes/${encodeURIComponent(type)}/states`),
+  queryLinks: (query: string) => post<LinkQueryResult>(`${team}/_apis/wit/wiql`, { query }),
+  // A flat WIQL query over the project, for the ids it finds.
+  queryIds: (query: string) => post<{ workItems: { id: number }[] }>(`${project}/_apis/wit/wiql`, { query }),
+  workItems: (ids: number[], fields: string[]) =>
+    post<{ value: WorkItem[] }>(`${project}/_apis/wit/workitemsbatch`, { ids, fields }),
+  workItem: (id: number) => request<WorkItem>(`${project}/_apis/wit/workitems/${id}?$expand=relations&${apiVersion}`),
+  workItemUrl: (id: number) => `${organization}/_apis/wit/workItems/${id}`,
+  comments: (id: number) =>
+    request<{ comments: WorkItemComment[] }>(
+      `${project}/_apis/wit/workItems/${id}/comments?$top=200&order=asc&$expand=renderedText&${commentsApiVersion}`,
+    ),
+  attachment: async (url: string) => {
+    if (!isAttachmentUrl(url, connection.organization)) {
+      throw new AzureDevOpsError(403, 'Not an Azure DevOps attachment')
+    }
+    const response = await retryOnReset(() => send(url))
+    return response.blob()
+  },
+  createWorkItem: (type: string, operations: PatchOperation[]) =>
+    write<WorkItem>('POST', `${project}/_apis/wit/workitems/$${encodeURIComponent(type)}`, operations, 'application/json-patch+json'),
+  updateWorkItem: (id: number, operations: PatchOperation[]) =>
+    patch<WorkItem>(`${project}/_apis/wit/workitems/${id}`, operations, 'application/json-patch+json'),
+  // To the Recycle Bin, never permanently. Each id has its own result code.
+  deleteWorkItems: (ids: number[]) =>
+    post<{ results: WorkItemDeleteResult[] }>(`${project}/_apis/wit/workitemsdelete`, { ids, destroy: false, skipNotifications: false }),
+  restoreWorkItem: (id: number) =>
+    patch<WorkItemDeleteResult>(`${project}/_apis/wit/recyclebin/${id}`, { isDeleted: false }, 'application/json'),
+  reorder: (operation: ReorderOperation) =>
+    patch<{ value: { id: number; order: number }[] }>(`${team}/_apis/work/workitemsorder`, operation, 'application/json'),
+  // The same within a sprint, as Azure DevOps' sprint backlog does. Unlike the team
+  // reorder, it also moves closed items, which aren't on the team's backlog: the
+  // team reorder refuses those with TF400486 (`spike/sprint-done-reorder-probe.mjs`, 2026-12-20).
+  reorderInSprint: (iterationId: string, operation: ReorderOperation & { iterationPath: string }) =>
+    patch<{ value: { id: number; order: number }[] }>(
+      `${team}/_apis/work/iterations/${encodeURIComponent(iterationId)}/workitemsorder`,
+      operation,
+      'application/json',
+    ),
+})
+
+export interface WorkItemTypeField {
+  referenceName: string
+  name: string
+}
+
+export interface WorkItemTypeState {
+  name: string
+  color: string
+  category: string
+}
+
+export interface LinkQueryResult {
+  workItemRelations: { source: { id: number } | null; target: { id: number } }[]
+}
+
+export interface WorkItem {
+  id: number
+  rev: number
+  fields: Record<string, unknown>
+  relations?: { rel: string; url: string }[]
+}
+
+// `code` is the HTTP status for this one item, and `message` says why it failed.
+export interface WorkItemDeleteResult {
+  id: number
+  code: number
+  message?: string
+}
+
+export interface WorkItemComment {
+  id: number
+  renderedText: string
+  createdBy: { displayName: string; imageUrl?: string }
+  createdDate: string
+}
+
+export interface PatchOperation {
+  op: 'add' | 'remove' | 'test'
+  path: string
+  value?: unknown
+}
+
+export interface ReorderOperation {
+  ids: number[]
+  parentId: number
+  previousId: number
+  nextId: number
+}
