@@ -1,5 +1,6 @@
 import { connection as configured, type Connection } from '../config.ts'
 import type { TeamRef } from './teams.ts'
+import { followHostTheme } from './theme.ts'
 import { ExtensionTokenProvider, PatTokenProvider, type TokenProvider } from './token-provider.ts'
 
 // Where the app runs (D84). The extension build runs inside Azure DevOps, which
@@ -63,10 +64,13 @@ export async function startSession(): Promise<string> {
 
   const SDK = await import('azure-devops-extension-sdk')
   // applyTheme would add a <style> tag, which the CSP's style-src 'self' blocks.
+  // The app follows Azure DevOps' light or dark theme itself (D86).
   await Promise.race([
     SDK.init({ applyTheme: false }),
     new Promise((_resolve, reject) => setTimeout(() => reject(new Error('No answer from Azure DevOps')), handshakeTimeout)),
   ])
+
+  followHostTheme(SDK.getPageContext()?.globalization?.theme)
 
   const web = SDK.getWebContext()
   const team = SDK.getTeamContext()

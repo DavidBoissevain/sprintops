@@ -17,8 +17,8 @@ interface SiteHeaderProps {
 
 // Follows the header in shadcn's sidebar-16 block, which sits above the sidebar.
 // The team is chosen at the top of the sidebar (D46). The logo links to the home page (D80).
-// At the right: full screen inside Azure DevOps (D85), the theme, and outside
-// Azure DevOps the signed-in user with Sign out (D73, D85).
+// At the right: inside Azure DevOps full screen (D85), outside it the theme (D86)
+// and the signed-in user with Sign out (D73, D85).
 export function SiteHeader({ client, home, onSignOut }: SiteHeaderProps) {
   return (
     <header className="flex h-(--header-height) w-full shrink-0 items-center gap-2 px-4">
