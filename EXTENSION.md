@@ -79,6 +79,6 @@ A new project behaves differently from one that's been used for years. SprintWor
 
 ## Not in it yet
 
-- Settings in the Extension Data Service. The scope is already in, so this needs no new approval.
+- Settings in the Extension Data Service. This needs the `vso.extension.data_write` scope, which was taken out because nothing used it, so every organization's administrator would approve the scopes again.
 - Full-screen mode.
 - A dev extension that loads `pnpm dev` from localhost inside Azure DevOps.

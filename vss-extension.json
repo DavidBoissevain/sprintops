@@ -9,7 +9,7 @@
   "categories": ["Azure Boards"],
   "targets": [{ "id": "Microsoft.VisualStudio.Services" }],
   "icons": { "default": "images/extension-icon.png" },
-  "scopes": ["vso.work_write", "vso.project", "vso.analytics", "vso.graph", "vso.extension.data_write"],
+  "scopes": ["vso.work_write", "vso.project", "vso.analytics", "vso.graph"],
   "contributions": [
     {
       "id": "sprintworks-hub",
