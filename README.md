@@ -1,0 +1,132 @@
+<p align="center">
+  <img src="public/favicon.svg" width="72" height="72" alt="">
+</p>
+
+<h1 align="center">SprintWorks for DevOps</h1>
+
+<p align="center">
+  A faster, friendlier UI for the parts of Azure Boards you use every day.
+</p>
+
+<p align="center">
+  <a href="https://github.com/DavidBoissevain/sprintops/actions/workflows/ci.yml"><img src="https://github.com/DavidBoissevain/sprintops/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-FSL--1.1--MIT-blue" alt="License: FSL-1.1-MIT"></a>
+</p>
+
+---
+
+SprintWorks is a thin client over Azure DevOps. It talks straight to the Azure DevOps REST API from your browser, and Azure DevOps stays the only source of truth: there is no server, no database and no copy of your data anywhere else.
+
+It runs in two ways:
+
+- **Inside Azure DevOps**, as a private extension under **Boards → SprintWorks**. Azure DevOps signs you in.
+- **On its own**, in a browser tab, signed in with a personal access token.
+
+## What's in it
+
+### Backlog
+Epics, Features and backlog items in one tree.
+- Drag rows to reorder them or move them to another parent.
+- Select several rows and right-click to change their state, assignee, effort or sprint at once.
+- A filter bar like the one in Azure DevOps, and columns you can pick, order and resize.
+- Add a child item in place, and delete items to the Azure DevOps recycle bin.
+- **Ctrl+Z** undoes edits, moves, sprint moves and deletes.
+
+### Item dialog
+Edit a work item without leaving the page: title and fields inline, a rich-text description with images, and the discussion.
+
+### Taskboard
+A sprint in four tabs:
+- **Board:** the team's columns with a row per backlog item. Drag cards between columns, change state, assignee and remaining work on the card, type a new task in place, or make a "do" task for every item at once.
+- **List:** the sprint's items with their tasks under them. Drag to set the order.
+- **Capacity:** a row per person and a column per working day. Click or drag to mark days off, for one person or the whole team.
+- **Burndown:** the sprint's remaining work over time, from Azure DevOps Analytics.
+
+### Delivery plan
+Epics and Features as bars across the team's sprints.
+- Drag a bar to move or resize it, snapping to whole sprints or to days.
+- Give each bar a share of the team's time per sprint, and add milestones.
+- Drag Features from the tray onto the plan to give them dates, or back to clear them.
+
+The plan writes only Start and Target dates to Azure DevOps. Rows, colours and percentages are kept in your browser.
+
+### Sprints
+- Create several sprints back to back, with a preview first.
+- Rename, re-date and delete them.
+- Tick which team uses which sprint.
+
+And around it: a project overview, a team switcher, light and dark themes, and an address for every page so you can bookmark it or open it in a new tab.
+
+## Security in short
+
+- No backend. The browser talks only to `dev.azure.com`, `analytics.dev.azure.com` and `vssps.dev.azure.com`, enforced by a strict Content Security Policy.
+- No telemetry, no third-party scripts, nothing loaded from a CDN.
+- It acts as the signed-in user and can't do anything they can't already do.
+- Work item HTML is sanitized with DOMPurify, and images load through the API, never from arbitrary URLs.
+- Releases are built by GitHub Actions from a tag, with a SHA-256 and a signed attestation.
+
+[SECURITY.md](SECURITY.md) covers the scopes, the network rules and how to report a vulnerability. It's written for the administrators who decide whether to install the extension.
+
+## Using it
+
+### As an Azure DevOps extension
+The extension is private. It shows up only in organizations it has been shared with, and a Project Collection Administrator has to install it. Once installed, open **Boards → SprintWorks** in any project. [EXTENSION.md](EXTENSION.md) explains how it's released, shared and installed, and how to try it in a test organization of your own.
+
+Because the code is public, you can also build the extension yourself and publish it under your own publisher. Then nobody outside your organization can change what runs.
+
+### Standalone
+Run it locally (see below) and enter a personal access token when asked. Create the token for your organization only, with a short expiry and these scopes:
+
+- Work Items: Read & write
+- Analytics: Read
+- Project and Team: Read
+
+The token is stored in your browser's local storage.
+
+## Development
+
+You need Node.js 26 and pnpm (the version is pinned in `packageManager` in [package.json](package.json)).
+
+```sh
+git clone https://github.com/DavidBoissevain/sprintops.git
+cd sprintops
+cp src/config.example.ts src/config.ts   # then fill in your organization, project and team
+pnpm install
+pnpm dev                                 # http://localhost:5173
+```
+
+`src/config.ts` is git-ignored because it names your organization. Its project and team are only where the app starts: the switcher in the sidebar picks another.
+
+| Command | What it does |
+|---|---|
+| `pnpm dev` | Dev server on http://localhost:5173 |
+| `pnpm build` | Typecheck, then a production build with the strict CSP |
+| `pnpm preview` | Serve the production build |
+| `pnpm build:extension` | The Azure DevOps extension build, into `dist-extension/` |
+| `pnpm package:extension` | That build plus a local `.vsix` in `release/`, for trying out |
+| `pnpm test` | All tests (Vitest). `pnpm test <path>` runs the matching files |
+| `pnpm lint` | oxlint |
+
+There is no formatter: match the existing style (single quotes, no semicolons) and check with `pnpm exec tsc -b` and `pnpm lint`. Tests never call Azure DevOps.
+
+Installs are deliberately strict. pnpm refuses package versions less than 7 days old, and dependencies can't run install scripts unless they are listed in `pnpm-workspace.yaml`. If an install fails on a fresh release, wait or pick an older version; [SECURITY.md](SECURITY.md#dependencies) explains why.
+
+### Built with
+React, TypeScript, Vite, TanStack Query and Router, Tailwind CSS with shadcn/ui on Base UI, Pragmatic drag and drop, Tiptap, Recharts and DOMPurify.
+
+### How the code is laid out
+
+| Path | What |
+|---|---|
+| `src/lib/azure-devops.ts` | The one typed API client, built from one file per area in `src/lib/azure-devops/` |
+| `src/lib/token-provider.ts` | Where every request gets its credentials: a PAT standalone, the SDK's token in the extension |
+| `src/lib/host.ts` | Start-up, including the handshake with Azure DevOps in the extension |
+| `src/pages/<page>/` | Each page, split into `*-api.ts` (calls), `*-logic.ts` (pure functions, most of the tests), `use-*.ts` (query hooks) and components |
+| `src/components/` | Shared components; `ui/` is generated by shadcn |
+| `src/tests/` | Tests, mirroring `src/` |
+
+[CLAUDE.md](CLAUDE.md) goes deeper into the architecture and the rules the code follows. Comments in the code cite design decisions as `D1`, `D2` and so on, from design notes that aren't in this repository.
+
+## License
+
+[FSL-1.1-MIT](LICENSE.md). You can use, change and redistribute the code for any purpose except offering a competing product. Each version becomes MIT two years after its release.
