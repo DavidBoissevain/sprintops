@@ -8,7 +8,9 @@ SprintWorks for DevOps (working name SprintOps) is a browser-only client over Az
 - `TECHNICAL.md`: decisions (`D1`, `D2`, …), verified Azure DevOps behaviour, the API map, the environment and the items that are safe to write to. Comments in the code cite these decision IDs.
 - `EXTENSION.md`: how the Azure DevOps extension is released, shared and tested, and the Marketplace rules it follows. Read it before changing `vss-extension.json`, especially its scopes.
 
-`TECHNICAL.md`, `spike/` and `src/config.ts` are git-ignored because they name the organization, and the GitHub repo is public. Never copy organization, project, team or work item details from them into tracked files. That includes this file, commit messages and tests.
+`TECHNICAL.md`, `spike/`, `src/config.ts` and `design/` are git-ignored because they name the organization or show its work, and the GitHub repo is public. Never copy organization, project, team or work item details (names, IDs, titles, sprint names) from them into tracked files. That includes this file, code comments, commit messages and tests: use made-up names such as `Fabrikam`.
+
+The code is under FSL-1.1-MIT (`LICENSE.md`).
 
 ## Commands
 
@@ -61,5 +63,5 @@ The backlog is the oldest page. Other pages reuse its helpers: `backlog-api.ts`,
 ## Working rules
 
 - Live writes to Azure DevOps (probes, spikes, manual checks) may only touch the test items listed under Environment in `TECHNICAL.md`. For UI or write changes, give David a short script to try on those items rather than driving the browser headless. Ask before running any Playwright or headless-browser check.
-- `design/` holds standalone HTML mockups for comparing options. Make new mockups there, not as hosted artifacts.
+- `design/` holds standalone HTML mockups for comparing options. It's local only (git-ignored). Make new mockups there, not as hosted artifacts.
 - Product docs hold only what David decided. Put unknowns under open questions, and don't invent requirements.

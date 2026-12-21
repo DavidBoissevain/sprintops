@@ -18,6 +18,7 @@ release
 TECHNICAL.md
 spike/
 src/config.ts
+design/
 
 # Editor directories and files
 .vscode/*
