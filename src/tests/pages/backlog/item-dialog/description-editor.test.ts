@@ -33,7 +33,7 @@ describe('the description editor', () => {
     const url = 'https://dev.azure.com/org/project/_apis/wit/attachments/1?fileName=a.png'
     const html = roundTrip(`<p>Plan</p><img src="${url}" alt="Plan">`)
 
-    expect(html).toContain(`src="${url.replace('&', '&amp;')}"`)
+    expect(html).toContain(`src="${url.replaceAll('&', '&amp;')}"`)
     expect(html).not.toMatch(/data-src|blob:/)
   })
 
