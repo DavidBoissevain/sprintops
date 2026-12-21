@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest'
-import { currentTheme, followHostTheme, themeFromName, themeFromVariables } from '../../lib/theme.ts'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { applyTheme, currentTheme, followHostTheme, subscribeTheme, themeFromName, themeFromVariables } from '../../lib/theme.ts'
 
 describe('themeFromName', () => {
   it.each([
@@ -52,5 +52,18 @@ describe('followHostTheme', () => {
 
     window.dispatchEvent(new CustomEvent('themeChanged', { detail: {} }))
     expect(currentTheme()).toBe('light')
+  })
+})
+
+describe('subscribeTheme', () => {
+  it('tells the button when the theme changes, until it unsubscribes', () => {
+    const listener = vi.fn()
+    const unsubscribe = subscribeTheme(listener)
+    applyTheme('dark')
+    expect(listener).toHaveBeenCalledTimes(1)
+
+    unsubscribe()
+    applyTheme('light')
+    expect(listener).toHaveBeenCalledTimes(1)
   })
 })

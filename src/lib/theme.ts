@@ -6,7 +6,17 @@ const storageKey = 'sprintops.theme'
 export const currentTheme = (): Theme =>
   document.documentElement.classList.contains('dark') ? 'dark' : 'light'
 
-// Also saved inside Azure DevOps, so the next start paints Azure DevOps' last theme.
+const listeners = new Set<() => void>()
+
+// For useSyncExternalStore: the theme can change from Azure DevOps as well as from the button.
+export function subscribeTheme(listener: () => void) {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+// Also saved inside Azure DevOps, so the next start paints the last theme.
 export function applyTheme(theme: Theme) {
   document.documentElement.classList.toggle('dark', theme === 'dark')
   try {
@@ -14,11 +24,12 @@ export function applyTheme(theme: Theme) {
   } catch {
     // Storage is unavailable, so the choice lasts until the page reloads.
   }
+  for (const listener of listeners) listener()
 }
 
-// Inside Azure DevOps the app follows Azure DevOps' theme (D86). The page context
-// names it at the start, and Azure DevOps sends a themeChanged event with the new
-// theme's CSS variables when it changes.
+// Inside Azure DevOps the app takes Azure DevOps' theme (D86): at the start, from
+// the page context's theme name, and when it changes there, from the themeChanged
+// event's CSS variables. In between, the theme button switches the app only.
 export function followHostTheme(themeName: string | undefined) {
   const theme = themeFromName(themeName)
   if (theme) applyTheme(theme)
