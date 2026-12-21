@@ -28,7 +28,7 @@ jobs:
       # No dependency cache: a release builds from the lockfile alone.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: 26 # the same major as @types/node
 
       - name: Check the tag matches the version in vss-extension.json
         run: |
