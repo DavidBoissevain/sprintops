@@ -26,8 +26,7 @@ The token is kept in memory only, is fetched again from the SDK for each request
 | `vso.project` | List the projects and teams you can open. |
 | `vso.analytics` | The sprint burndown, read from Analytics. |
 | `vso.graph` | People's names and photos. |
-
-SprintWorks asks only for scopes it uses.
+| `vso.extension.data_write` | Not used yet. It's for a planned delivery plan that the team shares, kept in Azure DevOps rather than in each person's browser. It's requested ahead of that feature, because every change of scopes needs an administrator to approve it again. It only allows reading and writing SprintWorks' own storage in Azure DevOps, not your work items or anything else. |
 
 ## Network
 
