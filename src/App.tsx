@@ -1,4 +1,4 @@
-import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Outlet, useMatches, useNavigate, useParams } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
@@ -33,10 +33,7 @@ import { SignIn } from './pages/sign-in/SignIn.tsx'
 import { loadHome } from './pages/home/home-api.ts'
 import { Home } from './pages/home/Home.tsx'
 import { Plan } from './pages/plan/Plan.tsx'
-import { sprintsKey } from './pages/sprints/sprints-api.ts'
 import { Sprints } from './pages/sprints/Sprints.tsx'
-import { capacityKey } from './pages/taskboard/capacity/capacity-api.ts'
-import { taskboardKey } from './pages/taskboard/taskboard-api.ts'
 import { useMoveSprintItem } from './pages/taskboard/list/use-move-sprint-item.ts'
 import { Taskboard } from './pages/taskboard/Taskboard.tsx'
 import type { Page, TaskboardView } from './router.tsx'
@@ -87,9 +84,6 @@ export default function App() {
   const scrollContainer = useRef<HTMLDivElement>(null)
   const client = useMemo(() => createClient(tokens, { organization: connection.organization, ...team }), [tokens, connection.organization, team])
   const teamKey = `${team.project}/${team.team}`
-  const sprintsFetching = useIsFetching({ queryKey: sprintsKey(client) })
-  const taskboardFetching = useIsFetching({ queryKey: taskboardKey(client) })
-  const capacityFetching = useIsFetching({ queryKey: capacityKey(client) })
   // Ctrl+Z undoes deletes, right-click edits and moves, for this team and visit (D62).
   const undo = useUndo(runUndo)
   const moveItem = useMoveItem(client, undo)
@@ -167,31 +161,6 @@ export default function App() {
 
   const rejected = backlog.error instanceof AzureDevOpsError && backlog.error.status === 401
 
-  const refresh = {
-    home: { label: 'Refresh projects', fetching: home.isFetching, run: () => home.refetch() },
-    backlog: { label: 'Refresh backlog', fetching: backlog.isFetching, run: () => backlog.refetch() },
-    plan: {
-      label: 'Refresh plan',
-      fetching: backlog.isFetching || iterations.isFetching,
-      run: () => Promise.all([backlog.refetch(), iterations.refetch(), queryClient.invalidateQueries({ queryKey: ['plan-milestones'] })]),
-    },
-    taskboard: {
-      label: 'Refresh taskboard',
-      fetching: iterations.isFetching || taskboardFetching > 0 || capacityFetching > 0,
-      run: () =>
-        Promise.all([
-          iterations.refetch(),
-          queryClient.invalidateQueries({ queryKey: taskboardKey(client) }),
-          queryClient.invalidateQueries({ queryKey: capacityKey(client) }),
-        ]),
-    },
-    sprints: {
-      label: 'Refresh sprints',
-      fetching: iterations.isFetching || sprintsFetching > 0,
-      run: () => Promise.all([iterations.refetch(), queryClient.invalidateQueries({ queryKey: sprintsKey(client) })]),
-    },
-  }[page]
-
   function signIn(token: string) {
     pat?.save(token)
     setSignedIn(true)
@@ -251,9 +220,6 @@ export default function App() {
         <SiteHeader
           client={client}
           home={page === 'home'}
-          refreshLabel={refresh.label}
-          refreshing={refresh.fetching}
-          onRefresh={() => void refresh.run()}
           onSignOut={pat ? signOut : undefined}
         />
         {page === 'home' ? (

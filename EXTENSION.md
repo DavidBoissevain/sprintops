@@ -13,6 +13,7 @@ The decision and its background are D84 in `TECHNICAL.md`, which is local only. 
 |---|---|
 | `vss-extension.json` | The manifest: publisher `sprintworks`, extension ID `boards`, the hub under Boards, the scopes and the version |
 | `images/extension-icon.png` | The Marketplace icon, made from `public/favicon.svg` |
+| `images/hub-icon-light.png`, `images/hub-icon-dark.png` | The icon next to SprintWorks in the Boards menu: the logo in black, and in white for the dark theme, 32×32 |
 | `src/lib/host.ts` | Start-up inside Azure DevOps: SDK handshake, organization, project and team, hash sync |
 | `src/lib/token-provider.ts` | `ExtensionTokenProvider`, which sends the token the SDK gives |
 | `dist-extension/`, `release/` | Build output and `.vsix` files, both git-ignored |

@@ -14,6 +14,13 @@ export interface HostNavigation {
   replaceHash(hash: string): void
 }
 
+// The part of Azure DevOps' host page layout service the app uses: full screen,
+// which hides Azure DevOps' own top bar and left navigation (D85).
+export interface HostPageLayout {
+  getFullScreenMode(): Promise<boolean>
+  setFullScreenMode(fullScreenMode: boolean): void
+}
+
 export interface Session {
   connection: Connection
   tokens: TokenProvider
@@ -21,10 +28,13 @@ export interface Session {
   pat?: PatTokenProvider
   // Only inside Azure DevOps.
   navigation?: HostNavigation
+  // Only inside Azure DevOps. Asked for on first use, so opening never waits on it.
+  pageLayout?: () => Promise<HostPageLayout>
 }
 
 const handshakeTimeout = 15_000
 const hostNavigationService = 'ms.vss-features.host-navigation-service'
+const hostPageLayoutService = 'ms.vss-features.host-page-layout-service'
 
 let session: Session | undefined
 
@@ -65,6 +75,7 @@ export async function startSession(): Promise<string> {
     connection: { organization: SDK.getHost().name, project: web.project.name, team: team?.name ?? '' },
     tokens: new ExtensionTokenProvider(() => SDK.getAccessToken()),
     navigation,
+    pageLayout: () => SDK.getService<HostPageLayout>(hostPageLayoutService),
   }
   return cleanHash(await navigation.getHash())
 }

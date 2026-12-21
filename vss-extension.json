@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "boards",
   "publisher": "sprintworks",
-  "version": "0.1.6",
+  "version": "0.1.11",
   "name": "SprintWorks",
   "description": "Backlog, taskboard, capacity, sprints and delivery plan for Azure Boards.",
   "public": false,
@@ -18,12 +18,16 @@
       "targets": ["ms.vss-work-web.work-hub-group"],
       "properties": {
         "name": "SprintWorks",
-        "uri": "dist-extension/index.html"
+        "uri": "dist-extension/index.html",
+        "order": 45,
+        "icon": { "light": "images/hub-icon-light.png", "dark": "images/hub-icon-dark.png" }
       }
     }
   ],
   "files": [
     { "path": "dist-extension", "addressable": true },
-    { "path": "images/extension-icon.png", "addressable": true }
+    { "path": "images/extension-icon.png", "addressable": true },
+    { "path": "images/hub-icon-light.png", "addressable": true },
+    { "path": "images/hub-icon-dark.png", "addressable": true }
   ]
 }
