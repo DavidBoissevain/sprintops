@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "boards",
   "publisher": "sprintworks",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "name": "SprintWorks",
   "description": "Backlog, taskboard, capacity, sprints and delivery plan for Azure Boards.",
   "public": false,
