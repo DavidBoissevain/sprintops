@@ -50,10 +50,9 @@ function toBoardItem(workItem: WorkItem, orderField: string, effortField: string
 // and each task's column as Azure DevOps keeps it. The list draws from the same data,
 // so its column fields come along.
 export async function loadTaskboard(client: TaskboardClient, iterationId: string): Promise<Board> {
-  const [configuration, { columns }, positions, { workItemRelations }] = await Promise.all([
+  const [configuration, { columns, customized, positions }, { workItemRelations }] = await Promise.all([
     retryOnReset(() => client.backlogConfiguration()),
-    retryOnReset(() => client.taskboardColumns()),
-    retryOnReset(() => client.taskboardWorkItems(iterationId)),
+    loadColumns(client, iterationId),
     retryOnReset(() => client.iterationWorkItems(iterationId)),
   ])
   const itemTypes = configuration.requirementBacklog.workItemTypes.map((type) => type.name)
@@ -84,10 +83,22 @@ export async function loadTaskboard(client: TaskboardClient, iterationId: string
       .map((task) => ({ ...task, column: columnOf(task, sorted, placed) })),
     taskType,
     effortField,
+    customized,
     itemTypes,
     taskTypes,
     listColumns,
   }
+}
+
+// The columns, and the column each task is in. A team that never customized its
+// taskboard has one column per state, and Azure DevOps then refuses the positions
+// with TaskboardColumnNotCustomizedException (a new project, 2026-12-21), so the
+// state alone places each task.
+async function loadColumns(client: TaskboardClient, iterationId: string) {
+  const { columns, isCustomized } = await retryOnReset(() => client.taskboardColumns())
+  const customized = isCustomized !== false
+  const positions = customized ? await retryOnReset(() => client.taskboardWorkItems(iterationId)) : { value: [] }
+  return { columns, customized, positions }
 }
 
 export type DoTaskClient = Pick<AzureDevOpsClient, 'createWorkItem' | 'workItemUrl'>

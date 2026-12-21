@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:extension": "tsc -b && vite build --mode extension",
+    "package:extension": "pnpm build:extension && pnpm dlx tfx-cli extension create --manifest-globs vss-extension.json --output-path release/ --rev-version --no-prompt",
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run"
@@ -24,6 +26,7 @@
     "@tiptap/pm": "^3.35.1",
     "@tiptap/react": "^3.35.1",
     "@tiptap/starter-kit": "^3.35.1",
+    "azure-devops-extension-sdk": "^5",
     "class-variance-authority": "^0.7.1",
     "cmdk": "^1.1.1",
     "cn": "^0.5.1",

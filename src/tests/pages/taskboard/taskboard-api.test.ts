@@ -74,6 +74,28 @@ describe('loadTaskboard', () => {
     expect(board.taskType).toBe('Task')
     expect(board.effortField).toBe('Microsoft.VSTS.Scheduling.Effort')
     expect(client.taskboardWorkItems).toHaveBeenCalledWith('sprint-10')
+    expect(board.customized).toBe(true)
+  })
+
+  it('places tasks by state alone on a taskboard that was never customized, without asking for positions', async () => {
+    const client = fakeClient()
+    vi.mocked(client.taskboardColumns).mockResolvedValue({
+      isCustomized: false,
+      isValid: true,
+      columns: [
+        { id: 'todo', name: 'To Do', order: 0, mappings: [{ workItemType: 'Task', state: 'To Do' }] },
+        { id: 'doing', name: 'In Progress', order: 1, mappings: [{ workItemType: 'Task', state: 'In Progress' }] },
+      ],
+    })
+
+    const board = await loadTaskboard(client, 'sprint-10')
+
+    expect(client.taskboardWorkItems).not.toHaveBeenCalled()
+    expect(board.customized).toBe(false)
+    expect(board.tasks.map((task) => [task.id, task.column])).toEqual([
+      [11, 'doing'],
+      [12, 'todo'],
+    ])
   })
 
   it('only asks for fields the types have', async () => {

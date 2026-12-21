@@ -364,8 +364,18 @@ describe('creating items', () => {
     const team = { defaultValue: 'Project\\Team', values: [] }
     const root = { name: 'Project', path: '' }
 
-    expect(createDefaults(team, { backlogIteration: root, defaultIteration: { name: 'Sprint 1', path: 'Project\\Sprint 1' } })).toEqual(defaults)
-    expect(createDefaults(team, { backlogIteration: root, defaultIteration: null }).iteration).toBe('Project')
+    expect(createDefaults(team, { backlogIteration: root, defaultIteration: { name: 'Sprint 1', path: 'Project\\Sprint 1' } }, 'Project')).toEqual(defaults)
+    expect(createDefaults(team, { backlogIteration: root, defaultIteration: null }, 'Project').iteration).toBe('Project')
+  })
+
+  it('puts the project in front of a default iteration that comes relative to the root, as @currentIteration gives it', () => {
+    const team = { defaultValue: 'Project\\Team', values: [] }
+    const root = { name: 'Project', path: '' }
+    const current = { name: 'Sprint 1', path: '\\Sprint 1' }
+    const nested = { name: 'Sprint 3', path: '\\Release 2\\Sprint 3' }
+
+    expect(createDefaults(team, { backlogIteration: root, defaultIteration: current }, 'Project').iteration).toBe('Project\\Sprint 1')
+    expect(createDefaults(team, { backlogIteration: root, defaultIteration: nested }, 'Project').iteration).toBe('Project\\Release 2\\Sprint 3')
   })
 
   it('links a new child to its parent', () => {

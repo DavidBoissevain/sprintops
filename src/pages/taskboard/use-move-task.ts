@@ -39,7 +39,7 @@ export function useMoveTask(
       if (column.id !== task.column) {
         const [change] = changesFor([asNode(task, board.effortField)], stateField, () => stateForColumn(task, column))
         if (change) await client.updateWorkItem(task.id, bulkPatch(change))
-        await client.moveToTaskboardColumn(iterationId, task.id, column.name)
+        if (board.customized) await client.moveToTaskboardColumn(iterationId, task.id, column.name)
       }
       if (place) await client.reorder({ ids: [task.id], parentId: task.parent ?? 0, ...place })
     },

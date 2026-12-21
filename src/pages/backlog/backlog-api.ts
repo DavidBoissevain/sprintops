@@ -70,10 +70,13 @@ export interface CreateDefaults {
   iteration: string
 }
 
-export function createDefaults(team: TeamFieldValues, settings: TeamSettings): CreateDefaults {
+export function createDefaults(team: TeamFieldValues, settings: TeamSettings, project: string): CreateDefaults {
   const iteration = settings.defaultIteration ?? settings.backlogIteration
-  // The root iteration comes with an empty path.
-  return { area: team.defaultValue, iteration: iteration.path || iteration.name }
+  // The root iteration comes with an empty path. A default iteration set by the
+  // @currentIteration macro comes relative to the root, as `\Sprint 1`, which
+  // Azure DevOps refuses on a work item; the root is named after the project.
+  const path = iteration.path || iteration.name
+  return { area: team.defaultValue, iteration: path.startsWith('\\') ? `${project}${path}` : path }
 }
 
 export function backlogQuery(types: string[], areas: TeamFieldValue[]) {
@@ -152,7 +155,7 @@ export async function loadBacklog(client: AzureDevOpsClient) {
     portfolioTypes: portfolioTypes(configuration),
     childTypes: childTypes(configuration),
     topType: topType(configuration),
-    createDefaults: createDefaults(team, settings),
+    createDefaults: createDefaults(team, settings, client.teamKey[0]),
     orderField,
     effortField,
     columns,

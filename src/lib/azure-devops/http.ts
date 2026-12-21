@@ -1,5 +1,6 @@
 import type { Connection } from '../../config.ts'
 import type { TokenProvider } from '../token-provider.ts'
+import { isOrganizationUrl } from './urls.ts'
 
 export const apiVersion = 'api-version=7.1'
 export const commentsApiVersion = 'api-version=7.1-preview.4'
@@ -50,6 +51,9 @@ export function createApi(tokens: TokenProvider, connection: Connection) {
   const team = teamUrl(connection.team)
 
   async function send(url: string, init: RequestInit = {}) {
+    if (!isOrganizationUrl(url, connection.organization)) {
+      throw new AzureDevOpsError(403, 'Not an Azure DevOps address in this organization')
+    }
     const authorization = await tokens.getAuthorization()
     if (!authorization) throw new AzureDevOpsError(401, 'No personal access token')
 

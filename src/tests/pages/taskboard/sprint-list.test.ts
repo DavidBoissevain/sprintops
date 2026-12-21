@@ -37,6 +37,7 @@ const board: Board = {
   items: [item(1, { parent: 100, effort: 8 }), item(2, { type: 'Bug', parent: 200 }), item(3, { parent: 100 })],
   tasks: [task(11, 1, { assignedTo: lotte, remaining: 3 }), task(12, 1), task(21, 2, { assignedTo: lotte }), task(91, 999), task(92, undefined)],
   taskType: 'Task',
+  customized: true,
   effortField: 'Microsoft.VSTS.Scheduling.Effort',
   itemTypes: ['Product Backlog Item', 'Bug'],
   taskTypes: ['Task'],

@@ -7,12 +7,11 @@ import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { AppSidebar } from './components/layout/AppSidebar.tsx'
 import { SiteHeader } from './components/layout/SiteHeader.tsx'
 import { AvatarLoaderContext } from './components/person/use-avatar.ts'
-import { connection } from './config.ts'
 import { AzureDevOpsError, createClient, type Iteration } from './lib/azure-devops.ts'
 import { loadSidebarOpen, loadSidebarWidth, saveSidebarOpen, saveSidebarWidth } from './lib/sidebar-width.ts'
 import { loadSelectedTeam, saveLastTeam, saveSelectedTeam, type TeamRef } from './lib/teams.ts'
-import { PatTokenProvider } from './lib/token-provider.ts'
-import { lastSiblingId, loadBacklog } from './pages/backlog/backlog-api.ts'
+import { getSession } from './lib/host.ts'
+import { lastSiblingId, loadBacklog, reasonOf } from './pages/backlog/backlog-api.ts'
 import { NewItemDialog, type NewItemDraft } from './pages/backlog/create/NewItemDialog.tsx'
 import { useCreateItem } from './pages/backlog/create/use-create-item.ts'
 import { loadColumnSettings, saveColumnSettings, type ColumnSettings } from './pages/backlog/table/backlog-columns.ts'
@@ -42,7 +41,6 @@ import { useMoveSprintItem } from './pages/taskboard/list/use-move-sprint-item.t
 import { Taskboard } from './pages/taskboard/Taskboard.tsx'
 import type { Page, TaskboardView } from './router.tsx'
 
-const tokens = new PatTokenProvider()
 const noIterations: Iteration[] = []
 const noTree: BacklogNode[] = []
 const homeStaleTime = 60 * 60 * 1000
@@ -64,7 +62,9 @@ const pagePaths = {
 export default function App() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
-  const [signedIn, setSignedIn] = useState(() => tokens.hasToken())
+  // Outside Azure DevOps you sign in with a PAT; inside it, Azure DevOps signs you in (D84).
+  const { tokens, pat, connection } = getSession()
+  const [signedIn, setSignedIn] = useState(() => !pat || pat.hasToken())
   const [sidebarWidth, setSidebarWidth] = useState(loadSidebarWidth)
   const [sidebarOpen, setSidebarOpen] = useState(loadSidebarOpen)
   const matchedPage = useMatches({ select: (matches) => matches.at(-1)?.staticData.page })
@@ -85,7 +85,7 @@ export default function App() {
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [columnSettings, setColumnSettings] = useState(loadColumnSettings)
   const scrollContainer = useRef<HTMLDivElement>(null)
-  const client = useMemo(() => createClient(tokens, { organization: connection.organization, ...team }), [team])
+  const client = useMemo(() => createClient(tokens, { organization: connection.organization, ...team }), [tokens, connection.organization, team])
   const teamKey = `${team.project}/${team.team}`
   const sprintsFetching = useIsFetching({ queryKey: sprintsKey(client) })
   const taskboardFetching = useIsFetching({ queryKey: taskboardKey(client) })
@@ -192,8 +192,8 @@ export default function App() {
     },
   }[page]
 
-  function signIn(pat: string) {
-    tokens.save(pat)
+  function signIn(token: string) {
+    pat?.save(token)
     setSignedIn(true)
     void queryClient.resetQueries({ queryKey: ['backlog'] })
   }
@@ -237,6 +237,7 @@ export default function App() {
   }
 
   if (!matchedPage) return <Outlet />
+  if (!pat && rejected) return <AccessRefused />
   if (!signedIn || rejected) return <SignIn expired={rejected} onSubmit={signIn} />
 
   return (
@@ -253,7 +254,7 @@ export default function App() {
           refreshLabel={refresh.label}
           refreshing={refresh.fetching}
           onRefresh={() => void refresh.run()}
-          onSignOut={signOut}
+          onSignOut={pat ? signOut : undefined}
         />
         {page === 'home' ? (
           <main className="min-h-0 flex-1 overflow-auto border-t bg-background md:mx-4 md:mb-2 md:rounded-lg md:border md:shadow-sm">
@@ -290,7 +291,7 @@ export default function App() {
                   {(backlog.isPending || iterations.isPending) && <p className="p-3 text-muted-foreground">Loading the plan…</p>}
                   {(backlog.isError || iterations.isError) && (
                     <p role="alert" className="p-3">
-                      Could not load the plan: {(backlog.error ?? iterations.error)?.message}
+                      Could not load the plan: {reasonOf(backlog.error ?? iterations.error)}
                     </p>
                   )}
                   {backlog.data && iterations.data && (
@@ -339,7 +340,7 @@ export default function App() {
                   {backlog.isPending && <p className="p-3 text-muted-foreground">Loading the backlog…</p>}
                   {backlog.isError && (
                     <p role="alert" className="p-3">
-                      Could not load the backlog: {backlog.error.message}
+                      Could not load the backlog: {reasonOf(backlog.error)}
                     </p>
                   )}
                   {backlog.data && (
@@ -392,5 +393,17 @@ export default function App() {
         )}
       </SidebarProvider>
     </AvatarLoaderContext>
+  )
+}
+
+// Inside Azure DevOps there is no PAT to fix, so a refusal only offers a reload.
+function AccessRefused() {
+  return (
+    <main className="grid h-svh place-items-center p-6 text-center">
+      <div className="max-w-md space-y-2">
+        <h1 className="text-lg font-medium">Azure DevOps refused SprintWorks access</h1>
+        <p className="text-muted-foreground">Reload the page. If this keeps happening, ask an organization admin to check the SprintWorks extension.</p>
+      </div>
+    </main>
   )
 }

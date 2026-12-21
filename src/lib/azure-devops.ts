@@ -31,7 +31,7 @@ export function createClient(tokens: TokenProvider, connection: Connection) {
 export type AzureDevOpsClient = ReturnType<typeof createClient>
 
 export { AzureDevOpsError, retryOnReset } from './azure-devops/http.ts'
-export { avatarDescriptor, isAttachmentUrl } from './azure-devops/urls.ts'
+export { avatarDescriptor, isAttachmentUrl, isOrganizationUrl } from './azure-devops/urls.ts'
 export type * from './azure-devops/capacity.ts'
 export type * from './azure-devops/iteration-nodes.ts'
 export type * from './azure-devops/people.ts'

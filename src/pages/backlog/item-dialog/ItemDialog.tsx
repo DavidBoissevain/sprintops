@@ -36,6 +36,7 @@ import { EffortField } from './EffortField.tsx'
 import { iterationLabel, type ItemClient, type Person } from './item-details.ts'
 import { Picker, type PickerOption } from './Picker.tsx'
 import { TitleField } from './TitleField.tsx'
+import { reasonOf } from '../backlog-api.ts'
 import { useEditItem } from './use-edit-item.ts'
 import { useItemDetails } from './use-item-details.ts'
 
@@ -167,7 +168,7 @@ export function ItemDialog({ item, client, effortField, effortLabel = 'Effort', 
                   onDirtyChange={setDescriptionDirty}
                 />
               ) : details.isError ? (
-                <Failure>Could not load this item: {details.error.message}</Failure>
+                <Failure>Could not load this item: {reasonOf(details.error)}</Failure>
               ) : (
                 <TextSkeleton />
               )}

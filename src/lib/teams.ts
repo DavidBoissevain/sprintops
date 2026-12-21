@@ -1,5 +1,5 @@
-import { connection } from '../config.ts'
 import { retryOnReset, type AzureDevOpsClient } from './azure-devops.ts'
+import { getSession, pickStartTeam } from './host.ts'
 
 export interface TeamRef {
   project: string
@@ -35,7 +35,11 @@ export function groupByProject(teams: TeamRef[]) {
   return [...groups].map(([project, teams]) => ({ project, teams }))
 }
 
-export const isSameTeam = (a: TeamRef, b: TeamRef) => a.project === b.project && a.team === b.team
+// A project or team named '.' or '..' would lead request URLs out of the team or
+// the organization. Azure DevOps refuses such names, so only a crafted address has one.
+export const isUsableName = (name: string) => name !== '' && name !== '.' && name !== '..'
+
+export const isSameTeam =(a: TeamRef, b: TeamRef) => a.project === b.project && a.team === b.team
 
 // "Team Asset Data" gives "AD": a leading "Team" says nothing, and
 // punctuation such as brackets is skipped.
@@ -48,9 +52,13 @@ export function teamInitials(name: string) {
     .join('')
 }
 
-const defaultTeam = (): TeamRef => ({ project: connection.project, team: connection.team })
+const defaultTeam = (): TeamRef => {
+  const { connection } = getSession()
+  return { project: connection.project, team: connection.team }
+}
 
-// The team chosen in this browser, or the one in src/config.ts until one is chosen.
+// The team chosen in this browser, or until one is chosen the one in src/config.ts,
+// or inside Azure DevOps the one Azure DevOps gives.
 export function loadSelectedTeam(): TeamRef {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
@@ -61,8 +69,8 @@ export function loadSelectedTeam(): TeamRef {
       'team' in saved &&
       typeof saved.project === 'string' &&
       typeof saved.team === 'string' &&
-      saved.project &&
-      saved.team
+      isUsableName(saved.project) &&
+      isUsableName(saved.team)
     ) {
       return { project: saved.project, team: saved.team }
     }
@@ -70,6 +78,12 @@ export function loadSelectedTeam(): TeamRef {
     // Unreadable or unavailable storage falls back to the configured team.
   }
   return defaultTeam()
+}
+
+// The team the app opens on. Inside Azure DevOps that is in the project it was opened from (D84).
+export function loadStartTeam(): TeamRef {
+  const { connection, navigation } = getSession()
+  return navigation ? pickStartTeam(connection, loadSelectedTeam()) : loadSelectedTeam()
 }
 
 export function saveSelectedTeam(team: TeamRef) {

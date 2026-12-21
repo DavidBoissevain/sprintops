@@ -48,6 +48,9 @@ export interface Board {
   taskType: string
   // The field backlog items keep their effort in, such as Microsoft.VSTS.Scheduling.Effort.
   effortField: string
+  // Whether the team customized its taskboard columns. If not, each column is one
+  // state, and Azure DevOps keeps no column per task.
+  customized: boolean
   // The backlog item types and the task types, for the list's levels.
   itemTypes: string[]
   taskTypes: string[]

@@ -61,6 +61,7 @@ import { TaskboardBoard } from './TaskboardBoard.tsx'
 import { TaskboardEmpty } from './TaskboardEmpty.tsx'
 import { useEditBoard } from './use-edit-board.ts'
 import { useMakeDoTasks } from './use-make-do-tasks.ts'
+import { reasonOf } from '../backlog/backlog-api.ts'
 import { useMakeTask } from './use-make-task.ts'
 import { useMoveTask } from './use-move-task.ts'
 
@@ -367,14 +368,14 @@ export function Taskboard({
         {iterations.isPending && <p className="p-3 text-muted-foreground">Loading the team's sprints…</p>}
         {iterations.isError && (
           <p role="alert" className="p-3">
-            Could not load the team's sprints: {iterations.error.message}
+            Could not load the team's sprints: {reasonOf(iterations.error)}
           </p>
         )}
         {iterations.data && !sprint && <p className="p-3 text-muted-foreground">This team has no sprints yet.</p>}
         {capacityView && sprint && capacity.isPending && <p className="p-3 text-muted-foreground">Loading the capacity…</p>}
         {capacityView && capacity.isError && (
           <p role="alert" className="p-3">
-            Could not load the capacity: {capacity.error.message}
+            Could not load the capacity: {reasonOf(capacity.error)}
           </p>
         )}
         {/* An empty sprint starts with nobody and offers "Add people" (D83). */}
@@ -388,7 +389,7 @@ export function Taskboard({
         {!capacityView && sprint && board.isPending && <p className="p-3 text-muted-foreground">Loading the taskboard…</p>}
         {!capacityView && board.isError && (
           <p role="alert" className="p-3">
-            Could not load the taskboard: {board.error.message}
+            Could not load the taskboard: {reasonOf(board.error)}
           </p>
         )}
         {!capacityView && board.data && rows.length === 0 && (

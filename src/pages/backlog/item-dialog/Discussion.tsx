@@ -2,6 +2,7 @@ import type { UseQueryResult } from '@tanstack/react-query'
 import { PersonAvatar } from '@/components/person/Person'
 import type { WorkItemComment } from '../../../lib/azure-devops.ts'
 import { firstNameFirst, formatDate } from '../../../lib/presentation.ts'
+import { reasonOf } from '../backlog-api.ts'
 import { Empty, Failure, TextSkeleton } from './DialogParts.tsx'
 import { RichText } from './RichText.tsx'
 
@@ -35,7 +36,7 @@ export function Discussion({
           <Empty>No comments</Empty>
         )
       ) : comments.isError ? (
-        <Failure>Could not load the discussion: {comments.error.message}</Failure>
+        <Failure>Could not load the discussion: {reasonOf(comments.error)}</Failure>
       ) : (
         <TextSkeleton />
       )}

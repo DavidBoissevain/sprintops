@@ -1,6 +1,6 @@
-import { createRootRoute, createRoute, createRouter, Navigate, redirect } from '@tanstack/react-router'
+import { createRootRoute, createRoute, createRouter, Navigate, redirect, type RouterHistory } from '@tanstack/react-router'
 import App from './App.tsx'
-import { loadSelectedTeam } from './lib/teams.ts'
+import { isUsableName, loadStartTeam } from './lib/teams.ts'
 
 export type Page = 'home' | 'backlog' | 'taskboard' | 'plan' | 'sprints'
 // The taskboard page's tabs: the board, the sprint's list, or its capacity.
@@ -10,12 +10,13 @@ export type TaskboardView = 'board' | 'list' | 'capacity'
 // page itself and reads the page from the matched route's staticData.
 const rootRoute = createRootRoute({ component: App })
 
-// The app starts on the backlog of the team chosen last (D64).
+// The app starts on the backlog of the team chosen last (D64), inside Azure
+// DevOps in the project it was opened from (D84).
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
   beforeLoad: () => {
-    const { project, team } = loadSelectedTeam()
+    const { project, team } = loadStartTeam()
     throw redirect({ to: '/$project/$team/backlog', params: { project, team }, replace: true })
   },
 })
@@ -26,9 +27,14 @@ const projectsRoute = createRoute({
   staticData: { page: 'home' },
 })
 
+// A crafted address with '..' as the project or team goes to the start page
+// instead, before App saves it as the team chosen last.
 const teamRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/$project/$team',
+  beforeLoad: ({ params }) => {
+    if (!isUsableName(params.project) || !isUsableName(params.team)) throw redirect({ to: '/', replace: true })
+  },
 })
 
 const teamIndexRoute = createRoute({
@@ -81,15 +87,19 @@ const routeTree = rootRoute.addChildren([
   teamRoute.addChildren([teamIndexRoute, backlogRoute, taskboardRoute, taskboardListRoute, taskboardCapacityRoute, planRoute, sprintsRoute]),
 ])
 
-// An unknown address goes to /, rendered by App's Outlet.
-export const router = createRouter({
-  routeTree,
-  defaultNotFoundComponent: () => <Navigate to="/" replace />,
-})
+// An unknown address goes to /, rendered by App's Outlet. Inside Azure DevOps the
+// app lives in an iframe, so the address is kept in the hash instead (D84).
+export function createAppRouter(history?: RouterHistory) {
+  return createRouter({
+    routeTree,
+    history,
+    defaultNotFoundComponent: () => <Navigate to="/" replace />,
+  })
+}
 
 declare module '@tanstack/react-router' {
   interface Register {
-    router: typeof router
+    router: ReturnType<typeof createAppRouter>
   }
   interface StaticDataRouteOption {
     page?: Page

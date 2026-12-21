@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AzureDevOpsError, createClient, avatarDescriptor, isAttachmentUrl } from '../../lib/azure-devops.ts'
+import { AzureDevOpsError, createClient, avatarDescriptor, isAttachmentUrl, isOrganizationUrl } from '../../lib/azure-devops.ts'
 
 const organization = 'contoso'
 const attachmentPath = '_apis/wit/attachments/0f1e2d3c?fileName=image.png'
@@ -27,6 +27,48 @@ describe('isAttachmentUrl', () => {
     ['an empty string', ''],
   ])('rejects %s', (_name, url) => {
     expect(isAttachmentUrl(url, organization)).toBe(false)
+  })
+})
+
+describe('isOrganizationUrl', () => {
+  it.each([
+    ['the organization, in any case', 'https://dev.azure.com/Contoso/Project/_apis/wit/workitems/1'],
+    ['the identities host', 'https://vssps.dev.azure.com/contoso/_apis/graph/descriptors/x'],
+  ])('accepts %s', (_name, url) => {
+    expect(isOrganizationUrl(url, organization)).toBe(true)
+  })
+
+  it.each([
+    ['plain http', 'http://dev.azure.com/contoso/Project/_apis'],
+    ['a lookalike host', 'https://dev.azure.com.evil.test/contoso/Project/_apis'],
+    ['another host', 'https://evil.test/contoso/Project/_apis'],
+    ['credentials before the host', 'https://dev.azure.com@evil.test/contoso/Project/_apis'],
+    ['credentials on the real host', 'https://user:secret@dev.azure.com/contoso/Project/_apis'],
+    ['another organization', 'https://dev.azure.com/other/Project/_apis'],
+    ['a project that climbs out', 'https://dev.azure.com/contoso/../other/_apis'],
+    ['an encoded climb out', 'https://dev.azure.com/contoso/%2E%2E/other/_apis'],
+    ['a relative URL', '/contoso/Project/_apis'],
+    ['an empty string', ''],
+  ])('rejects %s', (_name, url) => {
+    expect(isOrganizationUrl(url, organization)).toBe(false)
+  })
+})
+
+describe('a request outside the organization', () => {
+  const tokens = { getAuthorization: async () => 'Basic secret', clear: () => undefined }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('never calls out for a project named "..", which would leave the organization', async () => {
+    const fetch = vi.fn(async () => Response.json({}))
+    vi.stubGlobal('fetch', fetch)
+    const client = createClient(tokens, { organization, project: '..', team: 'other' })
+
+    await expect(client.workItem(1)).rejects.toMatchObject({ status: 403 })
+
+    expect(fetch).not.toHaveBeenCalled()
   })
 })
 

@@ -9,6 +9,7 @@ import { todayOf } from '../../lib/sprint-dates.ts'
 import { Incomplete, ProjectSprints } from './ProjectSprints.tsx'
 import { loadSprints, sprintsKey } from './sprints-api.ts'
 import { foldCount } from './sprints-logic.ts'
+import { reasonOf } from '../backlog/backlog-api.ts'
 import { TeamSprints } from './TeamSprints.tsx'
 
 type Tab = 'project' | 'teams'
@@ -76,7 +77,7 @@ export function Sprints({ client }: { client: AzureDevOpsClient }) {
       />
       {data.isError && (
         <p role="alert" className="p-3">
-          Could not load the project's sprints: {data.error.message}
+          Could not load the project's sprints: {reasonOf(data.error)}
         </p>
       )}
       {data.isPending && <p className="p-3 text-muted-foreground">Loading the project's sprints…</p>}

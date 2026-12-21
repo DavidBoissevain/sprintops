@@ -6,6 +6,7 @@ SprintWorks for DevOps (working name SprintOps) is a browser-only client over Az
 
 - `VISION.md`: scope, and what is out of scope.
 - `TECHNICAL.md`: decisions (`D1`, `D2`, …), verified Azure DevOps behaviour, the API map, the environment and the items that are safe to write to. Comments in the code cite these decision IDs.
+- `EXTENSION.md`: how the Azure DevOps extension is released, shared and tested, and the Marketplace rules it follows. Read it before changing `vss-extension.json`, especially its scopes.
 
 `TECHNICAL.md`, `spike/` and `src/config.ts` are git-ignored because they name the organization, and the GitHub repo is public. Never copy organization, project, team or work item details from them into tracked files. That includes this file, commit messages and tests.
 
@@ -17,6 +18,8 @@ The package manager is pnpm.
 pnpm dev                      # http://localhost:5173; enter a PAT in the app
 pnpm build                    # tsc -b, then vite build (adds the strict CSP)
 pnpm preview                  # serve the build, with the CSP
+pnpm build:extension          # the Azure DevOps extension build, into dist-extension/
+pnpm package:extension        # that build plus a .vsix in release/; bumps the version in vss-extension.json
 pnpm exec tsc -b              # typecheck only
 pnpm lint                     # oxlint
 pnpm test                     # vitest run, all tests
@@ -32,12 +35,12 @@ There is no formatter. Never run Prettier. Match the existing style by hand (sin
 
 **No backend (D1, D3).** The browser calls `dev.azure.com`, `analytics.dev.azure.com` and `vssps.dev.azure.com` directly, and Azure DevOps is the only source of truth. The app has no data store of its own beyond `localStorage` preferences and the TanStack Query cache. `localStorage` keys keep the `sprintops.` prefix on purpose, because renaming them would wipe users' saved PAT and settings.
 
-**Auth (D4, D5).** Every request gets its credentials from the `TokenProvider` interface in `src/lib/token-provider.ts`. Today the only implementation is `PatTokenProvider`, which stores a PAT in `localStorage`. Don't read the PAT anywhere else.
+**Auth and the extension (D4, D5, D84).** Every request gets its credentials from the `TokenProvider` interface in `src/lib/token-provider.ts`. `PatTokenProvider` stores a PAT in `localStorage`; `ExtensionTokenProvider` sends the token the extension SDK gives. Don't read a token anywhere else. The build mode decides which: `--mode extension` runs inside Azure DevOps as a private extension (`vss-extension.json`), everything else is standalone. `src/lib/host.ts` starts the session before the first render, and `getSession()` gives the token provider and the connection (organization, project, team): from Azure DevOps in the extension, from `src/config.ts` standalone. Don't import `connection` from `config.ts` elsewhere. In the extension the router uses hash history, synced to the Azure DevOps address.
 
 **One API client.** `src/lib/azure-devops.ts` exports `createClient(tokens, connection)`, a small typed `fetch` client with every endpoint the app uses, and all the Azure DevOps response types. It builds the client from one file per area in `src/lib/azure-devops/`: `http.ts` (requests, errors, `retryOnReset`), `urls.ts` (checks a URL passes before it gets the PAT), and `projects`, `people`, `team-settings`, `work-items`, `taskboard`, `capacity`, `iteration-nodes` and `plans`, each with its endpoints and their types. Add a new endpoint to its area's file. Import from `azure-devops.ts`, never from the area files. Rules from `TECHNICAL.md` it follows:
 - Wrap reads in `retryOnReset` (this machine's connection to Azure DevOps sometimes resets). Never retry writes (D35). A failed write reloads to show what was saved.
 - Work item HTML is untrusted. Sanitize it with DOMPurify (`pages/backlog/item-dialog/rich-text.ts`). Load images through `client.attachment` as blob URLs, so the PAT is never sent to a URL that came from work item HTML.
-- `vite.config.ts` sets a strict CSP for the build only. A call to a new host needs that host in `connect-src`, or it works in `pnpm dev` and fails in the build.
+- `vite.config.ts` sets a strict CSP for the build only. A call to a new host needs that host in `connect-src`, or it works in `pnpm dev` and fails in the build. It also needs to be in `apiOrigins` in `urls.ts`: every request must pass `isOrganizationUrl` there, which keeps it inside the organization.
 
 **Routing and the App shell.** `src/router.tsx` defines the routes (`/$project/$team/backlog`, `/taskboard`, `/taskboard/list`, `/taskboard/capacity`, `/plan`, `/sprints`, plus `/projects` for home). Routes have no components. `App.tsx` renders every page itself, reading the page from the matched route's `staticData`. `App` also owns the team's client (rebuilt when the team in the URL changes), the undo stack (`useUndo`; Ctrl+Z undoes edits, moves, sprint moves and deletes, D62), the item dialogs and the backlog filter state.
 

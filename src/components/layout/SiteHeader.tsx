@@ -16,7 +16,8 @@ interface SiteHeaderProps {
   refreshLabel: string
   refreshing: boolean
   onRefresh: () => void
-  onSignOut: () => void
+  // Missing inside Azure DevOps, which owns the sign-in (D84).
+  onSignOut?: () => void
 }
 
 // Follows the header in shadcn's sidebar-16 block, which sits above the sidebar.

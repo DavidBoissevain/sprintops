@@ -1,0 +1,86 @@
+import { connection as configured, type Connection } from '../config.ts'
+import type { TeamRef } from './teams.ts'
+import { ExtensionTokenProvider, PatTokenProvider, type TokenProvider } from './token-provider.ts'
+
+// Where the app runs (D84). The extension build runs inside Azure DevOps, which
+// gives the organization, project, team and a token. Every other build signs in
+// with a PAT and starts from src/config.ts.
+export const isExtensionBuild = import.meta.env.MODE === 'extension'
+
+// The part of Azure DevOps' host navigation service the app uses: the hash in
+// the Azure DevOps address, so a link or a reload opens the same page.
+export interface HostNavigation {
+  getHash(): Promise<string>
+  replaceHash(hash: string): void
+}
+
+export interface Session {
+  connection: Connection
+  tokens: TokenProvider
+  // Only outside Azure DevOps, where you sign in and out with a PAT.
+  pat?: PatTokenProvider
+  // Only inside Azure DevOps.
+  navigation?: HostNavigation
+}
+
+const handshakeTimeout = 15_000
+const hostNavigationService = 'ms.vss-features.host-navigation-service'
+
+let session: Session | undefined
+
+// The extension build never uses src/config.ts. Leaving it out of the bundle keeps
+// our organization's name out of the package on the Marketplace.
+const noConnection: Connection = { organization: '', project: '', team: '' }
+
+function standaloneSession(): Session {
+  const pat = new PatTokenProvider()
+  return { connection: isExtensionBuild ? noConnection : configured, tokens: pat, pat }
+}
+
+// Set once before the first render; until then, and in tests, the standalone session.
+export function getSession() {
+  session ??= standaloneSession()
+  return session
+}
+
+// Connects to Azure DevOps in the extension build. Returns the page to open,
+// taken from the Azure DevOps address, or '' for the start page.
+export async function startSession(): Promise<string> {
+  if (!isExtensionBuild) {
+    session = standaloneSession()
+    return ''
+  }
+
+  const SDK = await import('azure-devops-extension-sdk')
+  // applyTheme would add a <style> tag, which the CSP's style-src 'self' blocks.
+  await Promise.race([
+    SDK.init({ applyTheme: false }),
+    new Promise((_resolve, reject) => setTimeout(() => reject(new Error('No answer from Azure DevOps')), handshakeTimeout)),
+  ])
+
+  const web = SDK.getWebContext()
+  const team = SDK.getTeamContext()
+  const navigation = await SDK.getService<HostNavigation>(hostNavigationService)
+  session = {
+    connection: { organization: SDK.getHost().name, project: web.project.name, team: team?.name ?? '' },
+    tokens: new ExtensionTokenProvider(() => SDK.getAccessToken()),
+    navigation,
+  }
+  return cleanHash(await navigation.getHash())
+}
+
+// The host's hash as a path for the router: '#/Fabrikam/Web/backlog' and
+// 'Fabrikam/Web/backlog' both give '/Fabrikam/Web/backlog'.
+export function cleanHash(hash: string) {
+  const path = hash.replace(/^#/, '').trim()
+  if (!path || path === '/') return ''
+  return path.startsWith('/') ? path : `/${path}`
+}
+
+// Opening SprintWorks from a project lands in that project: on the team chosen
+// last if it is in that project, otherwise on the team Azure DevOps gives.
+export function pickStartTeam(host: { project: string; team: string }, saved: TeamRef): TeamRef {
+  const sameProject = saved.project.localeCompare(host.project, undefined, { sensitivity: 'base' }) === 0
+  if (sameProject || !host.project || !host.team) return saved
+  return { project: host.project, team: host.team }
+}

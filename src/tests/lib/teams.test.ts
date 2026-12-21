@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   groupByProject,
+  isUsableName,
   loadLastTeams,
   loadSelectedTeam,
   loadTeams,
@@ -73,6 +74,16 @@ describe('loadTeams', () => {
   })
 })
 
+describe('isUsableName', () => {
+  it.each(['Fabrikam', 'Team .NET', '...', '.hidden', 'a..b'])('accepts %j', (name) => {
+    expect(isUsableName(name)).toBe(true)
+  })
+
+  it.each(['', '.', '..'])('rejects %j, which would lead a URL out of the team', (name) => {
+    expect(isUsableName(name)).toBe(false)
+  })
+})
+
 describe('groupByProject', () => {
   it('keeps the order and groups teams under their project', () => {
     expect(
@@ -106,6 +117,8 @@ describe('the selected team', () => {
     ['unreadable JSON', '{not json'],
     ['a missing team', '{"project":"P"}'],
     ['an empty team', '{"project":"P","team":""}'],
+    ['a project that climbs out', '{"project":"..","team":"T"}'],
+    ['a team that climbs out', '{"project":"P","team":"."}'],
     ['a number', '42'],
   ])('falls back to the config for %s', (_name, saved) => {
     localStorage.setItem('sprintops.team', saved)

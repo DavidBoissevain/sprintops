@@ -76,6 +76,7 @@ const board: Board = {
     task(14, undefined, 'todo'),
   ],
   taskType: 'Task',
+  customized: true,
   effortField: 'Microsoft.VSTS.Scheduling.Effort',
   itemTypes: ['Product Backlog Item'],
   taskTypes: ['Task'],

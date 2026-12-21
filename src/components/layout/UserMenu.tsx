@@ -19,7 +19,8 @@ export type UserMenuClient = Pick<AzureDevOpsClient, 'connectionData' | 'picture
 
 interface UserMenuProps {
   client: UserMenuClient
-  onSignOut: () => void
+  // Missing inside Azure DevOps, which owns the sign-in (D84).
+  onSignOut?: () => void
 }
 
 // The signed-in user at the top right, with a menu to sign out. Sign out stays
@@ -75,13 +76,15 @@ export function UserMenu({ client, onSignOut }: UserMenuProps) {
                 )}
               </DropdownMenuLabel>
             </DropdownMenuGroup>
-            <DropdownMenuSeparator />
+            {onSignOut && <DropdownMenuSeparator />}
           </>
         )}
-        <DropdownMenuItem className="cursor-pointer" onClick={onSignOut}>
-          <LogOut />
-          Sign out
-        </DropdownMenuItem>
+        {onSignOut && (
+          <DropdownMenuItem className="cursor-pointer" onClick={onSignOut}>
+            <LogOut />
+            Sign out
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )

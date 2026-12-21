@@ -10,6 +10,8 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+dist-extension
+release
 *.local
 
 # Local only, because these name our organization
