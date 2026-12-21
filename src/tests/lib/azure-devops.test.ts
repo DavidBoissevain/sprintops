@@ -34,6 +34,7 @@ describe('isOrganizationUrl', () => {
   it.each([
     ['the organization, in any case', 'https://dev.azure.com/Contoso/Project/_apis/wit/workitems/1'],
     ['the identities host', 'https://vssps.dev.azure.com/contoso/_apis/graph/descriptors/x'],
+    ['the Analytics host', 'https://analytics.dev.azure.com/contoso/Project/_odata/v4.0-preview/WorkItemSnapshot'],
   ])('accepts %s', (_name, url) => {
     expect(isOrganizationUrl(url, organization)).toBe(true)
   })
@@ -42,6 +43,7 @@ describe('isOrganizationUrl', () => {
     ['plain http', 'http://dev.azure.com/contoso/Project/_apis'],
     ['a lookalike host', 'https://dev.azure.com.evil.test/contoso/Project/_apis'],
     ['another host', 'https://evil.test/contoso/Project/_apis'],
+    ['Analytics in another organization', 'https://analytics.dev.azure.com/other/Project/_odata/v4.0-preview/WorkItemSnapshot'],
     ['credentials before the host', 'https://dev.azure.com@evil.test/contoso/Project/_apis'],
     ['credentials on the real host', 'https://user:secret@dev.azure.com/contoso/Project/_apis'],
     ['another organization', 'https://dev.azure.com/other/Project/_apis'],
@@ -69,6 +71,32 @@ describe('a request outside the organization', () => {
     await expect(client.workItem(1)).rejects.toMatchObject({ status: 403 })
 
     expect(fetch).not.toHaveBeenCalled()
+  })
+})
+
+describe('burndownSnapshots', () => {
+  const tokens = { getAuthorization: async () => 'Basic secret', clear: () => undefined }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it("asks the project's Analytics for the team's open tasks per day, with quotes doubled", async () => {
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ value: [] }))
+    vi.stubGlobal('fetch', fetch)
+    const client = createClient(tokens, { organization, project: 'Project', team: "Ops' team" })
+
+    await client.burndownSnapshots("Project\\Sprint 'A'", ['Task', 'Bug'])
+
+    const url = new URL(fetch.mock.calls[0][0])
+    expect(url.origin + url.pathname).toBe('https://analytics.dev.azure.com/contoso/Project/_odata/v4.0-preview/WorkItemSnapshot')
+    expect(url.search).not.toContain('api-version')
+    const apply = url.searchParams.get('$apply')
+    expect(apply).toContain("Iteration/IterationPath eq 'Project\\Sprint ''A'''")
+    expect(apply).toContain("Teams/any(t: t/TeamName eq 'Ops'' team')")
+    expect(apply).toContain("(WorkItemType eq 'Task' or WorkItemType eq 'Bug')")
+    expect(apply).toContain("StateCategory ne 'Completed' and StateCategory ne 'Removed'")
+    expect(apply).toContain('/groupby((DateSK), aggregate(RemainingWork with sum as Remaining))')
   })
 })
 

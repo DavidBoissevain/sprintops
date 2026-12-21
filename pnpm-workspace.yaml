@@ -1,0 +1,22 @@
+# pnpm settings for this repo (pnpm 10+ reads them here, not from package.json).
+
+# Don't install a version until it has been public for 7 days (in minutes). Most
+# hijacked npm releases are found and pulled within that time (SECURITY.md).
+minimumReleaseAge: 10080
+
+# Versions already in the lockfile before the rule above. Remove each line once it
+# is 7 days old (all of them by 2026-12-27); never add a line for a new version.
+minimumReleaseAgeExclude:
+  - immer@11.2.15
+  - isbot@5.2.6
+  - react-redux@9.3.2
+  - react-resizable-panels@4.27.4
+
+overrides:
+  cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
+
+# What dependencies may do on install. Denied unless the app needs it: the router's
+# agent skills are for coding assistants, not for the app.
+permissions:
+  '@tanstack/react-router':
+    skills: false

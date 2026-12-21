@@ -47,6 +47,8 @@ export function createApi(tokens: TokenProvider, connection: Connection) {
   const organization = `https://dev.azure.com/${encodeURIComponent(connection.organization)}`
   const identities = `https://vssps.dev.azure.com/${encodeURIComponent(connection.organization)}`
   const project = `${organization}/${encodeURIComponent(connection.project)}`
+  // OData over the project's Analytics, which takes no api-version.
+  const analytics = `https://analytics.dev.azure.com/${encodeURIComponent(connection.organization)}/${encodeURIComponent(connection.project)}/_odata/v4.0-preview`
   const teamUrl = (name: string) => `${project}/${encodeURIComponent(name)}`
   const team = teamUrl(connection.team)
 
@@ -99,7 +101,7 @@ export function createApi(tokens: TokenProvider, connection: Connection) {
 
   return {
     connection,
-    urls: { organization, identities, project, team, teamUrl },
+    urls: { organization, identities, analytics, project, team, teamUrl },
     send,
     request,
     get,

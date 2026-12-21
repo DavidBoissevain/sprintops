@@ -38,6 +38,7 @@ import { sprintRange } from './capacity/capacity-logic.ts'
 import { CapacityEmpty } from './capacity/CapacityEmpty.tsx'
 import { CapacityActions, CapacityGrid } from './capacity/CapacityGrid.tsx'
 import { useCapacity } from './capacity/use-capacity.ts'
+import { Burndown } from './burndown/Burndown.tsx'
 import type { CardEditing } from './CardPickers.tsx'
 import { DoTasksDialog } from './DoTasksDialog.tsx'
 import { loadTaskboard, taskboardKey } from './taskboard-api.ts'
@@ -74,6 +75,7 @@ const views: [TaskboardView, string][] = [
   ['board', 'Board'],
   ['list', 'List'],
   ['capacity', 'Capacity'],
+  ['burndown', 'Burndown'],
 ]
 
 // The picker's items mount each time it opens; center the one this is put on in the
@@ -89,6 +91,8 @@ const scrollToCenter = (element: HTMLElement | null) => element?.scrollIntoView(
 // which types a task in place. A card's "…" menu edits its title or deletes it
 // (`onDeleteTask`, with Undo). List (`SprintList`): the items with their tasks as a
 // table, where a drag sets the order, with the backlog's right-click menu and Undo.
+// Capacity (`CapacityGrid`) and Burndown (`Burndown`, D87) are the team's, so they have no
+// Person filter.
 export function Taskboard({
   client,
   backlogTree,
@@ -157,12 +161,15 @@ export function Taskboard({
   const [listSettings, setListSettings] = useState(listColumnStore.load)
 
   const capacityView = view === 'capacity'
+  const burndownView = view === 'burndown'
+  // The tabs that show the sprint's items and tasks.
+  const tasksView = view === 'board' || view === 'list'
   const board = useQuery({
     queryKey: taskboardKey(client, sprint?.id),
     queryFn: () => loadTaskboard(client, sprint?.id ?? ''),
     enabled: sprint !== undefined && !capacityView,
   })
-  const capacity = useCapacity(client, sprint, capacityView)
+  const capacity = useCapacity(client, sprint, capacityView || burndownView)
   const me = useQuery({ queryKey: ['me'], queryFn: async () => toMe(await client.connectionData()), staleTime: Infinity, enabled: capacityView })
   const makeDoTasks = useMakeDoTasks(client, board.data?.taskType)
   const makeTask = useMakeTask(client, sprint?.id)
@@ -294,7 +301,7 @@ export function Taskboard({
                   )}
                 </DropdownMenuContent>
               </DropdownMenu>
-              {!capacityView && (
+              {tasksView && (
               <DropdownMenu>
                 <DropdownMenuTrigger
                   render={
@@ -343,7 +350,7 @@ export function Taskboard({
         actions={
           capacityView ? (
             sprint && <CapacityActions client={client} sprint={sprint} tree={backlogTree} />
-          ) : (
+          ) : burndownView ? null : (
           board.data && (
             <>
               {rows.length > 0 && (
@@ -364,7 +371,11 @@ export function Taskboard({
           )
         }
       />
-      <div ref={scrollArea} className="min-h-0 flex-1 overflow-auto border-t bg-background md:rounded-lg md:border md:shadow-sm">
+      {/* The burndown has a fixed height, so its card ends below the chart (D89). */}
+      <div
+        ref={scrollArea}
+        className={cn('min-h-0 overflow-auto border-t bg-background md:rounded-lg md:border md:shadow-sm', burndownView ? 'flex-initial' : 'flex-1')}
+      >
         {iterations.isPending && <p className="p-3 text-muted-foreground">Loading the team's sprints…</p>}
         {iterations.isError && (
           <p role="alert" className="p-3">
@@ -386,13 +397,13 @@ export function Taskboard({
             <CapacityEmpty client={client} sprint={sprint} tree={backlogTree} />
           )
         )}
-        {!capacityView && sprint && board.isPending && <p className="p-3 text-muted-foreground">Loading the taskboard…</p>}
-        {!capacityView && board.isError && (
+        {tasksView && sprint && board.isPending && <p className="p-3 text-muted-foreground">Loading the taskboard…</p>}
+        {tasksView && board.isError && (
           <p role="alert" className="p-3">
             Could not load the taskboard: {reasonOf(board.error)}
           </p>
         )}
-        {!capacityView && board.data && rows.length === 0 && (
+        {tasksView && board.data && rows.length === 0 && (
           person === everyone ? (
             <TaskboardEmpty title="Nothing planned yet">
               No backlog items are planned in {sprint?.name}. Once items are added to this sprint, they show up here with their tasks.
@@ -404,6 +415,7 @@ export function Taskboard({
             </TaskboardEmpty>
           )
         )}
+        {burndownView && sprint && <Burndown key={sprint.id} client={client} sprint={sprint} board={board} capacity={capacity} />}
         {board.data && rows.length > 0 && view === 'list' && sprint && (
           <SprintList
             key={sprint.id}

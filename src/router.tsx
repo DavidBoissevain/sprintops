@@ -3,8 +3,8 @@ import App from './App.tsx'
 import { isUsableName, loadStartTeam } from './lib/teams.ts'
 
 export type Page = 'home' | 'backlog' | 'taskboard' | 'plan' | 'sprints'
-// The taskboard page's tabs: the board, the sprint's list, or its capacity.
-export type TaskboardView = 'board' | 'list' | 'capacity'
+// The taskboard page's tabs: the board, the sprint's list, its capacity or its burndown.
+export type TaskboardView = 'board' | 'list' | 'capacity' | 'burndown'
 
 // Every page has its own address, with the team in it (D80). App renders every
 // page itself and reads the page from the matched route's staticData.
@@ -69,6 +69,12 @@ const taskboardCapacityRoute = createRoute({
   staticData: { page: 'taskboard', view: 'capacity' },
 })
 
+const taskboardBurndownRoute = createRoute({
+  getParentRoute: () => teamRoute,
+  path: 'taskboard/burndown',
+  staticData: { page: 'taskboard', view: 'burndown' },
+})
+
 const planRoute = createRoute({
   getParentRoute: () => teamRoute,
   path: 'plan',
@@ -84,7 +90,7 @@ const sprintsRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   indexRoute,
   projectsRoute,
-  teamRoute.addChildren([teamIndexRoute, backlogRoute, taskboardRoute, taskboardListRoute, taskboardCapacityRoute, planRoute, sprintsRoute]),
+  teamRoute.addChildren([teamIndexRoute, backlogRoute, taskboardRoute, taskboardListRoute, taskboardCapacityRoute, taskboardBurndownRoute, planRoute, sprintsRoute]),
 ])
 
 // An unknown address goes to /, rendered by App's Outlet. Inside Azure DevOps the

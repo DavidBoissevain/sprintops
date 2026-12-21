@@ -1,5 +1,5 @@
 // The hosts the client calls. A new host needs to be here and in the CSP's connect-src.
-const apiOrigins = ['https://dev.azure.com', 'https://vssps.dev.azure.com']
+const apiOrigins = ['https://dev.azure.com', 'https://analytics.dev.azure.com', 'https://vssps.dev.azure.com']
 
 function parseUrl(url: string) {
   try {

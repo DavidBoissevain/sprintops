@@ -47,6 +47,7 @@ const pagePaths = {
   taskboard: '/$project/$team/taskboard',
   taskboardList: '/$project/$team/taskboard/list',
   taskboardCapacity: '/$project/$team/taskboard/capacity',
+  taskboardBurndown: '/$project/$team/taskboard/burndown',
   plan: '/$project/$team/plan',
   sprints: '/$project/$team/sprints',
 } as const
@@ -178,7 +179,12 @@ export default function App() {
     void navigate({ to: pagePaths.backlog, params: { project: next.project, team: next.team } })
   }
 
-  const viewPaths = { board: pagePaths.taskboard, list: pagePaths.taskboardList, capacity: pagePaths.taskboardCapacity }
+  const viewPaths = {
+    board: pagePaths.taskboard,
+    list: pagePaths.taskboardList,
+    capacity: pagePaths.taskboardCapacity,
+    burndown: pagePaths.taskboardBurndown,
+  }
 
   // The current page of the new team, on the same tab.
   function changeTeam(next: TeamRef) {

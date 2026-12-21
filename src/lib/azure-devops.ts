@@ -1,5 +1,6 @@
 import type { Connection } from '../config.ts'
 import type { TokenProvider } from './token-provider.ts'
+import { analyticsEndpoints } from './azure-devops/analytics.ts'
 import { capacityEndpoints } from './azure-devops/capacity.ts'
 import { createApi } from './azure-devops/http.ts'
 import { iterationNodeEndpoints } from './azure-devops/iteration-nodes.ts'
@@ -23,6 +24,7 @@ export function createClient(tokens: TokenProvider, connection: Connection) {
     ...workItemEndpoints(api),
     ...taskboardEndpoints(api),
     ...capacityEndpoints(api),
+    ...analyticsEndpoints(api),
     ...iterationNodeEndpoints(api),
     ...planEndpoints(api),
   }
@@ -32,6 +34,7 @@ export type AzureDevOpsClient = ReturnType<typeof createClient>
 
 export { AzureDevOpsError, retryOnReset } from './azure-devops/http.ts'
 export { avatarDescriptor, isAttachmentUrl, isOrganizationUrl } from './azure-devops/urls.ts'
+export type * from './azure-devops/analytics.ts'
 export type * from './azure-devops/capacity.ts'
 export type * from './azure-devops/iteration-nodes.ts'
 export type * from './azure-devops/people.ts'

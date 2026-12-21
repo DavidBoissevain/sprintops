@@ -1,0 +1,27 @@
+# Monthly pull requests for outdated dependencies (SECURITY.md). Security updates
+# are switched on in the repository settings and come whenever a fix is out.
+version: 2
+updates:
+  - package-ecosystem: npm # also covers pnpm
+    directory: /
+    schedule:
+      interval: monthly
+    # The same 7 days as minimumReleaseAge in pnpm-workspace.yaml.
+    cooldown:
+      default-days: 7
+    # Minor and patch updates in one pull request; each major version in its own.
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 3
+
+  # The actions in .github/workflows are pinned to commits; this keeps them current.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']
