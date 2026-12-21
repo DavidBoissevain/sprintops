@@ -1,7 +1,7 @@
 import { AzureDevOpsError, type Api } from './http.ts'
 import type { Identity } from './people.ts'
 
-export const capacityEndpoints = ({ urls: { team }, get, patch }: Api) => ({
+export const capacityEndpoints = ({ urls: { team }, get, patch, write }: Api) => ({
   // A sprint's capacity. Only people with a record are listed: on a new sprint nobody
   // is (`spike/capacity-probe.mjs`, 2026-12-20).
   capacities: (iterationId: string) =>
@@ -12,6 +12,16 @@ export const capacityEndpoints = ({ urls: { team }, get, patch }: Api) => ({
     patch<TeamMemberCapacity>(
       `${team}/_apis/work/teamsettings/iterations/${encodeURIComponent(iterationId)}/capacities/${encodeURIComponent(memberId)}`,
       capacity,
+      'application/json',
+    ),
+  // Replaces every record in the sprint: whoever is left out loses theirs. The only way
+  // to remove a person, since DELETE on their record answers 405
+  // (`spike/capacity-remove-probe.mjs`, 2026-12-20). Never retried (D35).
+  replaceCapacities: (iterationId: string, members: TeamMemberCapacity[]) =>
+    write<{ count: number; value: TeamMemberCapacity[] }>(
+      'PUT',
+      `${team}/_apis/work/teamsettings/iterations/${encodeURIComponent(iterationId)}/capacities`,
+      members.map(({ teamMember, activities, daysOff }) => ({ teamMember: { id: teamMember.id }, activities, daysOff })),
       'application/json',
     ),
   // A sprint without team days off can answer 404 rather than an empty list (2026-12-20).

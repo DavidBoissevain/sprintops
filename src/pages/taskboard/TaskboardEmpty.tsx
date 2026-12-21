@@ -31,16 +31,17 @@ function EmptyBoardArt() {
   )
 }
 
-// What the taskboard shows in place of rows: the drawing, a short bold title and a line
-// on why the board is empty.
-export function TaskboardEmpty({ title, children }: { title: string; children: ReactNode }) {
+// What the taskboard shows in place of rows: the drawing, a short bold title, a line on
+// why the board is empty and, if there is one, what to do about it.
+export function TaskboardEmpty({ title, art = <EmptyBoardArt />, action, children }: { title: string; art?: ReactNode; action?: ReactNode; children: ReactNode }) {
   return (
     <div className="flex min-h-full flex-col items-center justify-center gap-6 px-6 py-12 text-center">
-      <EmptyBoardArt />
+      {art}
       <div className="flex max-w-md flex-col gap-2">
         <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
         <p className="text-base text-balance text-muted-foreground">{children}</p>
       </div>
+      {action}
     </div>
   )
 }

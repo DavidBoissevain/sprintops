@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { Identity, TeamMemberCapacity } from '../../../../lib/azure-devops.ts'
+import type { Identity } from '../../../../lib/azure-devops.ts'
 import { dayOf } from '../../../../lib/sprint-dates.ts'
 import type { BacklogNode } from '../../../../pages/backlog/backlog-tree.ts'
 import {
   activitiesToSave,
   addablePeople,
-  carriedOver,
   daysOfRanges,
   hoursEditable,
   hoursPerDay,
@@ -21,6 +20,7 @@ import {
   weekdayNumbers,
   weekdayOf,
   withHoursPerDay,
+  withoutMember,
   type MemberCapacity,
 } from '../../../../pages/taskboard/capacity/capacity-logic.ts'
 
@@ -37,7 +37,6 @@ const member = (id: string, displayName: string, extra: Partial<MemberCapacity> 
   person: person(id, displayName),
   activities: [{ name: '', capacityPerDay: 8 }],
   daysOff: [],
-  saved: true,
   ...extra,
 })
 
@@ -131,8 +130,8 @@ describe('hours', () => {
     expect(withHoursPerDay([], 8)).toEqual([{ name: '', capacityPerDay: 8 }])
   })
 
-  it('sends the default for someone without a record, since Azure DevOps refuses none', () => {
-    expect(activitiesToSave(member('a', 'A', { activities: [], saved: false }))).toEqual([{ name: '', capacityPerDay: 8 }])
+  it('sends the default for someone without an activity, since Azure DevOps refuses none', () => {
+    expect(activitiesToSave(member('a', 'A', { activities: [] }))).toEqual([{ name: '', capacityPerDay: 8 }])
   })
 
   it('leaves team days off out of a person’s days off and hours', () => {
@@ -144,21 +143,15 @@ describe('hours', () => {
   it('totals the team, and has no total while nobody has hours', () => {
     const data = { members: [member('a', 'A'), member('b', 'B', { activities: [{ name: '', capacityPerDay: 6 }] })], teamDaysOff: [range('2026-12-25')], workingDays: weekdays }
     expect(teamHours(data, sprint)).toBe(14 * 8 + 14 * 6)
-    expect(teamHours({ ...data, members: [member('a', 'A', { activities: [], saved: false })] }, sprint)).toBeUndefined()
+    expect(teamHours({ ...data, members: [member('a', 'A', { activities: [] })] }, sprint)).toBeUndefined()
   })
 })
 
 describe('people', () => {
-  const record = (id: string, name: string): TeamMemberCapacity => ({ teamMember: person(id, name), activities: [{ name: '', capacityPerDay: 6 }], daysOff: [] })
-
-  it('carries the team over from direct members and the previous sprint', () => {
-    const members = carriedOver([record('A', 'Jansen, Anna')], [record('a', 'Jansen, Anna'), record('b', 'de Vries, Bram')], [person('c', 'Bakker, Lotte')])
-    expect(members.map(({ person: { id }, saved }) => [id, saved])).toEqual([
-      ['A', true],
-      ['c', false],
-      ['b', false],
-    ])
-    expect(members[2].activities).toEqual([])
+  it('removes only that person, whatever the id’s case', () => {
+    const data = { members: [member('A', 'Jansen, Anna'), member('b', 'de Vries, Bram')], teamDaysOff: [], workingDays: weekdays }
+    expect(withoutMember(data, 'a').members.map(({ person }) => person.id)).toEqual(['b'])
+    expect(withoutMember(data, 'x').members).toHaveLength(2)
   })
 
   it('puts you first, then the rest by first name', () => {
@@ -175,5 +168,13 @@ describe('people', () => {
       node(5, person('Z', 'Zwart, Zoë')),
     ]
     expect(addablePeople(tree, [member('A', 'Jansen, Anna')]).map(({ id }) => id)).toEqual(['b', 'z'])
+  })
+
+  it('offers the team’s direct members too, once each, by first name', () => {
+    const node = (id: number, assignee: unknown): BacklogNode =>
+      ({ id, title: `${id}`, type: 'Feature', state: 'New', fields: { 'System.AssignedTo': assignee }, children: [] }) as unknown as BacklogNode
+    const tree = [node(1, person('B', 'Bakker, Lotte')), node(2, person('z', 'Zwart, Zoë'))]
+    const team = [person('b', 'Bakker, Lotte'), person('v', 'Visser, Sem'), person('A', 'Jansen, Anna')]
+    expect(addablePeople(tree, [member('a', 'Jansen, Anna')], team).map(({ id }) => id)).toEqual(['b', 'v', 'z'])
   })
 })

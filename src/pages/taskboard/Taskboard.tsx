@@ -34,6 +34,8 @@ import type { ColumnSettings } from '../backlog/table/backlog-columns.ts'
 import type { SprintRef } from '../backlog/undo/undo.ts'
 import { listColumnStore } from './list/sprint-list.ts'
 import { SprintList } from './list/SprintList.tsx'
+import { sprintRange } from './capacity/capacity-logic.ts'
+import { CapacityEmpty } from './capacity/CapacityEmpty.tsx'
 import { CapacityActions, CapacityGrid } from './capacity/CapacityGrid.tsx'
 import { useCapacity } from './capacity/use-capacity.ts'
 import type { CardEditing } from './CardPickers.tsx'
@@ -159,9 +161,7 @@ export function Taskboard({
     queryFn: () => loadTaskboard(client, sprint?.id ?? ''),
     enabled: sprint !== undefined && !capacityView,
   })
-  // Capacity carries the team over from the sprint before (D82). Sprints come by date.
-  const previous = sprint ? sprints[sprints.indexOf(sprint) - 1] : undefined
-  const capacity = useCapacity(client, sprint, previous, capacityView)
+  const capacity = useCapacity(client, sprint, capacityView)
   const me = useQuery({ queryKey: ['me'], queryFn: async () => toMe(await client.connectionData()), staleTime: Infinity, enabled: capacityView })
   const makeDoTasks = useMakeDoTasks(client, board.data?.taskType)
   const makeTask = useMakeTask(client, sprint?.id)
@@ -293,12 +293,6 @@ export function Taskboard({
                   )}
                 </DropdownMenuContent>
               </DropdownMenu>
-              {capacityView && (
-                <span className="ml-2 text-xs text-muted-foreground">
-                  Click the days you're off · drag or <kbd className="mr-1 rounded border border-b-2 px-1 font-sans">⇧ Shift</kbd>
-                  click for a range
-                </span>
-              )}
               {!capacityView && (
               <DropdownMenu>
                 <DropdownMenuTrigger
@@ -347,7 +341,7 @@ export function Taskboard({
         }
         actions={
           capacityView ? (
-            sprint && <CapacityActions client={client} sprint={sprint} previous={previous} tree={backlogTree} />
+            sprint && <CapacityActions client={client} sprint={sprint} tree={backlogTree} />
           ) : (
           board.data && (
             <>
@@ -383,8 +377,13 @@ export function Taskboard({
             Could not load the capacity: {capacity.error.message}
           </p>
         )}
+        {/* An empty sprint starts with nobody and offers "Add people" (D83). */}
         {capacityView && sprint && capacity.data && (
-          <CapacityGrid key={sprint.id} client={client} sprint={sprint} data={capacity.data} meId={me.data?.id} today={todayOf()} />
+          capacity.data.members.length || !sprintRange(sprint) ? (
+            <CapacityGrid key={sprint.id} client={client} sprint={sprint} data={capacity.data} meId={me.data?.id} today={todayOf()} />
+          ) : (
+            <CapacityEmpty client={client} sprint={sprint} tree={backlogTree} />
+          )
         )}
         {!capacityView && sprint && board.isPending && <p className="p-3 text-muted-foreground">Loading the taskboard…</p>}
         {!capacityView && board.isError && (

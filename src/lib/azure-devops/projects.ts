@@ -39,6 +39,7 @@ export interface Team {
   name: string
 }
 
+// A team's members can be groups, marked `isContainer` (2026-12-20).
 export interface TeamMember {
-  identity: Identity
+  identity: Identity & { isContainer?: boolean }
 }

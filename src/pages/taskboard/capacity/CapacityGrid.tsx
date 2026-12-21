@@ -1,22 +1,21 @@
-import { Check, Eraser, MoreHorizontal, Plus, Users } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Check, MoreHorizontal, Trash2, Users, X } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
-import { PersonAvatar, PersonName } from '../../../components/person/Person.tsx'
-import type { Identity, Iteration } from '../../../lib/azure-devops.ts'
+import { PersonAvatar } from '../../../components/person/Person.tsx'
+import type { Iteration } from '../../../lib/azure-devops.ts'
 import { firstNameFirst } from '../../../lib/presentation.ts'
 import type { Day } from '../../../lib/sprint-dates.ts'
 import { toasts } from '../../../lib/toasts.ts'
 import type { BacklogNode } from '../../backlog/backlog-tree.ts'
 import { parseEffort } from '../../backlog/edit/item-edits.ts'
-import { Picker } from '../../backlog/item-dialog/Picker.tsx'
+import { AddPeople } from './AddPeople.tsx'
 import type { CapacityClient } from './capacity-api.ts'
 import {
   activitiesToSave,
-  addablePeople,
-  defaultHours,
   hoursEditable,
   hoursPerDay,
   inOrder,
@@ -32,7 +31,7 @@ import {
   type CapacityData,
   type MemberCapacity,
 } from './capacity-logic.ts'
-import { useCapacity, useCapacityWrites, type CapacityWriteClient } from './use-capacity.ts'
+import { useAddPeople, useCapacityWrites, type CapacityWriteClient } from './use-capacity.ts'
 
 export type CapacityPageClient = CapacityClient & CapacityWriteClient
 
@@ -43,10 +42,6 @@ const longDay = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numer
 const dateOf = (day: Day) => new Date(day * dayMs)
 const hoursLabel = (hours: number | undefined) => (hours === undefined ? '–' : `${Number.isInteger(hours) ? hours : hours.toFixed(1)} h`)
 const daysLabel = (count: number) => (count ? `${count} day${count === 1 ? '' : 's'}` : '–')
-
-// A past sprint's history isn't filled in by opening it. "Past" goes by the dates:
-// Azure DevOps calls a team's last sprint "current" long after it ended (checked 2026-12-20).
-const filledSprints = new Set<string>()
 
 // Cells carry the row's background, so the sticky first column covers what scrolls under it.
 const cellBackground = (mine: boolean) =>
@@ -151,21 +146,9 @@ export function CapacityGrid({ client, sprint, data, meId, today }: CapacityGrid
   const writes = useCapacityWrites(client, sprint.id)
   const range = sprintRange(sprint)
   const days = range ? sprintDays(range.start, range.end, data.workingDays) : []
-  const past = range !== undefined && range.end < today
   const teamOff = offDaysIn(data.teamDaysOff, days)
   const members = inOrder(data.members, meId)
   const memberOf = (row: string) => data.members.find(({ person }) => person.id.toLowerCase() === row)
-
-  // Opening a current or future sprint gives everyone without hours the default, once
-  // per sprint and visit (David, 2026-12-20).
-  const missing = data.members.filter(({ saved }) => !saved)
-  const fillKey = `${client.teamKey.join('/')}/${sprint.id}`
-  const { saveDefaults } = writes
-  useEffect(() => {
-    if (past || !range || !missing.length || filledSprints.has(fillKey)) return
-    filledSprints.add(fillKey)
-    saveDefaults(missing.map(({ person }) => person))
-  }, [past, range, missing, fillKey, saveDefaults])
 
   const [draft, setDraft] = useState<{ row: string; off: Set<Day> }>()
   const draftRef = useRef(draft)
@@ -257,6 +240,18 @@ export function CapacityGrid({ client, sprint, data, meId, today }: CapacityGrid
         children: 'Undo',
         onClick: () => writes.save({ kind: 'member', person: member.person, capacity: { activities, daysOff: before } }),
       },
+    })
+  }
+
+  // Their record goes as Azure DevOps' own "Remove user" does; Undo writes it back whole (D83).
+  function removeMember(member: MemberCapacity) {
+    const name = firstNameFirst(member.person.displayName)
+    const capacity = { activities: activitiesToSave(member), daysOff: member.daysOff }
+    writes.remove(member.person)
+    toasts.add({
+      title: `Removed ${name} from ${sprint.name}`,
+      timeout: 8000,
+      actionProps: { children: 'Undo', onClick: () => writes.save({ kind: 'member', person: member.person, capacity }) },
     })
   }
 
@@ -403,9 +398,25 @@ export function CapacityGrid({ client, sprint, data, meId, today }: CapacityGrid
                       <MoreHorizontal />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-auto">
-                      <DropdownMenuItem disabled={!offInSprint} onClick={() => clearDaysOff(member)} className="cursor-pointer">
-                        <Eraser />
-                        Clear days off in {sprint.name}
+                      {offInSprint ? (
+                        <DropdownMenuItem onClick={() => clearDaysOff(member)} className="cursor-pointer">
+                          <X />
+                          Clear days off
+                        </DropdownMenuItem>
+                      ) : (
+                        <Tooltip>
+                          <TooltipTrigger render={<div />}>
+                            <DropdownMenuItem disabled>
+                              <X />
+                              Clear days off
+                            </DropdownMenuItem>
+                          </TooltipTrigger>
+                          <TooltipContent side="left">{name} has no days off in this sprint</TooltipContent>
+                        </Tooltip>
+                      )}
+                      <DropdownMenuItem variant="destructive" onClick={() => removeMember(member)} className="cursor-pointer">
+                        <Trash2 />
+                        Remove from sprint
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -420,51 +431,21 @@ export function CapacityGrid({ client, sprint, data, meId, today }: CapacityGrid
   )
 }
 
-// The toolbar's right side on the Capacity tab: the team's hours and "Add person".
-export function CapacityActions({
-  client,
-  sprint,
-  previous,
-  tree,
-}: {
-  client: CapacityPageClient
-  sprint: Iteration
-  previous?: Iteration
-  tree: BacklogNode[]
-}) {
-  const capacity = useCapacity(client, sprint, previous, true)
-  const writes = useCapacityWrites(client, sprint.id)
+// The toolbar's right side on the Capacity tab: the team's hours and "Add people". Both
+// wait for the first person, while the empty sprint offers "Add people" itself (D83).
+export function CapacityActions({ client, sprint, tree }: { client: CapacityPageClient; sprint: Iteration; tree: BacklogNode[] }) {
+  const { capacity, people, add } = useAddPeople(client, sprint, tree)
   const range = sprintRange(sprint)
-  if (!capacity.data || !range) return null
+  if (!capacity.data?.members.length || !range) return null
   const days = sprintDays(range.start, range.end, capacity.data.workingDays)
   const total = teamHours(capacity.data, days)
-  const people = addablePeople(tree, capacity.data.members)
-
-  const add = (person: Identity) =>
-    writes.save({ kind: 'member', person, capacity: { activities: withHoursPerDay([], defaultHours), daysOff: [] } })
 
   return (
     <>
       <span className="px-2 text-sm">
         Team capacity <span className="font-semibold tabular-nums">{hoursLabel(total)}</span>
       </span>
-      <Picker
-        label="person"
-        editable
-        options={people.map((person) => ({
-          id: `person:${person.id}`,
-          keywords: [firstNameFirst(person.displayName), person.uniqueName],
-          content: <PersonName name={person.displayName} imageUrl={person.imageUrl} className="gap-2" />,
-          checked: false,
-          pick: () => add(person),
-        }))}
-        empty="Nobody else is assigned on the backlog"
-        triggerClassName={cn(buttonVariants({ variant: 'outline' }), 'cursor-pointer')}
-        contentClassName="w-72"
-      >
-        <Plus />
-        Add person
-      </Picker>
+      <AddPeople people={people} onAdd={add} />
     </>
   )
 }

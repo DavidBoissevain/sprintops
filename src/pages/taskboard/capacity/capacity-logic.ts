@@ -1,22 +1,20 @@
-import type { CapacityActivity, DateRange, Identity, Iteration, TeamMemberCapacity } from '../../../lib/azure-devops.ts'
+import type { CapacityActivity, DateRange, Identity, Iteration } from '../../../lib/azure-devops.ts'
 import { firstNameFirst } from '../../../lib/presentation.ts'
 import { dayOf, isoOf, type Day } from '../../../lib/sprint-dates.ts'
 import type { BacklogNode } from '../../backlog/backlog-tree.ts'
 import { assigneeField } from '../../backlog/edit/item-edits.ts'
 
-// Hours per day a person gets when the page opens on a sprint where they have none (D82).
+// Hours per day a person gets when they're added to a sprint (D83).
 export const defaultHours = 8
 
-// One person's capacity in the sprint shown.
+// One person's capacity in the sprint shown: their record in Azure DevOps. A new sprint
+// has none (`spike/capacity-probe.mjs`, 2026-12-20).
 export interface MemberCapacity {
   person: Identity
-  // As Azure DevOps has them; empty while the person has no record in this sprint.
+  // As Azure DevOps has them.
   activities: CapacityActivity[]
   // As stored, which may reach outside the sprint.
   daysOff: DateRange[]
-  // Whether Azure DevOps has a record for them in this sprint. A new sprint has none
-  // (`spike/capacity-probe.mjs`, 2026-12-20).
-  saved: boolean
 }
 
 export interface CapacityData {
@@ -116,7 +114,7 @@ export const hoursEditable = (activities: CapacityActivity[]) => activities.leng
 export const withHoursPerDay = (activities: CapacityActivity[], hours: number): CapacityActivity[] =>
   activities.length ? [{ ...activities[0], capacityPerDay: hours }] : [{ name: '', capacityPerDay: hours }]
 
-// What a write sends for someone without a record yet: Azure DevOps refuses no activity.
+// What a write sends for someone without an activity: Azure DevOps refuses none.
 export const activitiesToSave = (member: MemberCapacity) =>
   member.activities.length ? member.activities : withHoursPerDay([], defaultHours)
 
@@ -141,19 +139,11 @@ export function teamHours(data: CapacityData, days: Day[]) {
 
 const keyOf = (person: Identity) => person.id.toLowerCase()
 
-// The people the grid shows: those with a record in this sprint, then, without one, the
-// team's direct members and everyone who had a record in the previous sprint, so the
-// team carries over from sprint to sprint (D82).
-export function carriedOver(current: TeamMemberCapacity[], previous: TeamMemberCapacity[], direct: Identity[]): MemberCapacity[] {
-  const members = new Map<string, MemberCapacity>()
-  for (const { teamMember, activities, daysOff } of current) {
-    members.set(keyOf(teamMember), { person: teamMember, activities, daysOff, saved: true })
-  }
-  for (const person of [...direct, ...previous.map(({ teamMember }) => teamMember)]) {
-    if (!members.has(keyOf(person))) members.set(keyOf(person), { person, activities: [], daysOff: [], saved: false })
-  }
-  return [...members.values()]
-}
+// The sprint without that person, once their record is removed.
+export const withoutMember = (data: CapacityData, id: string): CapacityData => ({
+  ...data,
+  members: data.members.filter(({ person }) => keyOf(person) !== id.toLowerCase()),
+})
 
 // You first, then the rest by first name, as names are shown.
 export function inOrder(members: MemberCapacity[], meId?: string) {
@@ -169,18 +159,21 @@ const isIdentity = (value: unknown): value is Identity =>
   typeof (value as Identity).displayName === 'string' &&
   typeof (value as Identity).uniqueName === 'string'
 
-// Who "Add person" offers: the people assigned on the team's backlog who aren't in the
-// grid yet, by first name.
-export function addablePeople(tree: BacklogNode[], members: MemberCapacity[]) {
+// Who "Add people" offers: the team's direct members and the people assigned on the
+// team's backlog who aren't in the grid yet, by first name (D83).
+export function addablePeople(tree: BacklogNode[], members: MemberCapacity[], team: Identity[] = []) {
   const taken = new Set(members.map(({ person }) => keyOf(person)))
   const people = new Map<string, Identity>()
+  const offer = (person: Identity) => {
+    if (taken.has(keyOf(person)) || people.has(keyOf(person))) return
+    const { id, displayName, uniqueName, imageUrl } = person
+    people.set(keyOf(person), { id, displayName, uniqueName, ...(typeof imageUrl === 'string' && { imageUrl }) })
+  }
+  team.forEach(offer)
   const visit = (nodes: BacklogNode[]) => {
     for (const node of nodes) {
       const person = node.fields[assigneeField]
-      if (isIdentity(person) && !taken.has(keyOf(person)) && !people.has(keyOf(person))) {
-        const { id, displayName, uniqueName, imageUrl } = person
-        people.set(keyOf(person), { id, displayName, uniqueName, ...(typeof imageUrl === 'string' && { imageUrl }) })
-      }
+      if (isIdentity(person)) offer(person)
       visit(node.children)
     }
   }
