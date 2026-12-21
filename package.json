@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "build:extension": "tsc -b && vite build --mode extension",
-    "package:extension": "pnpm build:extension && pnpm dlx tfx-cli extension create --manifest-globs vss-extension.json --output-path release/ --rev-version --no-prompt",
+    "package:extension": "pnpm build:extension && tfx extension create --manifest-globs vss-extension.json --output-path release/ --no-prompt",
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run"
@@ -51,6 +51,7 @@
     "oxlint": "^1.89.0",
     "shadcn": "^4.23.0",
     "tailwindcss": "^4.3.3",
+    "tfx-cli": "0.24.2",
     "typescript": "~7.0.2",
     "vite": "^8.4.3",
     "vitest": "^5.0.5"

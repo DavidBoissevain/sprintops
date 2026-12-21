@@ -66,7 +66,8 @@ No work item titles or content, and no token.
 
 ## Updates
 
-- New versions are uploaded to the Marketplace by the maintainer. The publisher's Microsoft account is protected by multi-factor authentication with a passkey.
+- GitHub Actions builds every version from a tagged commit in this repository, not on anyone's own machine. Each [release](https://github.com/DavidBoissevain/sprintops/releases) has the `.vsix`, its SHA-256 and a signed attestation of the commit and workflow that built it. You can check a `.vsix` with `gh attestation verify <file> --repo DavidBoissevain/sprintops`.
+- The maintainer uploads that `.vsix` to the Marketplace by hand. The publisher's Microsoft account and the GitHub account are both protected by multi-factor authentication with a passkey.
 - A version with the same scopes reaches every organization that installed SprintWorks within minutes, without an administrator approving it. That's how all Azure DevOps extensions work.
 - A version with different scopes waits at "Pending review" until a Project Collection Administrator approves it. Until then, users keep the old version.
 

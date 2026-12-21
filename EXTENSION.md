@@ -22,10 +22,23 @@ The private extension is **not public**. It's only visible to organizations it's
 
 ## Release a new version
 
-1. Check the code with `pnpm exec tsc -b`, `pnpm lint` and `pnpm test`.
-2. Run `pnpm package:extension`. This builds into `dist-extension/`, writes `release/sprintworks.boards-<version>.vsix`, and raises the patch version in `vss-extension.json`. Commit that version change.
-3. On the Marketplace publisher page (`marketplace.visualstudio.com/manage/publishers/sprintworks`), open **⋯ → Update** on SprintWorks and choose the new `.vsix`.
-4. Every organization that has it installed gets the new version within a few minutes. Reload the Boards page to see it.
+GitHub builds every release, not your own machine, so anyone can check that the `.vsix` on the Marketplace came from this repository (`SECURITY.md`).
+
+1. Raise `version` in `vss-extension.json`, for example from `0.1.13` to `0.1.14`, and commit it on `main`.
+2. Tag that commit with the same version and push both:
+   ```sh
+   git tag v0.1.14
+   git push origin main v0.1.14
+   ```
+3. The Release workflow (`.github/workflows/release.yml`) checks the tag matches the version, runs lint and the tests, builds `sprintworks.boards-<version>.vsix`, and publishes it as a GitHub release with `SHA256SUMS.txt` and a signed attestation. Follow it under **Actions** on GitHub.
+4. Download the `.vsix` from that release. Before uploading, you can check it was built there:
+   ```sh
+   gh attestation verify sprintworks.boards-0.1.14.vsix --repo DavidBoissevain/sprintops
+   ```
+5. On the Marketplace publisher page (`marketplace.visualstudio.com/manage/publishers/sprintworks`), open **⋯ → Update** on SprintWorks and choose that `.vsix`.
+6. Every organization that has it installed gets the new version within a few minutes. Reload the Boards page to see it.
+
+`pnpm package:extension` builds the same `.vsix` locally, for trying a package. Don't upload a local one.
 
 **Keep the scopes the same.** A version with the same scopes updates without anyone's approval. A version that changes `scopes` waits at "Pending review" in every organization until a Project Collection Administrator approves the new scopes. Until then, people keep the old version.
 

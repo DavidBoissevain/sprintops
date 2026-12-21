@@ -21,7 +21,7 @@ pnpm dev                      # http://localhost:5173; enter a PAT in the app
 pnpm build                    # tsc -b, then vite build (adds the strict CSP)
 pnpm preview                  # serve the build, with the CSP
 pnpm build:extension          # the Azure DevOps extension build, into dist-extension/
-pnpm package:extension        # that build plus a .vsix in release/; bumps the version in vss-extension.json
+pnpm package:extension        # that build plus a .vsix in release/, for trying locally; releases are built by GitHub from a tag (EXTENSION.md)
 pnpm exec tsc -b              # typecheck only
 pnpm lint                     # oxlint
 pnpm test                     # vitest run, all tests
