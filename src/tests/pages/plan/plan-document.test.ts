@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { applyPatches, diffPlan, emptyPlan, isEmptyPlan, parseStored, toStored, type PlanDocument } from '../../../pages/plan/plan-document.ts'
 
+const planId = '11111111-2222-4333-8444-555555555555'
 const plan: PlanDocument = {
   rows: { 1: 0, 2: 1 },
   allocations: { 1: { '2027-01-04': 50 } },
   colours: { 1: 'blue' },
-  milestonePlan: 'plan-1',
+  milestonePlan: planId,
 }
 
 describe('diffPlan and applyPatches', () => {
@@ -30,13 +31,13 @@ describe('diffPlan and applyPatches', () => {
     const none = diffPlan(plan, { ...plan, milestonePlan: null })
     expect(isEmptyPlan(none)).toBe(false)
     expect(applyPatches(plan, [none]).milestonePlan).toBeNull()
-    expect(applyPatches(plan, [diffPlan(plan, { ...plan, rows: {} })]).milestonePlan).toBe('plan-1')
+    expect(applyPatches(plan, [diffPlan(plan, { ...plan, rows: {} })]).milestonePlan).toBe(planId)
   })
 })
 
 describe('the stored plan', () => {
   // The extension SDK drops null.
-  it.each([['plan-1'], [null], [undefined]])('gives back milestone plan %j without storing null', (milestonePlan) => {
+  it.each([[planId], [null], [undefined]])('gives back milestone plan %j without storing null', (milestonePlan) => {
     const stored = toStored({ ...plan, milestonePlan })
     expect(Object.values(stored)).not.toContain(null)
     expect(parseStored(JSON.parse(JSON.stringify(stored)))).toEqual({ ...plan, milestonePlan })
@@ -49,5 +50,13 @@ describe('the stored plan', () => {
       colours: { 2: 'red' },
       milestonePlan: undefined,
     })
+  })
+
+  it('drops rows that would hang the layout', () => {
+    expect(parseStored({ rows: { 1: 2 ** 53, 2: 2 ** 53, 3: 10_001, 4: 10_000 } }).rows).toEqual({ 4: 10_000 })
+  })
+
+  it.each(['.', '..', '../../wit', `${planId}/..`])('does not take %j for a plan id', (milestonePlan) => {
+    expect(parseStored({ milestonePlan }).milestonePlan).toBeUndefined()
   })
 })

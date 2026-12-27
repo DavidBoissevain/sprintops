@@ -46,7 +46,10 @@ function byItem<T>(value: unknown, valid: (entry: unknown) => entry is T): Recor
 }
 
 const isPercent = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0
-const isRow = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0
+// Far more rows than a real plan has. A huge one would hang the layout: past 2^53, adding 1
+// to find a free row gives the same number.
+const maxRow = 10_000
+const isRow = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= maxRow
 const isAllocation = (value: unknown): value is Allocation =>
   isRecord(value) && Object.entries(value).every(([key, percent]) => /^\d{4}-\d{2}-\d{2}$/.test(key) && isPercent(percent))
 

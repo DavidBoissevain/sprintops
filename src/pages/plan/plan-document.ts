@@ -74,12 +74,16 @@ export function toStored({ milestonePlan, ...records }: PlanDocument): Record<st
   return milestonePlan === undefined ? records : { ...records, milestonePlan: milestonePlan ?? '' }
 }
 
+// The id goes into a URL, where one like '..' would ask for something else than a plan.
+const isPlanId = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)
+
+// Anyone with the extension can write the document, so nothing in it is trusted.
 export function parseStored(stored: Record<string, unknown>): PlanDocument {
   const { milestonePlan } = stored
   return {
     rows: parseRows(stored.rows),
     allocations: parseAllocations(stored.allocations),
     colours: parseColours(stored.colours),
-    milestonePlan: typeof milestonePlan === 'string' ? milestonePlan || null : undefined,
+    milestonePlan: milestonePlan === '' ? null : isPlanId(milestonePlan) ? milestonePlan : undefined,
   }
 }
