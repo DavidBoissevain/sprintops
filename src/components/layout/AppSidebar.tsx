@@ -14,7 +14,8 @@ import { BacklogIcon } from './BacklogIcon.tsx'
 import { SidebarResizeRail } from './SidebarResizeRail.tsx'
 import { TeamSwitcher } from './TeamSwitcher.tsx'
 
-export type SidebarPage = 'backlog' | 'taskboard' | 'plan' | 'sprints'
+// Settings opens from the header, so no page in the sidebar is marked there (D95).
+export type SidebarPage = 'backlog' | 'taskboard' | 'plan' | 'sprints' | 'settings'
 
 interface AppSidebarProps {
   client: TeamsClient

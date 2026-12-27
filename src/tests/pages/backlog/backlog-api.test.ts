@@ -8,6 +8,7 @@ import {
   childTypes,
   createDefaults,
   createItem,
+  settingsPath,
   createOperations,
   deleteItems,
   descendantsQuery,
@@ -378,6 +379,11 @@ describe('creating items', () => {
     expect(createDefaults(team, { backlogIteration: root, defaultIteration: nested }, 'Project').iteration).toBe('Project\\Release 2\\Sprint 3')
   })
 
+  it("names the backlog iteration after the root when its path is empty", () => {
+    expect(settingsPath({ name: 'Project', path: '' }, 'Project')).toBe('Project')
+    expect(settingsPath({ name: 'Release 2', path: 'Project\\Release 2' }, 'Project')).toBe('Project\\Release 2')
+  })
+
   it('links a new child to its parent', () => {
     expect(createOperations({ type: 'Feature', title: 'New', parent: 5 }, defaults, 'https://example.test/workItems/5')).toEqual([
       { op: 'add', path: '/fields/System.Title', value: 'New' },
@@ -405,6 +411,17 @@ describe('creating items', () => {
     expect(placementFailure).toBeUndefined()
     expect(client.createWorkItem).toHaveBeenCalledWith('Feature', expect.arrayContaining([expect.objectContaining({ path: '/relations/-' })]))
     expect(client.reorder).toHaveBeenCalledWith({ ids: [42], parentId: 5, previousId: 9, nextId: 0 })
+  })
+
+  it("puts the item in the given iteration instead of the team's default", async () => {
+    const client = fakeClient()
+    const iterationOp = (value: string) => expect.arrayContaining([{ op: 'add', path: '/fields/System.IterationPath', value }])
+
+    await createItem(client, { type: 'Epic', title: 'New', iteration: 'Project' }, defaults)
+    expect(client.createWorkItem).toHaveBeenLastCalledWith('Epic', iterationOp('Project'))
+
+    await createItem(client, { type: 'Epic', title: 'New' }, defaults)
+    expect(client.createWorkItem).toHaveBeenLastCalledWith('Epic', iterationOp('Project\\Sprint 1'))
   })
 
   it('places a top-level item with parent 0', async () => {

@@ -4,15 +4,16 @@ import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } 
 import { cn } from '@/lib/utils'
 import type { BacklogItem, BacklogNode } from '../backlog/backlog-tree.ts'
 import { TypeIcon } from '../backlog/BacklogIcons.tsx'
-import { planColours, planHover, type PlanColour } from './plan-colours.ts'
-import { spanOf } from './plan-dates.ts'
+import { planCard, planColours, planIcon, type PlanColour } from './plan-colours.ts'
 import { ColourMenu } from './PlanBar.tsx'
-import { formatSpan } from './plan-layout.ts'
+import { formatSpan, type Span } from './plan-layout.ts'
 import { filterGroups, groupKeyOf, wordsOf, type TrayGroup } from './plan-tray.ts'
 
 interface PlanTrayProps {
   ref: Ref<HTMLDivElement>
   groups: TrayGroup[]
+  // Where an item sits on the plan, or nothing when it isn't on it.
+  spanOf: (node: BacklogNode) => Span | undefined
   // The top portfolio level, such as "Epic".
   topType: string
   // What each [+] makes. Without a type there is no [+].
@@ -32,10 +33,11 @@ interface PlanTrayProps {
 
 // Epics on the left, the picked Epic's Features still to plan on the right
 // (David, 2026-12-16). Drag one onto the plan to give it dates, or drop a bar
-// here to clear them. The [+] above each side opens the new-item dialog (D92).
+// here to clear them and its sprint (D96). The [+] above each side opens the new-item dialog (D92).
 export function PlanTray({
   ref,
   groups,
+  spanOf,
   topType,
   newTopType,
   newChildType,
@@ -146,7 +148,7 @@ export function PlanTray({
             {groups.length === 0 && (
               <span className="text-xs text-muted-foreground">Nothing to plan yet.{newTopType && ` Start with a new ${newTopType}.`}</span>
             )}
-            {current?.epic && <EpicLine epic={current.epic} chip={chip} />}
+            {current?.epic && <EpicLine epic={current.epic} span={spanOf(current.epic)} chip={chip} />}
             {current &&
               (current.open.length > 0 ? (
                 <div className="flex flex-wrap content-start gap-1.5">{current.open.map(chip)}</div>
@@ -192,8 +194,7 @@ function PaneHeader({ label, add, under, onAdd }: PaneHeaderProps) {
 }
 
 // The picked Epic: a chip to drag while it is off the plan, else its dates.
-function EpicLine({ epic, chip }: { epic: BacklogNode; chip: (node: BacklogNode) => ReactNode }) {
-  const span = spanOf(epic)
+function EpicLine({ epic, span, chip }: { epic: BacklogNode; span?: Span; chip: (node: BacklogNode) => ReactNode }) {
   if (!span) return <div className="flex">{chip(epic)}</div>
   return (
     <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
@@ -224,15 +225,15 @@ function TrayChip({ node, words, colour, dragging, onDragStart, onOpen, onColour
             onPointerDown={(event) => onDragStart(event, node)}
             onClick={(event) => event.detail === 0 && onOpen(node)}
             className={cn(
-              'flex h-8 max-w-72 cursor-grab touch-none items-center gap-1.5 rounded-md px-2.5 text-[0.8125rem] font-medium shadow-xs transition-[background-color,box-shadow] select-none hover:shadow-md',
-              planColours[colour].bar,
-              planHover,
+              'relative flex h-8 max-w-72 cursor-grab touch-none items-center gap-1.5 pr-2.5 pl-3 text-[0.8125rem] font-medium transition-shadow select-none',
+              planCard,
+              planColours[colour].plan,
               dragging && 'opacity-40',
             )}
           />
         }
       >
-        <TypeIcon type={node.type} />
+        <TypeIcon type={node.type} className={planIcon} />
         <span className="truncate">
           <Highlight text={node.title} words={words} />
         </span>

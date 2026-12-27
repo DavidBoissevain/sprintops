@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Sprint } from '../../../lib/sprint-dates.ts'
-import { barMinWidth, barSegments, followPointer, weeks } from '../../../pages/plan/plan-geometry.ts'
+import { barFrame, barMinWidth, barSegments, followPointer, weeks } from '../../../pages/plan/plan-geometry.ts'
 import type { Grid } from '../../../pages/plan/plan-layout.ts'
 
 // Two ten-day sprints, 100 pixels wide: ten pixels a day.
@@ -33,6 +33,19 @@ describe('weeks', () => {
     expect(weeks({ from: 0, to: 13 })).toBe('13 days')
     expect(weeks({ from: 0, to: 14 })).toBe('2 weeks')
     expect(weeks({ from: 0, to: 25 })).toBe('4 weeks')
+  })
+})
+
+describe('barFrame', () => {
+  it('draws a bar inside its edges, so neighbours stay apart', () => {
+    const first = barFrame(0, 100)
+    const second = barFrame(100, 200)
+    expect(first.left).toBeGreaterThan(0)
+    expect(second.left).toBeGreaterThan(first.left + first.width)
+  })
+
+  it('draws a short bar as if it had the minimum width', () => {
+    expect(barFrame(50, 52)).toEqual(barFrame(50, 50 + barMinWidth))
   })
 })
 

@@ -73,11 +73,11 @@ const fallbackIcon = {
   glyph: <circle cx="8" cy="8" r="2.5" className="fill-current" />,
 }
 
-export function TypeIcon({ type }: { type: string }) {
+export function TypeIcon({ type, className }: { type: string; className?: string }) {
   const { glyph, color } = typeIcons[type] ?? fallbackIcon
 
   return (
-    <svg viewBox="0 0 16 16" className={cn('size-4 shrink-0', color)} role="img" aria-label={type}>
+    <svg viewBox="0 0 16 16" className={cn('size-4 shrink-0', color, className)} role="img" aria-label={type}>
       <rect width="16" height="16" rx="4.5" className="fill-current" fillOpacity=".18" />
       {glyph}
     </svg>

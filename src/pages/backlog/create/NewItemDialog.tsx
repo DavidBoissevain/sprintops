@@ -73,6 +73,8 @@ function FirstTimeHint({ anchor, onEscape }: { anchor: RefObject<HTMLElement | n
 export interface NewItemDraft {
   type: string
   parent?: BacklogNode
+  // Instead of the team's default iteration.
+  iteration?: string
 }
 
 interface NewItemDialogProps {
@@ -93,7 +95,7 @@ export function NewItemDialog({ draft, defaults, client, creating, onCreate, onC
   // The state Azure DevOps gives a new item is the type's first.
   const states = useQuery(statesQuery(client, draft.type))
   const firstState = states.data?.[0]?.name
-  const iteration = iterationLabel(defaults.iteration)
+  const iteration = iterationLabel(draft.iteration ?? defaults.iteration)
 
   return (
     <Dialog

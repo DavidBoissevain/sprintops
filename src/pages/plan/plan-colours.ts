@@ -1,26 +1,24 @@
-// Preset 5 from design/plan-bar-options.html at 60% fill (David, 2026-12-16):
-// the colour mixed 60% with the page, no border, a faint light line along the
-// top edge, and the title in a deep shade of the same colour. Each colour sets
-// --plan; the look is shared. Work items have no colour of their own in Azure
-// DevOps, so each bar's colour is kept in the browser.
-const surface =
-  '[--plan-fill:color-mix(in_oklch,var(--plan)_60%,var(--background))] bg-[color:var(--plan-fill)] text-[color:color-mix(in_oklch,var(--plan)_48%,black)] dark:text-[color:color-mix(in_oklch,var(--plan)_30%,white)] inset-shadow-[0_1px_0_rgb(255_255_255/35%)]'
-
+// Option A from design/plan-bar-restyle-options.html (D94): a white card with an
+// edge and icon in the item's colour. Each colour sets --plan. Work items have no
+// colour of their own in Azure DevOps, so each bar's colour is kept in the browser.
 export const planColours = {
-  yellow: { label: 'Yellow', bar: `${surface} [--plan:#e5ac00]` },
-  blue: { label: 'Blue', bar: `${surface} [--plan:#2f6fe4]` },
-  red: { label: 'Red', bar: `${surface} [--plan:#dc3a3a]` },
-  green: { label: 'Green', bar: `${surface} [--plan:#1f9d4f]` },
-  purple: { label: 'Purple', bar: `${surface} [--plan:#8a46b8]` },
-  orange: { label: 'Orange', bar: `${surface} [--plan:#e8700c]` },
-  teal: { label: 'Teal', bar: `${surface} [--plan:#0f9488]` },
-  grey: { label: 'Grey', bar: `${surface} [--plan:#6b6e78]` },
+  yellow: { label: 'Yellow', plan: '[--plan:#c9981f]' },
+  blue: { label: 'Blue', plan: '[--plan:#4470c4]' },
+  red: { label: 'Red', plan: '[--plan:#c2504d]' },
+  green: { label: 'Green', plan: '[--plan:#41895f]' },
+  purple: { label: 'Purple', plan: '[--plan:#7f5aa8]' },
+  orange: { label: 'Orange', plan: '[--plan:#cc7435]' },
+  teal: { label: 'Teal', plan: '[--plan:#2f8a86]' },
+  grey: { label: 'Grey', plan: '[--plan:#6f727c]' },
 } as const
 
-// A bar or tray chip goes a shade darker under the pointer, and stays so while
-// its menu is open.
-export const planHover =
-  'hover:bg-[color:color-mix(in_oklch,var(--plan-fill)_94%,black)] data-popup-open:bg-[color:color-mix(in_oklch,var(--plan-fill)_94%,black)]'
+// The card of a bar or tray chip, with its edge laid over the left border. It
+// lifts under the pointer, and stays so while its menu is open.
+export const planCard =
+  "rounded-[4px] border border-input bg-card text-card-foreground shadow-xs hover:shadow-md data-popup-open:shadow-md before:absolute before:-inset-y-px before:-left-px before:w-1 before:rounded-l-[4px] before:bg-(--plan) before:content-['']"
+
+// Important, because the type's own icon colour is.
+export const planIcon = 'text-(--plan)!'
 
 export type PlanColour = keyof typeof planColours
 

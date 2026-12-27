@@ -42,6 +42,7 @@ function show(props: Partial<ComponentProps<typeof PlanTray>> = {}) {
       <PlanTray
         ref={null}
         groups={groups}
+        spanOf={() => undefined}
         topType="Epic"
         newTopType="Epic"
         newChildType="Feature"
@@ -109,6 +110,18 @@ describe('PlanTray [+]', () => {
     show({ newTopType: undefined, newChildType: undefined })
     expect(button('New Epic')).toBeNull()
     expect(button('New Feature under Customer portal')).toBeNull()
+  })
+})
+
+describe('PlanTray Epics on the plan', () => {
+  it('shows where the picked Epic sits instead of a chip to drag', () => {
+    show()
+    expect(container.textContent).not.toContain('On the plan')
+    // 4 to 24 January 2027.
+    show({ spanOf: (item) => (item.id === portal.id ? { from: 20822, to: 20843 } : undefined) })
+    expect(container.textContent).toContain('On the plan · 4 Jan – 24 Jan')
+    expect(rows()[0].title).toBe('On the plan · 4 Jan – 24 Jan')
+    expect(rows()[1].title).toBe('')
   })
 })
 

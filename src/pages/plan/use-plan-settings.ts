@@ -1,35 +1,28 @@
 import { useState } from 'react'
 import type { BacklogNode } from '../backlog/backlog-tree.ts'
 import { defaultColour, type PlanColour } from './plan-colours.ts'
-import type { Allocation, Snap } from './plan-layout.ts'
+import type { Allocation } from './plan-layout.ts'
 import {
   loadAllocations,
   loadColours,
   loadRows,
-  loadSnap,
   loadZoom,
   saveAllocations,
   saveColours,
   saveRows,
-  saveSnap,
   saveZoom,
 } from './plan-storage.ts'
 
 // What the plan keeps in this browser: per team each bar's row and share per
-// sprint; the snap, the zoom and colours are kept for all teams.
+// sprint; the zoom and colours are kept for all teams. App keeps the snap, which is
+// chosen on the Settings page.
 export function usePlanSettings(team: string) {
-  const [snap, setSnap] = useState(loadSnap)
   const [zoom, setZoom] = useState(loadZoom)
   const [rows, setRows] = useState(() => loadRows(team))
   const [allocations, setAllocations] = useState(() => loadAllocations(team))
   const [colours, setColours] = useState(loadColours)
 
   const colourOf = (node: BacklogNode): PlanColour => colours[node.id] ?? defaultColour(node.type)
-
-  function changeSnap(next: Snap) {
-    setSnap(next)
-    saveSnap(next)
-  }
 
   function changeZoom(next: number) {
     setZoom(next)
@@ -60,7 +53,7 @@ export function usePlanSettings(team: string) {
     })
   }
 
-  return { snap, zoom, rows, allocations, colourOf, changeSnap, changeZoom, changeRows, changeAllocations, changeColour, changePercent }
+  return { zoom, rows, allocations, colourOf, changeZoom, changeRows, changeAllocations, changeColour, changePercent }
 }
 
 export type PlanSettings = ReturnType<typeof usePlanSettings>

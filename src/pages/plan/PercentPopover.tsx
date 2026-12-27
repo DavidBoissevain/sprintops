@@ -15,7 +15,7 @@ interface PercentPopoverProps {
 }
 
 // The share of the team's time a bar gets in one sprint, kept in the browser.
-// Shown in the bar's top left corner, as on the team's Miro board.
+// Shown under the bar's title, at the start of the sprint.
 export function PercentPopover({ sprintName, percent, className, onChange }: PercentPopoverProps) {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState('')
@@ -55,7 +55,7 @@ export function PercentPopover({ sprintName, percent, className, onChange }: Per
             onPointerDown={(event) => event.stopPropagation()}
             onKeyDown={(event) => event.stopPropagation()}
             className={cn(
-              'rounded px-1 text-[0.6875rem] leading-4 font-medium tabular-nums text-foreground/70 hover:bg-foreground/10 hover:text-foreground',
+              'rounded px-1 text-[0.6875rem] leading-4 font-medium tabular-nums text-muted-foreground hover:bg-foreground/10 hover:text-foreground',
               percent === undefined && 'opacity-0 group-hover:opacity-70 focus-visible:opacity-70',
               open && 'opacity-100',
               className,

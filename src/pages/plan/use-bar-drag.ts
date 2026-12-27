@@ -3,7 +3,8 @@ import type { AzureDevOpsClient } from '../../lib/azure-devops.ts'
 import type { Sprint } from '../../lib/sprint-dates.ts'
 import type { BacklogNode } from '../backlog/backlog-tree.ts'
 import { barTop, followPointer, isOver, rowHeight, type BarBox } from './plan-geometry.ts'
-import { freeRow, insertRow, moveSpan, reallocate, resizeSpan, spanAtX, xOfDay, type Grid, type Span } from './plan-layout.ts'
+import { freeRow, insertRow, moveSpan, reallocate, resizeSpan, spanAtX, xOfDay, type Grid, type Snap, type Span } from './plan-layout.ts'
+import type { SprintSpans } from './plan-dates.ts'
 import type { BarDragMode } from './PlanBar.tsx'
 import { usePlanDates } from './use-plan-dates.ts'
 import type { PlanSettings } from './use-plan-settings.ts'
@@ -35,8 +36,11 @@ interface BarDragOptions {
   client: Pick<AzureDevOpsClient, 'updateWorkItem' | 'teamKey'>
   grid: Grid
   sprints: Sprint[]
+  // Where an item without dates sits, by its iteration path.
+  spans: SprintSpans
   // The plan's width in pixels.
   width: number
+  snap: Snap
   settings: PlanSettings
   placed: PlacedItem[]
   // Each bar's row as shown now.
@@ -49,14 +53,15 @@ interface BarDragOptions {
 }
 
 // Dragging bars on the plan, and items in from the tray or back to it. A drop
-// writes the item's Start and Target dates, and keeps rows and shares in the browser.
-export function useBarDrag({ client, grid, sprints, width, settings, placed, layout, scroller, body, tray, startDrag, onOpen }: BarDragOptions) {
-  const { snap, rows, allocations, changeRows, changeAllocations } = settings
+// on the plan writes the item's Start and Target dates, one on the tray clears them
+// and its sprint (D96). Rows and shares are kept in the browser.
+export function useBarDrag({ client, grid, sprints, spans, width, snap, settings, placed, layout, scroller, body, tray, startDrag, onOpen }: BarDragOptions) {
+  const { rows, allocations, changeRows, changeAllocations } = settings
   const [preview, setPreview] = useState<Preview>()
   // A bar just dropped, sliding onto the span it landed on.
   const [settling, setSettling] = useState<{ id: number; span: Span }>()
   const settleTimer = useRef<number>(undefined)
-  const dates = usePlanDates(client)
+  const dates = usePlanDates(client, spans)
 
   // Every bar's row after bar `id` lands on `span` in `row`. A moved or new bar
   // takes that row and pushes the bars it overlaps down (David, 2026-12-16); a

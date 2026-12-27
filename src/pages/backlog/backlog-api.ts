@@ -36,7 +36,7 @@ const backlogLevels = (configuration: BacklogConfiguration) =>
 export const portfolioTypes = (configuration: BacklogConfiguration) =>
   configuration.portfolioBacklogs.flatMap((level) => level.workItemTypes.map((type) => type.name))
 
-// Epics and Features have these; backlog items don't. The delivery plan places items by them.
+// Epics and Features have these; backlog items don't. The delivery plan places items by them first, then by sprint (D96).
 export const startDateField = 'Microsoft.VSTS.Scheduling.StartDate'
 export const targetDateField = 'Microsoft.VSTS.Scheduling.TargetDate'
 const planFields = [startDateField, targetDateField]
@@ -71,12 +71,16 @@ export interface CreateDefaults {
 }
 
 export function createDefaults(team: TeamFieldValues, settings: TeamSettings, project: string): CreateDefaults {
-  const iteration = settings.defaultIteration ?? settings.backlogIteration
-  // The root iteration comes with an empty path. A default iteration set by the
-  // @currentIteration macro comes relative to the root, as `\Sprint 1`, which
-  // Azure DevOps refuses on a work item; the root is named after the project.
+  return { area: team.defaultValue, iteration: settingsPath(settings.defaultIteration ?? settings.backlogIteration, project) }
+}
+
+// The full path of an iteration in the team settings. The root iteration comes
+// with an empty path. A default iteration set by the @currentIteration macro comes
+// relative to the root, as `\Sprint 1`, which Azure DevOps refuses on a work item;
+// the root is named after the project.
+export function settingsPath(iteration: TeamSettings['backlogIteration'], project: string) {
   const path = iteration.path || iteration.name
-  return { area: team.defaultValue, iteration: path.startsWith('\\') ? `${project}${path}` : path }
+  return path.startsWith('\\') ? `${project}${path}` : path
 }
 
 export function backlogQuery(types: string[], areas: TeamFieldValue[]) {
@@ -156,6 +160,8 @@ export async function loadBacklog(client: AzureDevOpsClient) {
     childTypes: childTypes(configuration),
     topType: topType(configuration),
     createDefaults: createDefaults(team, settings, client.teamKey[0]),
+    // What a new item made in the delivery plan's tray gets, so it waits there (D96).
+    backlogIteration: settingsPath(settings.backlogIteration, client.teamKey[0]),
     orderField,
     effortField,
     columns,
@@ -201,15 +207,17 @@ export interface NewItem {
   type: string
   title: string
   parent?: number
+  // Instead of the team's default iteration.
+  iteration?: string
   // The last item at the new item's place in the backlog, which it goes below (D34).
   lastSiblingId?: number
 }
 
-export function createOperations({ title, parent }: NewItem, { area, iteration }: CreateDefaults, parentUrl?: string): PatchOperation[] {
+export function createOperations({ title, parent, iteration }: NewItem, defaults: CreateDefaults, parentUrl?: string): PatchOperation[] {
   return [
     { op: 'add', path: '/fields/System.Title', value: title },
-    { op: 'add', path: '/fields/System.AreaPath', value: area },
-    { op: 'add', path: '/fields/System.IterationPath', value: iteration },
+    { op: 'add', path: '/fields/System.AreaPath', value: defaults.area },
+    { op: 'add', path: '/fields/System.IterationPath', value: iteration ?? defaults.iteration },
     ...(parent === undefined || !parentUrl ? [] : [{ op: 'add' as const, path: '/relations/-', value: { rel: childParentLink, url: parentUrl } }]),
   ]
 }

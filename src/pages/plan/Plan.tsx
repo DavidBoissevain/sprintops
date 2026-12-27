@@ -8,9 +8,9 @@ import { cn } from '@/lib/utils'
 import type { AzureDevOpsClient, Iteration } from '../../lib/azure-devops.ts'
 import type { Backlog } from '../backlog/backlog-api.ts'
 import type { BacklogItem, BacklogNode } from '../backlog/backlog-tree.ts'
-import { spanOf } from './plan-dates.ts'
-import { barHeight, barMinWidth, barSegments, barTop, flatten, minRows, rowHeight, weeks } from './plan-geometry.ts'
-import { coveredSprints, formatSpan, layoutRows, sprintTotals, sprintWindow, xOfDay, type Grid, type Span } from './plan-layout.ts'
+import { spanOf, sprintSpans } from './plan-dates.ts'
+import { barFrame, barHeight, barSegments, barTop, flatten, minRows, rowHeight, weeks } from './plan-geometry.ts'
+import { coveredSprints, formatSpan, layoutRows, sprintTotals, sprintWindow, xOfDay, type Grid, type Snap, type Span } from './plan-layout.ts'
 import { formatDay, todayOf } from '../../lib/sprint-dates.ts'
 import { teamKeyOf } from './plan-storage.ts'
 import { columnWidthAt } from './plan-zoom.ts'
@@ -22,7 +22,6 @@ import { PlanSprintHeader } from './PlanSprintHeader.tsx'
 import { newChildType, trayGroups } from './plan-tray.ts'
 import { PlanTray } from './PlanTray.tsx'
 import { PointerTip } from './PointerTip.tsx'
-import { SnapToggle } from './SnapToggle.tsx'
 import { useBarDrag, type PlacedItem, type Preview } from './use-bar-drag.ts'
 import { useCreateSprint } from './use-create-sprint.ts'
 import { useMilestoneDrag } from './use-milestone-drag.ts'
@@ -37,6 +36,8 @@ interface PlanProps {
   client: AzureDevOpsClient
   backlog: Backlog
   iterations: Iteration[]
+  // Whether bars snap to whole sprints or to days.
+  snap: Snap
   onOpen: (node: BacklogNode) => void
   // Opens the new-item dialog, and the item made in it last.
   onNew: (type: string, parent?: BacklogNode) => void
@@ -46,12 +47,13 @@ interface PlanProps {
 const datesOf = formatSpan
 
 // The team's Epics and Features over its sprints, like the team's Miro board
-// (David, 2026-12-14). Bars write only Start and Target dates to Azure DevOps.
+// (David, 2026-12-14). Placing a bar writes only Start and Target dates to Azure
+// DevOps; an item without them shows in its sprint (D96).
 // Rows, colours and the share per sprint are kept in this browser.
-export function Plan({ client, backlog, iterations, onOpen, onNew, created }: PlanProps) {
+export function Plan({ client, backlog, iterations, snap, onOpen, onNew, created }: PlanProps) {
   const team = teamKeyOf(client.teamKey)
   const settings = usePlanSettings(team)
-  const { snap, zoom, rows, allocations, colourOf } = settings
+  const { zoom, rows, allocations, colourOf } = settings
   const [earlier, setEarlier] = useState(0)
   const [dragging, setDragging] = useState(false)
   // The milestone being edited, by its index, or a new one.
@@ -65,6 +67,7 @@ export function Plan({ client, backlog, iterations, onOpen, onNew, created }: Pl
   const today = todayOf()
 
   const { sprints, hasEarlier } = useMemo(() => sprintWindow(iterations, today, earlier), [iterations, today, earlier])
+  const spans = useMemo(() => sprintSpans(iterations), [iterations])
   const columnWidth = columnWidthAt(zoom)
   const grid: Grid = { sprints, columnWidth }
   const width = sprints.length * columnWidth
@@ -78,12 +81,12 @@ export function Plan({ client, backlog, iterations, onOpen, onNew, created }: Pl
     return flatten(backlog.tree).filter((node) => portfolio.has(node.type))
   }, [backlog])
   const placed: PlacedItem[] = items.flatMap((node) => {
-    const span = spanOf(node)
+    const span = spanOf(node, spans)
     return span ? [{ node, span }] : []
   })
   const groups = useMemo(
-    () => trayGroups(backlog.tree, backlog.portfolioTypes, backlog.topType, (node) => !!spanOf(node)),
-    [backlog],
+    () => trayGroups(backlog.tree, backlog.portfolioTypes, backlog.topType, (node) => !!spanOf(node, spans)),
+    [backlog, spans],
   )
   // The tray's height, kept in this browser once it is dragged.
   const trayLayout = useDefaultLayout({ id: 'sprintops.plan-tray', panelIds: ['plan', 'tray'], onlySaveAfterUserInteractions: true })
@@ -103,7 +106,9 @@ export function Plan({ client, backlog, iterations, onOpen, onNew, created }: Pl
     client,
     grid,
     sprints,
+    spans,
     width,
+    snap,
     settings,
     placed,
     layout,
@@ -155,9 +160,8 @@ export function Plan({ client, backlog, iterations, onOpen, onNew, created }: Pl
       <PlanBar
         key={ghost ? `incoming-${node.id}` : node.id}
         node={node}
-        left={left}
+        {...barFrame(left, right)}
         top={lifted?.live?.top ?? row * rowHeight + barTop}
-        width={Math.max(right - left, barMinWidth)}
         height={barHeight}
         colour={colourOf(node)}
         dates={datesOf(span)}
@@ -196,7 +200,6 @@ export function Plan({ client, backlog, iterations, onOpen, onNew, created }: Pl
         }
         toolbar={
           <>
-            <SnapToggle snap={snap} onChange={settings.changeSnap} />
             {sprints.length > 0 && <ZoomButtons zoom={zoom} onStep={stepZoom} />}
             {outside > 0 && (
               <span className="ml-3 text-sm text-muted-foreground">
@@ -270,11 +273,12 @@ export function Plan({ client, backlog, iterations, onOpen, onNew, created }: Pl
                           />
                         ),
                     )}
+                    {/* Before the bars, so a bar covers the lines and none crosses its title (D94). */}
                     {shownMilestones.map((milestone) => (
                       <div
                         key={milestone.index}
                         aria-hidden
-                        className="pointer-events-none absolute inset-y-0 z-10 border-l-2 border-dashed opacity-70"
+                        className="pointer-events-none absolute inset-y-0 border-l-2 border-dashed opacity-70"
                         style={{
                           left: middleOf(milestone.day) - 1,
                           borderColor: milestone.color,
@@ -282,16 +286,15 @@ export function Plan({ client, backlog, iterations, onOpen, onNew, created }: Pl
                       />
                     ))}
                     {showToday && (
-                      <div aria-hidden className="pointer-events-none absolute inset-y-0 z-10 w-0.5 bg-primary/60" style={{ left: todayX }} />
+                      <div aria-hidden className="pointer-events-none absolute inset-y-0 w-0.5 bg-primary/60" style={{ left: todayX }} />
                     )}
                     {landing && (
                       <div
                         aria-hidden
-                        className="pointer-events-none absolute z-10 rounded-lg border-2 border-dashed border-primary/50 bg-primary/5"
+                        className="pointer-events-none absolute z-10 rounded-[4px] border-2 border-dashed border-primary/50 bg-primary/5"
                         style={{
-                          left: xOfDay(grid, landing.span.from),
+                          ...barFrame(xOfDay(grid, landing.span.from), xOfDay(grid, landing.span.to)),
                           top: landing.row * rowHeight + barTop,
-                          width: Math.max(xOfDay(grid, landing.span.to) - xOfDay(grid, landing.span.from), barMinWidth),
                           height: barHeight,
                         }}
                       />
@@ -312,6 +315,7 @@ export function Plan({ client, backlog, iterations, onOpen, onNew, created }: Pl
             <PlanTray
               ref={tray}
               groups={groups}
+              spanOf={(node) => spanOf(node, spans)}
               topType={backlog.topType ?? 'Epic'}
               newTopType={backlog.topType}
               newChildType={newChildType(backlog.topType, backlog.childTypes, backlog.portfolioTypes)}

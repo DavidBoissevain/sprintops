@@ -47,10 +47,11 @@ Epics and Features as bars across the team's sprints.
 - Drag a bar to move or resize it, snapping to whole sprints or to days.
 - Zoom in and out with the buttons, or with Ctrl+scroll over the plan.
 - Give each bar a share of the team's time per sprint, and add milestones.
-- Drag Features from the tray onto the plan to give them dates, or back to clear them.
+- Epics and Features without Start and Target dates show in their sprint. Those without a sprint either wait in the tray.
+- Drag Features from the tray onto the plan to give them dates, or back to clear their dates and sprint.
 - Add new Epics and Features from the tray.
 
-Moving and resizing bars writes only Start and Target dates to Azure DevOps. Rows, colours and percentages are kept in your browser.
+Moving and resizing bars writes only Start and Target dates to Azure DevOps. Taking a bar off the plan clears those dates, and its sprint. Rows, colours and percentages are kept in your browser.
 
 ### Sprints
 - Create several sprints back to back, with a preview first.

@@ -2,7 +2,7 @@ import { createRootRoute, createRoute, createRouter, Navigate, redirect, type Ro
 import App from './App.tsx'
 import { isUsableName, loadStartTeam } from './lib/teams.ts'
 
-export type Page = 'home' | 'backlog' | 'taskboard' | 'plan' | 'sprints'
+export type Page = 'home' | 'backlog' | 'taskboard' | 'plan' | 'sprints' | 'settings'
 // The taskboard page's tabs: the board, the sprint's list, its capacity or its burndown.
 export type TaskboardView = 'board' | 'list' | 'capacity' | 'burndown'
 
@@ -87,10 +87,26 @@ const sprintsRoute = createRoute({
   staticData: { page: 'sprints' },
 })
 
+const settingsRoute = createRoute({
+  getParentRoute: () => teamRoute,
+  path: 'settings',
+  staticData: { page: 'settings' },
+})
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   projectsRoute,
-  teamRoute.addChildren([teamIndexRoute, backlogRoute, taskboardRoute, taskboardListRoute, taskboardCapacityRoute, taskboardBurndownRoute, planRoute, sprintsRoute]),
+  teamRoute.addChildren([
+    teamIndexRoute,
+    backlogRoute,
+    taskboardRoute,
+    taskboardListRoute,
+    taskboardCapacityRoute,
+    taskboardBurndownRoute,
+    planRoute,
+    sprintsRoute,
+    settingsRoute,
+  ]),
 ])
 
 // An unknown address goes to /, rendered by App's Outlet. Inside Azure DevOps the

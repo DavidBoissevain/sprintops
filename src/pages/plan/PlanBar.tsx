@@ -12,7 +12,7 @@ import {
 import { cn } from '@/lib/utils'
 import type { BacklogNode } from '../backlog/backlog-tree.ts'
 import { TypeIcon } from '../backlog/BacklogIcons.tsx'
-import { colourNames, planColours, planHover, type PlanColour } from './plan-colours.ts'
+import { colourNames, planCard, planColours, planIcon, type PlanColour } from './plan-colours.ts'
 import { PercentPopover } from './PercentPopover.tsx'
 
 export type BarDragMode = 'move' | 'from' | 'to'
@@ -49,10 +49,12 @@ interface PlanBarProps {
 
 const item = 'cursor-pointer'
 const segmentLabelMin = 44
+// Narrower than this, a bar has no icon, to leave room for the title.
+const iconMinWidth = 100
 
-// A Feature or Epic on the plan: big, soft and simple, like a sticky note
-// stretched over the sprints it runs in. Drag it to move it, drag an edge to
-// change its dates, click its name to open the item.
+// A Feature or Epic on the plan: a card with an edge in its colour, over the
+// sprints it runs in (D94). Drag it to move it, drag an edge to change its dates,
+// click its name to open the item.
 export function PlanBar({
   node,
   left,
@@ -70,6 +72,9 @@ export function PlanBar({
   onRemove,
   onPercent,
 }: PlanBarProps) {
+  const labels = segments.filter((segment) => segment.width >= segmentLabelMin)
+  const shares = labels.some((segment) => segment.percent !== undefined)
+
   function keyDown(event: KeyboardEvent) {
     if (event.key !== 'Enter' && event.key !== ' ') return
     event.preventDefault()
@@ -88,38 +93,36 @@ export function PlanBar({
             onPointerDown={(event) => onDragStart(event, 'move')}
             onKeyDown={keyDown}
             className={cn(
-              'group absolute flex cursor-grab touch-none items-center justify-center rounded-lg px-4 select-none',
-              'shadow-xs outline-none hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring',
+              'group absolute flex cursor-grab touch-none items-center pr-2.5 pl-3.5 select-none',
+              'outline-none focus-visible:ring-2 focus-visible:ring-ring',
               animated
-                ? 'transition-[left,top,width,background-color,box-shadow] duration-150 ease-out motion-reduce:transition-none'
-                : 'transition-[background-color,box-shadow]',
-              planColours[colour].bar,
-              planHover,
+                ? 'transition-[left,top,width,box-shadow] duration-150 ease-out motion-reduce:transition-none'
+                : 'transition-shadow',
+              planCard,
+              planColours[colour].plan,
               lifted && 'z-20 shadow-lg ring-2 ring-primary/40',
             )}
             style={{ left, top, width, height }}
           />
         }
       >
-        {segments.map(
-          (segment) =>
-            segment.width >= segmentLabelMin && (
-              <div key={segment.key} className="absolute top-1" style={{ left: segment.left + 4 }}>
-                {!lifted && (
-                  <PercentPopover sprintName={segment.sprintName} percent={segment.percent} onChange={(percent) => onPercent(segment.key, percent)} />
-                )}
-              </div>
-            ),
-        )}
-        <span className="flex min-w-0 items-center gap-1.5 pt-2 text-[0.9375rem] leading-tight font-medium">
-          <TypeIcon type={node.type} />
+        {!lifted &&
+          labels.map((segment) => (
+            // The first one lines up with the title.
+            <div key={segment.key} className="absolute bottom-0.5" style={{ left: segment.left === 0 ? 11 : segment.left + 2 }}>
+              <PercentPopover sprintName={segment.sprintName} percent={segment.percent} onChange={(percent) => onPercent(segment.key, percent)} />
+            </div>
+          ))}
+        {/* Stays in view while the start of the bar is scrolled away. */}
+        <span className={cn('sticky left-3.5 flex max-w-full min-w-0 items-center gap-1.5 text-[0.8125rem] leading-tight font-medium', shares && '-translate-y-2')}>
+          {width >= iconMinWidth && <TypeIcon type={node.type} className={planIcon} />}
           {/* Only the name opens the item, as in the backlog: the rest of the bar drags. */}
           <span
             onPointerDown={(event) => {
               event.stopPropagation()
               onDragStart(event, 'move', true)
             }}
-            className={cn('-mx-1 line-clamp-2 cursor-pointer rounded-md px-1 text-center transition-colors', !lifted && 'hover:bg-foreground/10')}
+            className={cn('-mx-1 cursor-pointer truncate rounded-md px-1 transition-colors', !lifted && 'hover:bg-foreground/10')}
           >
             {node.title}
           </span>
@@ -162,13 +165,13 @@ export function ColourMenu({ colour, onColour }: { colour: PlanColour; onColour:
   return (
     <ContextMenuSub>
       <ContextMenuSubTrigger className={item}>
-        <span className={cn('size-4 rounded border', planColours[colour].bar)} />
+        <span className={cn('size-4 rounded bg-(--plan)', planColours[colour].plan)} />
         Colour
       </ContextMenuSubTrigger>
       <ContextMenuSubContent className="w-40">
         {colourNames.map((name) => (
           <ContextMenuItem key={name} className={item} onClick={() => onColour(name)}>
-            <span className={cn('size-4 rounded border', planColours[name].bar)} />
+            <span className={cn('size-4 rounded bg-(--plan)', planColours[name].plan)} />
             {planColours[name].label}
             {name === colour && <Check className="ml-auto" />}
           </ContextMenuItem>

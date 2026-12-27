@@ -33,6 +33,9 @@ import { SignIn } from './pages/sign-in/SignIn.tsx'
 import { loadHome } from './pages/home/home-api.ts'
 import { Home } from './pages/home/Home.tsx'
 import { Plan } from './pages/plan/Plan.tsx'
+import type { Snap } from './pages/plan/plan-layout.ts'
+import { loadSnap, saveSnap } from './pages/plan/plan-storage.ts'
+import { Settings } from './pages/settings/Settings.tsx'
 import { Sprints } from './pages/sprints/Sprints.tsx'
 import { useMoveSprintItem } from './pages/taskboard/list/use-move-sprint-item.ts'
 import { Taskboard } from './pages/taskboard/Taskboard.tsx'
@@ -50,10 +53,11 @@ const pagePaths = {
   taskboardBurndown: '/$project/$team/taskboard/burndown',
   plan: '/$project/$team/plan',
   sprints: '/$project/$team/sprints',
+  settings: '/$project/$team/settings',
 } as const
 
 // The page and the team come from the address (D80): /<project>/<team>/backlog,
-// /taskboard (or its list, /taskboard/list), /plan or /sprints. The app starts on the backlog, and the logo opens the home
+// /taskboard (or its list, /taskboard/list), /plan, /sprints or /settings. The app starts on the backlog, and the logo opens the home
 // page at /projects (D64). The home page has no team in its address, so it uses
 // the team chosen last. An unknown address matches no page; the router's
 // not-found component then sends it to /, so its words are never taken as a team.
@@ -82,6 +86,8 @@ export default function App() {
   const [filter, setFilter] = useState(emptyFilter)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [columnSettings, setColumnSettings] = useState(loadColumnSettings)
+  // Chosen on the Settings page, used by the delivery plan (D95).
+  const [snap, setSnap] = useState(loadSnap)
   const scrollContainer = useRef<HTMLDivElement>(null)
   const client = useMemo(() => createClient(tokens, { organization: connection.organization, ...team }), [tokens, connection.organization, team])
   const teamKey = `${team.project}/${team.team}`
@@ -140,9 +146,9 @@ export default function App() {
   const backlogLevels = useMemo(() => levelsOf(backlogTypes ?? []), [backlogTypes])
   const createItem = useCreateItem(client, backlog.data?.createDefaults, backlog.data?.orderField)
 
-  function startNew(type: string, parent?: BacklogNode) {
+  function startNew(type: string, parent?: BacklogNode, iteration?: string) {
     setOpenItem(undefined)
-    setNewItem({ type, parent })
+    setNewItem({ type, parent, iteration })
   }
 
   // Once made, the item opens in the item dialog, where the rest is edited in place.
@@ -150,7 +156,7 @@ export default function App() {
     if (!backlog.data) return
     const lastSibling = lastSiblingId(backlog.data.tree, draft.parent, draft.type)
     createItem.mutate(
-      { type: draft.type, title, parent: draft.parent?.id, lastSiblingId: lastSibling },
+      { type: draft.type, title, parent: draft.parent?.id, iteration: draft.iteration, lastSiblingId: lastSibling },
       {
         onSuccess: ({ item }) => {
           setNewItem(undefined)
@@ -201,6 +207,11 @@ export default function App() {
     saveColumnSettings(next)
   }
 
+  function changeSnap(next: Snap) {
+    setSnap(next)
+    saveSnap(next)
+  }
+
   function changeSidebarWidth(width: number) {
     setSidebarWidth(width)
     saveSidebarWidth(width)
@@ -225,6 +236,7 @@ export default function App() {
       >
         <SiteHeader
           client={client}
+          team={team}
           home={page === 'home'}
           onSignOut={pat ? signOut : undefined}
         />
@@ -243,7 +255,9 @@ export default function App() {
               onWidthChange={changeSidebarWidth}
             />
             <SidebarInset className="min-h-0 min-w-0 bg-transparent md:peer-data-[variant=inset]:mt-0 md:peer-data-[variant=inset]:mr-6 md:peer-data-[variant=inset]:shadow-none">
-              {page === 'sprints' ? (
+              {page === 'settings' ? (
+                <Settings snap={snap} onSnapChange={changeSnap} />
+              ) : page === 'sprints' ? (
                 <Sprints key={client.teamKey.join('/')} client={client} />
               ) : page === 'taskboard' ? (
                 <Taskboard
@@ -272,8 +286,9 @@ export default function App() {
                       client={client}
                       backlog={backlog.data}
                       iterations={iterations.data}
+                      snap={snap}
                       onOpen={setOpenItem}
-                      onNew={startNew}
+                      onNew={(type, parent) => startNew(type, parent, backlog.data.backlogIteration)}
                       created={createItem.data?.item}
                     />
                   )}

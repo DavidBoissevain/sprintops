@@ -5,7 +5,7 @@ import { stepZoom } from './plan-zoom.ts'
 // Makes the plan's sprints narrower or wider.
 export function ZoomButtons({ zoom, onStep }: { zoom: number; onStep: (direction: 'in' | 'out') => void }) {
   return (
-    <div className="ml-3 flex items-center gap-1" role="group" aria-label="Zoom">
+    <div className="flex items-center gap-1" role="group" aria-label="Zoom">
       <Button
         variant="outline"
         size="icon"

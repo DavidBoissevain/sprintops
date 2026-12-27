@@ -5,8 +5,8 @@ import type { BarDragMode, BarSegment } from './PlanBar.tsx'
 
 // How wide a sprint is before zooming.
 export const baseColumnWidth = 248
-export const rowHeight = 68
-export const barHeight = 56
+export const rowHeight = 56
+export const barHeight = 48
 export const barTop = 10
 export const minRows = 5
 export const barMinWidth = 24
@@ -17,6 +17,10 @@ export interface BarBox {
   right: number
   top: number
 }
+
+// Where a bar between two edges is drawn: a little inside them, so neighbours and
+// the sprint lines stay apart. Dragging works with the edges themselves.
+export const barFrame = (left: number, right: number) => ({ left: left + 2, width: Math.max(right - left, barMinWidth) - 3 })
 
 export function flatten(nodes: BacklogNode[]): BacklogNode[] {
   return nodes.flatMap((node) => [node, ...flatten(node.children)])
