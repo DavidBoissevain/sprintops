@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BacklogNode } from '../../../pages/backlog/backlog-tree.ts'
-import { filterGroups, trayGroups, wordsOf } from '../../../pages/plan/plan-tray.ts'
+import { filterGroups, newChildType, trayGroups, wordsOf } from '../../../pages/plan/plan-tray.ts'
 
 const node = (id: number, type: string, title: string, children: BacklogNode[] = []): BacklogNode => ({
   id,
@@ -49,6 +49,19 @@ describe('trayGroups', () => {
 
   it('has no last group when every Feature has an Epic', () => {
     expect(trayGroups(tree.slice(0, 3), portfolio, 'Epic', isPlanned)).toHaveLength(3)
+  })
+})
+
+describe('newChildType', () => {
+  const childTypes = { Epic: 'Feature', Feature: 'Product Backlog Item' }
+
+  it('is the type below the top level', () => {
+    expect(newChildType('Epic', childTypes, portfolio)).toBe('Feature')
+  })
+
+  it('is nothing when the level below is not on the plan', () => {
+    expect(newChildType('Feature', childTypes, ['Feature'])).toBeUndefined()
+    expect(newChildType(undefined, childTypes, portfolio)).toBeUndefined()
   })
 })
 

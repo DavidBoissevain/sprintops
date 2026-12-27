@@ -7,11 +7,13 @@ import {
   loadMilestonePlan,
   loadRows,
   loadSnap,
+  loadZoom,
   saveAllocations,
   saveColours,
   saveMilestonePlan,
   saveRows,
   saveSnap,
+  saveZoom,
   teamKeyOf,
 } from '../../../pages/plan/plan-storage.ts'
 
@@ -68,5 +70,20 @@ describe('plan storage', () => {
     expect(loadSnap()).toBe('sprint')
     saveSnap('day')
     expect(loadSnap()).toBe('day')
+  })
+
+  it('keeps the zoom, at the normal width until it is changed', () => {
+    expect(loadZoom()).toBe(1)
+    saveZoom(0.62)
+    expect(loadZoom()).toBe(0.62)
+  })
+
+  it('does not trust a saved zoom', () => {
+    saveZoom(40)
+    expect(loadZoom()).toBe(2)
+    for (const saved of ['wide', '"1.5"', 'null']) {
+      localStorage.setItem('sprintops.plan-zoom', saved)
+      expect(loadZoom()).toBe(1)
+    }
   })
 })

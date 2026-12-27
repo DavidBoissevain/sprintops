@@ -1,0 +1,142 @@
+// @vitest-environment jsdom
+import { act, type ComponentProps } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { BacklogNode } from '../../../pages/backlog/backlog-tree.ts'
+import type { TrayGroup } from '../../../pages/plan/plan-tray.ts'
+import { PlanTray } from '../../../pages/plan/PlanTray.tsx'
+
+const node = (id: number, type: string, title: string): BacklogNode => ({ id, title, type, state: 'New', fields: {}, children: [] })
+
+const portal = node(1, 'Epic', 'Customer portal')
+const scanning = node(2, 'Epic', 'Warehouse scanning')
+const groups: TrayGroup[] = [
+  { epic: portal, open: [node(10, 'Feature', 'Address book')], plannedCount: 1 },
+  { epic: scanning, open: [], plannedCount: 0 },
+  { open: [node(30, 'Feature', 'Mail server')], plannedCount: 0 },
+]
+
+let container: HTMLElement
+let root: Root
+const onNew = vi.fn()
+const scrollIntoView = vi.fn()
+
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  // jsdom has no scrolling.
+  Element.prototype.scrollIntoView = scrollIntoView
+  container = document.body.appendChild(document.createElement('div'))
+  root = createRoot(container)
+})
+
+afterEach(() => {
+  act(() => root.unmount())
+  container.remove()
+  vi.clearAllMocks()
+  vi.unstubAllGlobals()
+})
+
+function show(props: Partial<ComponentProps<typeof PlanTray>> = {}) {
+  act(() =>
+    root.render(
+      <PlanTray
+        ref={null}
+        groups={groups}
+        topType="Epic"
+        newTopType="Epic"
+        newChildType="Feature"
+        onNew={onNew}
+        colourOf={() => 'purple'}
+        onColour={() => {}}
+        over={false}
+        onDragStart={() => {}}
+        onOpen={() => {}}
+        {...props}
+      />,
+    ),
+  )
+}
+
+const button = (name: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)
+const click = (element: HTMLElement | null | undefined) => act(() => element?.click())
+const rows = () => [...container.querySelectorAll<HTMLElement>('[role="option"]')]
+const picked = () => container.querySelector('[role="option"][aria-selected="true"]')?.textContent
+const search = () => container.querySelector('input') as HTMLInputElement
+
+function find(text: string) {
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(search(), text)
+    search().dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+
+describe('PlanTray [+]', () => {
+  it('makes an Epic without a parent', () => {
+    show()
+    click(button('New Epic'))
+    expect(onNew.mock.calls).toEqual([['Epic']])
+  })
+
+  it('makes a Feature under the picked Epic', () => {
+    show()
+    click(rows()[1])
+    click(button('New Feature under Warehouse scanning'))
+    expect(onNew.mock.calls).toEqual([['Feature', scanning]])
+  })
+
+  it('makes a Feature without a parent when No Epic is picked', () => {
+    show()
+    click(rows()[2])
+    click(button('New Feature'))
+    expect(onNew.mock.calls).toEqual([['Feature', undefined]])
+  })
+
+  it('is there for Epics on an empty backlog, but not for Features', () => {
+    show({ groups: [] })
+    expect(button('New Epic')).not.toBeNull()
+    expect(button('New Feature')).toBeNull()
+    expect(container.textContent).toContain('No Epics yet.')
+  })
+
+  it('stays when a search finds nothing', () => {
+    show()
+    find('nowhere')
+    expect(container.textContent).toContain('Nothing matches.')
+    expect(button('New Epic')).not.toBeNull()
+  })
+
+  it('is left out without a type to make', () => {
+    show({ newTopType: undefined, newChildType: undefined })
+    expect(button('New Epic')).toBeNull()
+    expect(button('New Feature under Customer portal')).toBeNull()
+  })
+})
+
+describe('PlanTray after an item is made', () => {
+  const made = node(3, 'Epic', 'Supplier onboarding')
+  const reloaded = [...groups.slice(0, 2), { epic: made, open: [], plannedCount: 0 }, groups[2]]
+
+  it('clears the search, and picks and scrolls to a new Epic once it is loaded', () => {
+    show()
+    find('address')
+    show({ created: made })
+    expect(search().value).toBe('')
+    expect(scrollIntoView).not.toHaveBeenCalled()
+    show({ created: made, groups: reloaded })
+    expect(picked()).toBe('Supplier onboarding')
+    expect(scrollIntoView).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the picked Epic when a Feature is made', () => {
+    show()
+    click(rows()[1])
+    show({ created: node(21, 'Feature', 'Offline mode') })
+    expect(picked()).toBe('Warehouse scanning')
+  })
+
+  it('picks nothing for an item made before the page was opened', () => {
+    show({ created: made, groups: reloaded })
+    expect(picked()).toContain('Customer portal')
+    expect(scrollIntoView).not.toHaveBeenCalled()
+  })
+})

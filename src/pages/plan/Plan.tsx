@@ -7,18 +7,19 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/componen
 import { cn } from '@/lib/utils'
 import type { AzureDevOpsClient, Iteration } from '../../lib/azure-devops.ts'
 import type { Backlog } from '../backlog/backlog-api.ts'
-import type { BacklogNode } from '../backlog/backlog-tree.ts'
+import type { BacklogItem, BacklogNode } from '../backlog/backlog-tree.ts'
 import { spanOf } from './plan-dates.ts'
-import { barHeight, barMinWidth, barSegments, barTop, columnWidth, flatten, minRows, rowHeight, weeks } from './plan-geometry.ts'
+import { barHeight, barMinWidth, barSegments, barTop, flatten, minRows, rowHeight, weeks } from './plan-geometry.ts'
 import { coveredSprints, formatSpan, layoutRows, sprintTotals, sprintWindow, xOfDay, type Grid, type Span } from './plan-layout.ts'
 import { formatDay, todayOf } from '../../lib/sprint-dates.ts'
 import { teamKeyOf } from './plan-storage.ts'
+import { columnWidthAt } from './plan-zoom.ts'
 import { MilestoneDialog } from './MilestoneDialog.tsx'
 import { MilestoneFlags } from './MilestoneFlags.tsx'
 import { MilestonePicker } from './MilestonePicker.tsx'
 import { PlanBar } from './PlanBar.tsx'
 import { PlanSprintHeader } from './PlanSprintHeader.tsx'
-import { trayGroups } from './plan-tray.ts'
+import { newChildType, trayGroups } from './plan-tray.ts'
 import { PlanTray } from './PlanTray.tsx'
 import { PointerTip } from './PointerTip.tsx'
 import { SnapToggle } from './SnapToggle.tsx'
@@ -28,13 +29,18 @@ import { useMilestoneDrag } from './use-milestone-drag.ts'
 import { useMilestones } from './use-milestones.ts'
 import { usePan } from './use-pan.ts'
 import { usePlanSettings } from './use-plan-settings.ts'
+import { usePlanZoom } from './use-plan-zoom.ts'
 import { usePointerDrag } from './use-pointer-drag.ts'
+import { ZoomButtons } from './ZoomButtons.tsx'
 
 interface PlanProps {
   client: AzureDevOpsClient
   backlog: Backlog
   iterations: Iteration[]
   onOpen: (node: BacklogNode) => void
+  // Opens the new-item dialog, and the item made in it last.
+  onNew: (type: string, parent?: BacklogNode) => void
+  created?: BacklogItem
 }
 
 const datesOf = formatSpan
@@ -42,10 +48,10 @@ const datesOf = formatSpan
 // The team's Epics and Features over its sprints, like the team's Miro board
 // (David, 2026-12-14). Bars write only Start and Target dates to Azure DevOps.
 // Rows, colours and the share per sprint are kept in this browser.
-export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
+export function Plan({ client, backlog, iterations, onOpen, onNew, created }: PlanProps) {
   const team = teamKeyOf(client.teamKey)
   const settings = usePlanSettings(team)
-  const { snap, rows, allocations, colourOf } = settings
+  const { snap, zoom, rows, allocations, colourOf } = settings
   const [earlier, setEarlier] = useState(0)
   const [dragging, setDragging] = useState(false)
   // The milestone being edited, by its index, or a new one.
@@ -59,8 +65,10 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
   const today = todayOf()
 
   const { sprints, hasEarlier } = useMemo(() => sprintWindow(iterations, today, earlier), [iterations, today, earlier])
+  const columnWidth = columnWidthAt(zoom)
   const grid: Grid = { sprints, columnWidth }
   const width = sprints.length * columnWidth
+  const stepZoom = usePlanZoom({ scroller, shown: sprints.length > 0, zoom, onZoom: settings.changeZoom, dragging })
   // Only the next sprint can be created, so upcoming sprints keep following on.
   const nextSprint = sprints.find((sprint) => !sprint.iteration)
   const createSprint = useCreateSprint(client, iterations)
@@ -189,6 +197,7 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
         toolbar={
           <>
             <SnapToggle snap={snap} onChange={settings.changeSnap} />
+            {sprints.length > 0 && <ZoomButtons zoom={zoom} onStep={stepZoom} />}
             {outside > 0 && (
               <span className="ml-3 text-sm text-muted-foreground">
                 {outside === 1 ? '1 planned item falls' : `${outside} planned items fall`} outside these sprints
@@ -219,6 +228,7 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
                   <div className="sticky top-0 z-30 border-b bg-background">
                     <PlanSprintHeader
                       sprints={sprints}
+                      columnWidth={columnWidth}
                       today={today}
                       totals={totals}
                       hasEarlier={hasEarlier}
@@ -298,11 +308,15 @@ export function Plan({ client, backlog, iterations, onOpen }: PlanProps) {
             )}
           </ResizablePanel>
           <ResizableHandle withHandle />
-          <ResizablePanel id="tray" defaultSize={260} minSize={110} groupResizeBehavior="preserve-pixel-size">
+          <ResizablePanel id="tray" defaultSize={260} minSize={144} groupResizeBehavior="preserve-pixel-size">
             <PlanTray
               ref={tray}
               groups={groups}
               topType={backlog.topType ?? 'Epic'}
+              newTopType={backlog.topType}
+              newChildType={newChildType(backlog.topType, backlog.childTypes, backlog.portfolioTypes)}
+              onNew={onNew}
+              created={created}
               colourOf={colourOf}
               onColour={settings.changeColour}
               over={!!preview?.overTray}

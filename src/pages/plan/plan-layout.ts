@@ -14,10 +14,10 @@ export const formatSpan = (span: Span) => `${formatDay(span.from)} – ${formatD
 export type Snap = 'sprint' | 'day'
 
 const sprintsBeforeToday = 2
-const daysAhead = 183
+const daysAhead = 365
 
 // The sprints the plan shows: two before the current one (plus `earlier` more), up
-// to about six months ahead. After the team's last sprint, upcoming sprints follow
+// to a year ahead. After the team's last sprint, upcoming sprints follow
 // in its length, and only those that end today or later are shown.
 export function sprintWindow(iterations: Iteration[], today: Day, earlier = 0) {
   const all = datedSprints(iterations)

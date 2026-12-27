@@ -1,5 +1,6 @@
 import { isPlanColour, type PlanColour } from './plan-colours.ts'
 import type { Allocation, Snap } from './plan-layout.ts'
+import { clampZoom } from './plan-zoom.ts'
 
 // What the delivery plan keeps in this browser. Azure DevOps has nowhere to keep
 // percentages, rows or colours: a Delivery Plan drops data of our own (checked
@@ -11,6 +12,7 @@ const keys = {
   colours: 'sprintops.plan-colours',
   milestones: 'sprintops.plan-milestones',
   snap: 'sprintops.plan-snap',
+  zoom: 'sprintops.plan-zoom',
 }
 
 // "Project/Team", from the client's `teamKey`.
@@ -85,3 +87,14 @@ export function saveSnap(snap: Snap) {
     // Storage is unavailable, so the choice lasts until the page reloads.
   }
 }
+
+export function loadZoom(): number {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(keys.zoom) ?? 'null')
+    return typeof saved === 'number' && Number.isFinite(saved) ? clampZoom(saved) : 1
+  } catch {
+    return 1
+  }
+}
+
+export const saveZoom = (zoom: number) => write(keys.zoom, zoom)

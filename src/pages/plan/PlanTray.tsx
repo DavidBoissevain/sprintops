@@ -1,8 +1,8 @@
-import { ExternalLink, Inbox, Search } from 'lucide-react'
-import { useState, type PointerEvent, type ReactNode, type Ref } from 'react'
+import { ExternalLink, Inbox, Plus, Search } from 'lucide-react'
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode, type Ref } from 'react'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { cn } from '@/lib/utils'
-import type { BacklogNode } from '../backlog/backlog-tree.ts'
+import type { BacklogItem, BacklogNode } from '../backlog/backlog-tree.ts'
 import { TypeIcon } from '../backlog/BacklogIcons.tsx'
 import { planColours, planHover, type PlanColour } from './plan-colours.ts'
 import { spanOf } from './plan-dates.ts'
@@ -15,6 +15,12 @@ interface PlanTrayProps {
   groups: TrayGroup[]
   // The top portfolio level, such as "Epic".
   topType: string
+  // What each [+] makes. Without a type there is no [+].
+  newTopType?: string
+  newChildType?: string
+  onNew: (type: string, parent?: BacklogNode) => void
+  // The item made last, in the new-item dialog.
+  created?: BacklogItem
   colourOf: (node: BacklogNode) => PlanColour
   onColour: (id: number, colour: PlanColour) => void
   // A bar is being dragged over the tray, to take it off the plan.
@@ -26,13 +32,40 @@ interface PlanTrayProps {
 
 // Epics on the left, the picked Epic's Features still to plan on the right
 // (David, 2026-12-16). Drag one onto the plan to give it dates, or drop a bar
-// here to clear them.
-export function PlanTray({ ref, groups, topType, colourOf, onColour, over, dragging, onDragStart, onOpen }: PlanTrayProps) {
+// here to clear them. The [+] above each side opens the new-item dialog (D92).
+export function PlanTray({
+  ref,
+  groups,
+  topType,
+  newTopType,
+  newChildType,
+  onNew,
+  created,
+  colourOf,
+  onColour,
+  over,
+  dragging,
+  onDragStart,
+  onOpen,
+}: PlanTrayProps) {
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<number>()
+  // A new item clears the search, which could hide it, and a new Epic is picked.
+  const [seen, setSeen] = useState(created)
+  if (created !== seen) {
+    setSeen(created)
+    if (created) setQuery('')
+    if (created && created.type === newTopType) setSelected(created.id)
+  }
   const words = wordsOf(query)
   const shown = filterGroups(groups, words)
   const current = shown.find((group) => groupKeyOf(group) === selected) ?? shown[0]
+  // The new Epic is at the bottom of the list, once the reloaded backlog has it.
+  const createdRow = useRef<HTMLButtonElement>(null)
+  const showsCreated = !!created && current?.epic?.id === created.id && selected === created.id
+  useEffect(() => {
+    if (showsCreated) createdRow.current?.scrollIntoView({ block: 'nearest' })
+  }, [showsCreated])
   const chip = (node: BacklogNode) => (
     <TrayChip
       key={node.id}
@@ -66,17 +99,18 @@ export function PlanTray({ ref, groups, topType, colourOf, onColour, over, dragg
           />
         </label>
       </div>
-      {!current ? (
-        <span className="text-xs text-muted-foreground">{groups.length === 0 ? 'Nothing to plan yet.' : 'Nothing matches.'}</span>
-      ) : (
-        <div className="grid min-h-0 flex-1 grid-cols-[17rem_1fr] overflow-hidden rounded-lg border bg-background">
-          <div role="listbox" aria-label={`${topType}s`} className="min-h-0 overflow-auto border-r p-1">
+      <div className="grid min-h-0 flex-1 grid-cols-[17rem_1fr] overflow-hidden rounded-lg border bg-background">
+        <div className="flex min-h-0 min-w-0 flex-col border-r">
+          <PaneHeader label={`${topType}s`} add={newTopType && `New ${newTopType}`} onAdd={() => newTopType && onNew(newTopType)} />
+          {!current && <span className="p-3 text-xs text-muted-foreground">{groups.length === 0 ? `No ${topType}s yet.` : 'Nothing matches.'}</span>}
+          <div role="listbox" aria-label={`${topType}s`} className="min-h-0 flex-1 overflow-auto p-1">
             {shown.map((group) => {
               const key = groupKeyOf(group)
               const span = group.epic && spanOf(group.epic)
               return (
                 <button
                   key={key}
+                  ref={key === created?.id ? createdRow : undefined}
                   type="button"
                   role="option"
                   aria-selected={group === current}
@@ -100,21 +134,58 @@ export function PlanTray({ ref, groups, topType, colourOf, onColour, over, dragg
               )
             })}
           </div>
-          <div className="flex min-h-0 flex-col gap-2.5 overflow-auto p-3">
-            {current.epic && <EpicLine epic={current.epic} chip={chip} />}
-            <span className="text-xs font-medium text-muted-foreground">
-              Features to plan
-              {current.plannedCount > 0 && ` · ${current.plannedCount} already on the plan`}
-            </span>
-            {current.open.length > 0 ? (
-              <div className="flex flex-wrap content-start gap-1.5">{current.open.map(chip)}</div>
-            ) : (
-              <span className="text-xs text-muted-foreground">
-                {current.plannedCount > 0 ? 'Every Feature is on the plan.' : `This ${topType} has no Features.`}
-              </span>
+        </div>
+        <div className="flex min-h-0 min-w-0 flex-col">
+          <PaneHeader
+            label={current?.plannedCount ? `Features to plan · ${current.plannedCount} already on the plan` : 'Features to plan'}
+            add={current && newChildType && `New ${newChildType}`}
+            under={current?.epic?.title}
+            onAdd={() => newChildType && onNew(newChildType, current?.epic)}
+          />
+          <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-auto p-3">
+            {groups.length === 0 && (
+              <span className="text-xs text-muted-foreground">Nothing to plan yet.{newTopType && ` Start with a new ${newTopType}.`}</span>
             )}
+            {current?.epic && <EpicLine epic={current.epic} chip={chip} />}
+            {current &&
+              (current.open.length > 0 ? (
+                <div className="flex flex-wrap content-start gap-1.5">{current.open.map(chip)}</div>
+              ) : (
+                <span className="text-xs text-muted-foreground">
+                  {current.plannedCount > 0 ? 'Every Feature is on the plan.' : `This ${topType} has no Features.`}
+                </span>
+              ))}
           </div>
         </div>
+      </div>
+    </div>
+  )
+}
+
+interface PaneHeaderProps {
+  label: string
+  // What the [+] says, such as "New Epic". Left out, there is no [+].
+  add?: string
+  // The item the new one goes below.
+  under?: string
+  onAdd: () => void
+}
+
+// Stays in place above each side of the tray while its list scrolls.
+function PaneHeader({ label, add, under, onAdd }: PaneHeaderProps) {
+  return (
+    <div className="flex h-8 shrink-0 items-center gap-2 border-b pr-1 pl-3">
+      <span className="min-w-0 truncate text-xs font-medium text-muted-foreground">{label}</span>
+      {add && (
+        <button
+          type="button"
+          aria-label={under ? `${add} under ${under}` : add}
+          title={add}
+          onClick={onAdd}
+          className="ml-auto flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-foreground/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <Plus className="size-4" />
+        </button>
       )}
     </div>
   )

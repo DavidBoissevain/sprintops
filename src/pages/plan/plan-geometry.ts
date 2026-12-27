@@ -3,7 +3,8 @@ import type { BacklogNode } from '../backlog/backlog-tree.ts'
 import { coveredSprints, xOfDay, type Allocation, type Grid, type Span } from './plan-layout.ts'
 import type { BarDragMode, BarSegment } from './PlanBar.tsx'
 
-export const columnWidth = 248
+// How wide a sprint is before zooming.
+export const baseColumnWidth = 248
 export const rowHeight = 68
 export const barHeight = 56
 export const barTop = 10

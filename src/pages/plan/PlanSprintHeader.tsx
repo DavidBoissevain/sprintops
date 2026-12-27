@@ -2,12 +2,15 @@ import { ChevronsLeft, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { formatDay, type Sprint } from '../../lib/sprint-dates.ts'
-import { columnWidth } from './plan-geometry.ts'
 import { formatPercent } from './plan-layout.ts'
 import type { useCreateSprint } from './use-create-sprint.ts'
 
+// Narrower than this, a sprint has no room for its name, total and Create button on one line.
+const narrowWidth = 150
+
 interface PlanSprintHeaderProps {
   sprints: Sprint[]
+  columnWidth: number
   today: number
   // The team's time planned per sprint, by sprint key.
   totals: Record<string, number>
@@ -18,29 +21,45 @@ interface PlanSprintHeaderProps {
   createSprint: ReturnType<typeof useCreateSprint>
 }
 
-// The sprints' names and dates over the plan's columns.
-export function PlanSprintHeader({ sprints, today, totals, hasEarlier, onEarlier, nextSprint, createSprint }: PlanSprintHeaderProps) {
+// The sprints' names and dates over the plan's columns. Zoomed out, a sprint's
+// total takes the place of its dates, which are in its tooltip.
+export function PlanSprintHeader({
+  sprints,
+  columnWidth,
+  today,
+  totals,
+  hasEarlier,
+  onEarlier,
+  nextSprint,
+  createSprint,
+}: PlanSprintHeaderProps) {
+  const narrow = columnWidth < narrowWidth
   return (
     <div className="flex">
       {sprints.map((sprint, index) => {
         const current = sprint.start <= today && today <= sprint.end
         const upcoming = !sprint.iteration
+        const dates = `${formatDay(sprint.start)} – ${formatDay(sprint.end)}`
+        const total = totals[sprint.key]
+        const createLabel = createSprint.isPending ? 'Creating…' : 'Create'
         return (
           <div
             key={sprint.key}
+            title={narrow ? `${sprint.name}\n${dates}` : undefined}
             className={cn(
-              'flex h-14 shrink-0 flex-col justify-center gap-0.5 border-l px-3 first:border-l-0',
+              'flex h-14 shrink-0 flex-col justify-center gap-0.5 border-l first:border-l-0',
+              narrow ? 'px-1.5' : 'px-3',
               current && 'bg-primary/5',
               upcoming && 'bg-[repeating-linear-gradient(135deg,transparent_0_7px,var(--border)_7px_8px)]',
             )}
             style={{ width: columnWidth }}
           >
-            <div className="flex items-center gap-2">
+            <div className={cn('flex items-center', narrow ? 'gap-1' : 'gap-2')}>
               {index === 0 && hasEarlier && (
                 <Button
                   variant="ghost"
                   size="icon-xs"
-                  className="-ml-1.5 text-muted-foreground"
+                  className={cn('text-muted-foreground', narrow ? '-ml-1' : '-ml-1.5')}
                   aria-label="Show three earlier sprints"
                   title="Show three earlier sprints"
                   onClick={onEarlier}
@@ -48,29 +67,43 @@ export function PlanSprintHeader({ sprints, today, totals, hasEarlier, onEarlier
                   <ChevronsLeft />
                 </Button>
               )}
-              <span className={cn('truncate text-base font-semibold', current && 'text-primary', upcoming && 'text-muted-foreground')}>
+              <span
+                className={cn(
+                  'truncate font-semibold',
+                  narrow ? 'text-sm' : 'text-base',
+                  current && 'text-primary',
+                  upcoming && 'text-muted-foreground',
+                )}
+              >
                 {sprint.name}
               </span>
-              {totals[sprint.key] !== undefined && <SprintTotal total={totals[sprint.key]} />}
+              {!narrow && total !== undefined && <SprintTotal total={total} />}
               {sprint === nextSprint && (
                 <Button
                   variant="outline"
-                  size="xs"
+                  size={narrow ? 'icon-xs' : 'xs'}
                   className="ml-auto bg-background"
                   disabled={createSprint.isPending}
-                  title={`Create ${sprint.name} (${formatDay(sprint.start)} – ${formatDay(sprint.end)}) in Azure DevOps and add it to this team`}
+                  aria-label={narrow ? createLabel : undefined}
+                  title={`Create ${sprint.name} (${dates}) in Azure DevOps and add it to this team`}
                   onClick={() => createSprint.mutate(sprint)}
                 >
                   <Plus />
-                  {createSprint.isPending ? 'Creating…' : 'Create'}
+                  {!narrow && createLabel}
                 </Button>
               )}
             </div>
-            <span className="truncate text-xs text-muted-foreground">
-              {formatDay(sprint.start)} – {formatDay(sprint.end)}
-              {current && ' · now'}
-              {upcoming && ' · not created'}
-            </span>
+            {narrow && total !== undefined ? (
+              <span className="flex">
+                <SprintTotal total={total} />
+              </span>
+            ) : (
+              <span className="truncate text-xs text-muted-foreground">
+                {dates}
+                {current && ' · now'}
+                {upcoming && ' · not created'}
+              </span>
+            )}
           </div>
         )
       })}

@@ -33,6 +33,13 @@ export function trayGroups(
   return loose.length ? [...groups, groupOf(loose)] : groups
 }
 
+// What the tray's [+] makes below a top item, such as "Feature". Nothing when the
+// level below isn't on the plan, such as backlog items.
+export function newChildType(topType: string | undefined, childTypes: Record<string, string>, portfolioTypes: string[]) {
+  const child = topType && childTypes[topType]
+  return child && portfolioTypes.includes(child) ? child : undefined
+}
+
 export const wordsOf = (query: string) => query.trim().toLowerCase().split(/\s+/).filter(Boolean)
 
 const matches = (node: BacklogNode, words: string[]) => words.every((word) => `${node.title} ${node.id}`.toLowerCase().includes(word))

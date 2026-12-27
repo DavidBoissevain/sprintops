@@ -273,6 +273,8 @@ export default function App() {
                       backlog={backlog.data}
                       iterations={iterations.data}
                       onOpen={setOpenItem}
+                      onNew={startNew}
+                      created={createItem.data?.item}
                     />
                   )}
                 </>

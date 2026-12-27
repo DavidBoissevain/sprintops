@@ -63,7 +63,9 @@ describe('sprintWindow', () => {
     expect(sprints.map((sprint) => sprint.name).slice(0, 4)).toEqual(['Sprint 2', 'Sprint 3', 'Sprint 4', 'Sprint 5'])
     expect(sprints[3]).toMatchObject({ start: d('2027-01-25'), end: d('2027-02-14') })
     expect(sprints[3].iteration).toBeUndefined()
-    expect(sprints.at(-1)!.start).toBeLessThanOrEqual(d('2027-01-10') + 183)
+    // The last one is the sprint a year from today.
+    expect(sprints.at(-1)!.start).toBeLessThanOrEqual(d('2027-01-10') + 365)
+    expect(sprints.at(-1)!.end).toBeGreaterThanOrEqual(d('2027-01-10') + 365)
     expect(hasEarlier).toBe(true)
   })
 
