@@ -130,7 +130,8 @@ export function PlanBar({
             </div>
           ))}
         {/* Stays in view while the start of the bar is scrolled away. Leaves room for the
-            percentages also when none is filled in, so the title never moves for them. */}
+            percentages also when none is filled in, so the title never moves for them. Without
+            that row, a long title gets a second line (D103). */}
         <span className={cn('sticky left-3.5 flex max-w-full min-w-0 items-center text-[0.8125rem] leading-tight font-medium', labels.length > 0 && '-translate-y-2')}>
           {/* Only the name opens the item, as in the backlog: the rest of the bar drags. */}
           <span
@@ -143,7 +144,11 @@ export function PlanBar({
                   }
             }
             onClick={finished ? onOpen : undefined}
-            className={cn('-mx-1 cursor-pointer truncate rounded-md px-1 transition-colors', !lifted && 'hover:bg-foreground/10')}
+            className={cn(
+              '-mx-1 cursor-pointer rounded-md px-1 transition-colors',
+              labels.length > 0 ? 'truncate' : 'line-clamp-2 break-words',
+              !lifted && 'hover:bg-foreground/10',
+            )}
           >
             {node.title}
           </span>

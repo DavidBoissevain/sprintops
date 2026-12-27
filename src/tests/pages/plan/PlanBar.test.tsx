@@ -94,6 +94,17 @@ describe('PlanBar', () => {
     expect(titleClass()).toBe(empty)
   })
 
+  it('gives the title a second line only without percentages under it', () => {
+    const title = () => container.querySelector('.sticky > span')
+    show({ segments: [{ key: 'a', sprintName: 'Sprint 1', left: 0, width: 100 }] })
+    expect(title()?.classList).toContain('truncate')
+    expect(title()?.classList).not.toContain('line-clamp-2')
+    show({ segments: [] })
+    expect(title()?.classList).toContain('line-clamp-2')
+    expect(title()?.classList).not.toContain('truncate')
+    expect(container.querySelector('.sticky')?.classList).not.toContain('-translate-y-2')
+  })
+
   it('opens the item from its title only, and drags from the rest of the bar', () => {
     show()
     const title = [...container.querySelectorAll('span')].find((span) => span.textContent === 'Address book' && span.childElementCount === 0)

@@ -1,7 +1,6 @@
-import { Plus } from 'lucide-react'
+import { Eye, EyeOff, Plus } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useMemo, useRef, useState } from 'react'
-import { useDefaultLayout } from 'react-resizable-panels'
 import { Button } from '@/components/ui/button'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { cn } from '@/lib/utils'
@@ -34,6 +33,7 @@ import type { PlanLayout } from './use-plan-layout.ts'
 import { usePlanSettings } from './use-plan-settings.ts'
 import { usePlanZoom } from './use-plan-zoom.ts'
 import { usePointerDrag } from './use-pointer-drag.ts'
+import { useTrayPanel } from './use-tray-panel.ts'
 import { ZoomButtons } from './ZoomButtons.tsx'
 
 interface PlanProps {
@@ -61,7 +61,7 @@ const datesOf = formatSpan
 // sprints on screen, but can't be moved (D99).
 // Rows, colours and the share per sprint are kept next to the work items (D100).
 export function Plan({ client, backlog, iterations, snap, barLook, kept, undo, onOpen, onNew, created }: PlanProps) {
-  const { zoom, changeZoom } = usePlanSettings()
+  const { zoom, changeZoom, showPercentages, changeShowPercentages } = usePlanSettings()
   const { rows, allocations, colours } = kept
   const colourOf = (node: BacklogNode) => colours[node.id] ?? defaultColour(node.type)
   const [earlier, setEarlier] = useState(0)
@@ -108,8 +108,7 @@ export function Plan({ client, backlog, iterations, snap, barLook, kept, undo, o
     () => trayGroups(backlog.tree, backlog.portfolioTypes, backlog.topType, (node) => !!spanOf(node, spans)),
     [backlog, spans],
   )
-  // The tray's height, kept in this browser once it is dragged.
-  const trayLayout = useDefaultLayout({ id: 'sprintops.plan-tray', panelIds: ['plan', 'tray'], onlySaveAfterUserInteractions: true })
+  const trayPanel = useTrayPanel()
   const layout = layoutRows(
     placed.map(({ node, span }) => ({ id: node.id, span })),
     rows,
@@ -202,7 +201,7 @@ export function Plan({ client, backlog, iterations, snap, barLook, kept, undo, o
         colour={colourOf(node)}
         look={barLook}
         dates={datesOf(span)}
-        segments={barSegments(grid, sprints, allocations[node.id], span, left, right)}
+        segments={showPercentages ? barSegments(grid, sprints, allocations[node.id], span, left, right) : []}
         lifted={!!lifted}
         animated={!ghost && !lifted && (!!settling?.has(node.id) || !!preview)}
         selected={selected.has(node.id)}
@@ -238,6 +237,18 @@ export function Plan({ client, backlog, iterations, snap, barLook, kept, undo, o
         title="Delivery plan"
         actions={
           <>
+            {sprints.length > 0 && (
+              <Button
+                variant="ghost"
+                aria-pressed={showPercentages}
+                title={showPercentages ? 'Hide percentages' : 'Show percentages'}
+                className={cn(!showPercentages && 'text-muted-foreground')}
+                onClick={() => changeShowPercentages(!showPercentages)}
+              >
+                {showPercentages ? <Eye /> : <EyeOff />}
+                Percentages
+              </Button>
+            )}
             <MilestonePicker client={client} milestones={milestones} />
             <Button
               variant="outline"
@@ -272,9 +283,12 @@ export function Plan({ client, backlog, iterations, snap, barLook, kept, undo, o
       >
         <ResizablePanelGroup
           orientation="vertical"
-          className="min-h-0 flex-1"
-          defaultLayout={trayLayout.defaultLayout}
-          onLayoutChanged={trayLayout.onLayoutChanged}
+          className={cn(
+            'min-h-0 flex-1',
+            trayPanel.sliding &&
+              'motion-safe:not-data-resizing:*:data-panel:[transition:flex-grow_220ms_cubic-bezier(0.2,0.8,0.2,1)]',
+          )}
+          {...trayPanel.groupProps}
         >
           <ResizablePanel id="plan" minSize={120}>
             {sprints.length === 0 ? (
@@ -288,7 +302,7 @@ export function Plan({ client, backlog, iterations, snap, barLook, kept, undo, o
                       sprints={sprints}
                       columnWidth={columnWidth}
                       today={today}
-                      totals={totals}
+                      totals={showPercentages ? totals : {}}
                       hasEarlier={hasEarlier}
                       onEarlier={() => setEarlier(earlier + 3)}
                       nextSprint={nextSprint}
@@ -374,9 +388,11 @@ export function Plan({ client, backlog, iterations, snap, barLook, kept, undo, o
             )}
           </ResizablePanel>
           <ResizableHandle withHandle />
-          <ResizablePanel id="tray" defaultSize={260} minSize={144} groupResizeBehavior="preserve-pixel-size">
+          <ResizablePanel id="tray" groupResizeBehavior="preserve-pixel-size" {...trayPanel.panelProps}>
             <PlanTray
               ref={tray}
+              collapsed={trayPanel.collapsed}
+              onToggle={trayPanel.toggle}
               groups={groups}
               spanOf={(node) => spanOf(node, spans)}
               topType={backlog.topType ?? 'Epic'}

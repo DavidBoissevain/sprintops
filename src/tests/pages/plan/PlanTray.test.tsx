@@ -19,6 +19,7 @@ const groups: TrayGroup[] = [
 let container: HTMLElement
 let root: Root
 const onNew = vi.fn()
+const onToggle = vi.fn()
 const scrollIntoView = vi.fn()
 
 beforeEach(() => {
@@ -41,6 +42,8 @@ function show(props: Partial<ComponentProps<typeof PlanTray>> = {}) {
     root.render(
       <PlanTray
         ref={null}
+        collapsed={false}
+        onToggle={onToggle}
         groups={groups}
         spanOf={() => undefined}
         topType="Epic"
@@ -123,6 +126,23 @@ describe('PlanTray Epics on the plan', () => {
     expect(container.textContent).toContain('On the plan · 4 Jan – 24 Jan')
     expect(rows()[0].title).toBe('On the plan · 4 Jan – 24 Jan')
     expect(rows()[1].title).toBe('')
+  })
+})
+
+describe('PlanTray collapsed', () => {
+  it('keeps only the button to open it within reach', () => {
+    show()
+    expect(container.querySelector('[inert]')).toBeNull()
+    click(button('Collapse tray'))
+    expect(onToggle).toHaveBeenCalledOnce()
+    show({ collapsed: true })
+    const reachable = [...container.querySelectorAll('button, input')].filter((element) => !element.closest('[inert]'))
+    expect(reachable).toEqual([button('Expand tray')])
+  })
+
+  it('still says what dropping a bar on it does', () => {
+    show({ collapsed: true, over: true })
+    expect(container.textContent).toContain('Drop to remove from the plan')
   })
 })
 

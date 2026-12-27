@@ -7,14 +7,18 @@ import {
   loadColours,
   loadMilestonePlan,
   loadRows,
+  loadShowPercentages,
   loadSnap,
+  loadTrayCollapsed,
   loadZoom,
   saveAllocations,
   saveBarLook,
   saveColours,
   saveMilestonePlan,
   saveRows,
+  saveShowPercentages,
   saveSnap,
+  saveTrayCollapsed,
   saveZoom,
   teamKeyOf,
 } from '../../../pages/plan/plan-storage.ts'
@@ -82,6 +86,24 @@ describe('plan storage', () => {
       localStorage.setItem('sprintops.plan-bar-look', saved)
       expect(loadBarLook()).toBe('subtle')
     }
+  })
+
+  it('shows percentages until they are hidden', () => {
+    expect(loadShowPercentages()).toBe(true)
+    saveShowPercentages(false)
+    expect(loadShowPercentages()).toBe(false)
+    saveShowPercentages(true)
+    expect(loadShowPercentages()).toBe(true)
+    localStorage.setItem('sprintops.plan-percentages', 'maybe')
+    expect(loadShowPercentages()).toBe(true)
+  })
+
+  it('keeps the tray open until it is collapsed', () => {
+    expect(loadTrayCollapsed()).toBe(false)
+    saveTrayCollapsed(true)
+    expect(loadTrayCollapsed()).toBe(true)
+    saveTrayCollapsed(false)
+    expect(loadTrayCollapsed()).toBe(false)
   })
 
   it('keeps the zoom, at the normal width until it is changed', () => {

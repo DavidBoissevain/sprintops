@@ -1,4 +1,4 @@
-import { ExternalLink, Inbox, Plus, Search } from 'lucide-react'
+import { ChevronDown, ExternalLink, Inbox, Plus, Search } from 'lucide-react'
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode, type Ref } from 'react'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { cn } from '@/lib/utils'
@@ -11,6 +11,9 @@ import { filterGroups, groupKeyOf, wordsOf, type TrayGroup } from './plan-tray.t
 
 interface PlanTrayProps {
   ref: Ref<HTMLDivElement>
+  // Only the top row shows, as a bar with the button to open the tray again.
+  collapsed: boolean
+  onToggle: () => void
   groups: TrayGroup[]
   // Where an item sits on the plan, or nothing when it isn't on it.
   spanOf: (node: BacklogNode) => Span | undefined
@@ -35,8 +38,11 @@ interface PlanTrayProps {
 // Epics on the left, the picked Epic's Features still to plan on the right
 // (David, 2026-12-16). Drag one onto the plan to give it dates, or drop a bar
 // here to clear them and its sprint (D96). The [+] above each side opens the new-item dialog (D92).
+// Collapsed, it is a bar that still takes bars dropped on it (D104).
 export function PlanTray({
   ref,
+  collapsed,
+  onToggle,
   groups,
   spanOf,
   topType,
@@ -83,17 +89,34 @@ export function PlanTray({
       onColour={onColour}
     />
   )
+  const fade = cn('transition-opacity duration-200 motion-reduce:transition-none', collapsed && 'opacity-0')
 
   return (
-    <div ref={ref} className={cn('flex h-full flex-col gap-2 bg-muted/30 px-3 py-2.5 transition-colors', over && 'bg-primary/10')}>
-      <div className="flex items-center gap-3">
+    <div
+      ref={ref}
+      className={cn(
+        'flex h-full flex-col gap-2 overflow-hidden bg-muted/30 px-3 transition-[background-color,padding] duration-200 motion-reduce:transition-none',
+        collapsed ? 'py-1' : 'py-2.5',
+        over && 'bg-primary/10',
+      )}
+    >
+      <div className="flex h-7 shrink-0 items-center gap-3">
+        <button
+          type="button"
+          aria-label={collapsed ? 'Expand tray' : 'Collapse tray'}
+          title={collapsed ? 'Expand tray' : 'Collapse tray'}
+          onClick={onToggle}
+          className="-ml-1 flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-foreground/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <ChevronDown className={cn('size-4 transition-transform duration-200 motion-reduce:transition-none', collapsed && 'rotate-180')} />
+        </button>
         {over && (
           <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
             <Inbox className="size-3.5" />
             Drop to remove from the plan
           </span>
         )}
-        <label className="relative ml-auto">
+        <label inert={collapsed} className={cn('relative ml-auto', fade)}>
           <Search className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <input
             value={query}
@@ -104,7 +127,7 @@ export function PlanTray({
           />
         </label>
       </div>
-      <div className="grid min-h-0 flex-1 grid-cols-[17rem_1fr] overflow-hidden rounded-lg border bg-background">
+      <div inert={collapsed} className={cn('grid min-h-0 flex-1 grid-cols-[17rem_1fr] overflow-hidden rounded-lg border bg-background', fade)}>
         <div className="flex min-h-0 min-w-0 flex-col border-r">
           <PaneHeader label={`${topType}s`} add={newTopType && `New ${newTopType}`} onAdd={() => newTopType && onNew(newTopType)} />
           {!current && <span className="p-3 text-xs text-muted-foreground">{groups.length === 0 ? `No ${topType}s yet.` : 'Nothing matches.'}</span>}

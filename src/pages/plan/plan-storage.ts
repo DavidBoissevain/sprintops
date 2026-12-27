@@ -2,8 +2,8 @@ import { isBarLook, isPlanColour, type BarLook, type PlanColour } from './plan-c
 import type { Allocation, Snap } from './plan-layout.ts'
 import { clampZoom } from './plan-zoom.ts'
 
-// What the delivery plan keeps in this browser: the zoom, snap and look of the bars,
-// and outside Azure DevOps also the rows, percentages, colours and milestone plan. Inside it the team shares
+// What the delivery plan keeps in this browser: the zoom, snap, look of the bars,
+// whether percentages show and whether the tray is collapsed, and outside Azure DevOps also the rows, percentages, colours and milestone plan. Inside it the team shares
 // those (`plan-store.ts`, D100), and what is here only fills a team's first shared plan.
 // Item ids are unique across the organization; rows and percentages are per team, as
 // each team plans its own time.
@@ -15,6 +15,8 @@ const keys = {
   snap: 'sprintops.plan-snap',
   barLook: 'sprintops.plan-bar-look',
   zoom: 'sprintops.plan-zoom',
+  showPercentages: 'sprintops.plan-percentages',
+  trayCollapsed: 'sprintops.plan-tray-collapsed',
 }
 
 // "Project/Team", from the client's `teamKey`.
@@ -125,3 +127,23 @@ export function loadZoom(): number {
 }
 
 export const saveZoom = (zoom: number) => write(keys.zoom, zoom)
+
+export function loadShowPercentages(): boolean {
+  try {
+    return localStorage.getItem(keys.showPercentages) !== 'false'
+  } catch {
+    return true
+  }
+}
+
+export const saveShowPercentages = (show: boolean) => write(keys.showPercentages, show)
+
+export function loadTrayCollapsed(): boolean {
+  try {
+    return localStorage.getItem(keys.trayCollapsed) === 'true'
+  } catch {
+    return false
+  }
+}
+
+export const saveTrayCollapsed = (collapsed: boolean) => write(keys.trayCollapsed, collapsed)
