@@ -4,7 +4,7 @@ import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } 
 import { cn } from '@/lib/utils'
 import type { BacklogItem, BacklogNode } from '../backlog/backlog-tree.ts'
 import { TypeIcon } from '../backlog/BacklogIcons.tsx'
-import { planCard, planColours, planIcon, type PlanColour } from './plan-colours.ts'
+import { planColours, planLooks, type BarLook, type PlanColour } from './plan-colours.ts'
 import { ColourMenu } from './PlanBar.tsx'
 import { formatSpan, type Span } from './plan-layout.ts'
 import { filterGroups, groupKeyOf, wordsOf, type TrayGroup } from './plan-tray.ts'
@@ -23,6 +23,7 @@ interface PlanTrayProps {
   // The item made last, in the new-item dialog.
   created?: BacklogItem
   colourOf: (node: BacklogNode) => PlanColour
+  look: BarLook
   onColour: (id: number, colour: PlanColour) => void
   // A bar is being dragged over the tray, to take it off the plan.
   over: boolean
@@ -44,6 +45,7 @@ export function PlanTray({
   onNew,
   created,
   colourOf,
+  look,
   onColour,
   over,
   dragging,
@@ -74,6 +76,7 @@ export function PlanTray({
       node={node}
       words={words}
       colour={colourOf(node)}
+      look={look}
       dragging={dragging === node.id}
       onDragStart={onDragStart}
       onOpen={onOpen}
@@ -208,13 +211,14 @@ interface TrayChipProps {
   node: BacklogNode
   words: string[]
   colour: PlanColour
+  look: BarLook
   dragging: boolean
   onDragStart: (event: PointerEvent, node: BacklogNode) => void
   onOpen: (node: BacklogNode) => void
   onColour: (id: number, colour: PlanColour) => void
 }
 
-function TrayChip({ node, words, colour, dragging, onDragStart, onOpen, onColour }: TrayChipProps) {
+function TrayChip({ node, words, colour, look, dragging, onDragStart, onOpen, onColour }: TrayChipProps) {
   return (
     <ContextMenu>
       <ContextMenuTrigger
@@ -226,14 +230,14 @@ function TrayChip({ node, words, colour, dragging, onDragStart, onOpen, onColour
             onClick={(event) => event.detail === 0 && onOpen(node)}
             className={cn(
               'relative flex h-8 max-w-72 cursor-grab touch-none items-center gap-1.5 pr-2.5 pl-3 text-[0.8125rem] font-medium transition-shadow select-none',
-              planCard,
+              planLooks[look].card,
               planColours[colour].plan,
               dragging && 'opacity-40',
             )}
           />
         }
       >
-        <TypeIcon type={node.type} className={planIcon} />
+        <TypeIcon type={node.type} className={planLooks[look].icon} />
         <span className="truncate">
           <Highlight text={node.title} words={words} />
         </span>

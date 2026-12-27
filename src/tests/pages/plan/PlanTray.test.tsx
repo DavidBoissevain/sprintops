@@ -48,6 +48,7 @@ function show(props: Partial<ComponentProps<typeof PlanTray>> = {}) {
         newChildType="Feature"
         onNew={onNew}
         colourOf={() => 'purple'}
+        look="subtle"
         onColour={() => {}}
         over={false}
         onDragStart={() => {}}
@@ -122,6 +123,16 @@ describe('PlanTray Epics on the plan', () => {
     expect(container.textContent).toContain('On the plan · 4 Jan – 24 Jan')
     expect(rows()[0].title).toBe('On the plan · 4 Jan – 24 Jan')
     expect(rows()[1].title).toBe('')
+  })
+})
+
+describe('PlanTray chips', () => {
+  it('show as much colour as the bars', () => {
+    const chip = () => container.querySelector('button.touch-none')?.className
+    show()
+    expect(chip()).toContain('bg-card')
+    show({ look: 'strong' })
+    expect(chip()).toContain('bg-(--plan-solid)')
   })
 })
 

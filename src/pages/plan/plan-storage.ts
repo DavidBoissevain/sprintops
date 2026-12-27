@@ -1,9 +1,9 @@
-import { isPlanColour, type PlanColour } from './plan-colours.ts'
+import { isBarLook, isPlanColour, type BarLook, type PlanColour } from './plan-colours.ts'
 import type { Allocation, Snap } from './plan-layout.ts'
 import { clampZoom } from './plan-zoom.ts'
 
-// What the delivery plan keeps in this browser: the zoom and snap, and outside Azure
-// DevOps also the rows, percentages, colours and milestone plan. Inside it the team shares
+// What the delivery plan keeps in this browser: the zoom, snap and look of the bars,
+// and outside Azure DevOps also the rows, percentages, colours and milestone plan. Inside it the team shares
 // those (`plan-store.ts`, D100), and what is here only fills a team's first shared plan.
 // Item ids are unique across the organization; rows and percentages are per team, as
 // each team plans its own time.
@@ -13,6 +13,7 @@ const keys = {
   colours: 'sprintops.plan-colours',
   milestones: 'sprintops.plan-milestones',
   snap: 'sprintops.plan-snap',
+  barLook: 'sprintops.plan-bar-look',
   zoom: 'sprintops.plan-zoom',
 }
 
@@ -92,6 +93,23 @@ export function loadSnap(): Snap {
 export function saveSnap(snap: Snap) {
   try {
     localStorage.setItem(keys.snap, snap)
+  } catch {
+    // Storage is unavailable, so the choice lasts until the page reloads.
+  }
+}
+
+export function loadBarLook(): BarLook {
+  try {
+    const saved = localStorage.getItem(keys.barLook)
+    return isBarLook(saved) ? saved : 'subtle'
+  } catch {
+    return 'subtle'
+  }
+}
+
+export function saveBarLook(look: BarLook) {
+  try {
+    localStorage.setItem(keys.barLook, look)
   } catch {
     // Storage is unavailable, so the choice lasts until the page reloads.
   }

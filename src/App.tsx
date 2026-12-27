@@ -33,8 +33,9 @@ import { SignIn } from './pages/sign-in/SignIn.tsx'
 import { loadHome } from './pages/home/home-api.ts'
 import { Home } from './pages/home/Home.tsx'
 import { Plan } from './pages/plan/Plan.tsx'
+import type { BarLook } from './pages/plan/plan-colours.ts'
 import type { Snap } from './pages/plan/plan-layout.ts'
-import { loadSnap, saveSnap } from './pages/plan/plan-storage.ts'
+import { loadBarLook, loadSnap, saveBarLook, saveSnap } from './pages/plan/plan-storage.ts'
 import { usePlanDates } from './pages/plan/use-plan-dates.ts'
 import { usePlanLayout } from './pages/plan/use-plan-layout.ts'
 import { Settings } from './pages/settings/Settings.tsx'
@@ -88,8 +89,9 @@ export default function App() {
   const [filter, setFilter] = useState(emptyFilter)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [columnSettings, setColumnSettings] = useState(loadColumnSettings)
-  // Chosen on the Settings page, used by the delivery plan (D95).
+  // Chosen on the Settings page, used by the delivery plan (D95, D102).
   const [snap, setSnap] = useState(loadSnap)
+  const [barLook, setBarLook] = useState(loadBarLook)
   const scrollContainer = useRef<HTMLDivElement>(null)
   const client = useMemo(() => createClient(tokens, { organization: connection.organization, ...team }), [tokens, connection.organization, team])
   const teamKey = `${team.project}/${team.team}`
@@ -224,6 +226,11 @@ export default function App() {
     saveSnap(next)
   }
 
+  function changeBarLook(next: BarLook) {
+    setBarLook(next)
+    saveBarLook(next)
+  }
+
   function changeSidebarWidth(width: number) {
     setSidebarWidth(width)
     saveSidebarWidth(width)
@@ -268,7 +275,7 @@ export default function App() {
             />
             <SidebarInset className="min-h-0 min-w-0 bg-transparent md:peer-data-[variant=inset]:mt-0 md:peer-data-[variant=inset]:mr-6 md:peer-data-[variant=inset]:shadow-none">
               {page === 'settings' ? (
-                <Settings snap={snap} onSnapChange={changeSnap} />
+                <Settings snap={snap} onSnapChange={changeSnap} barLook={barLook} onBarLookChange={changeBarLook} />
               ) : page === 'sprints' ? (
                 <Sprints key={client.teamKey.join('/')} client={client} />
               ) : page === 'taskboard' ? (
@@ -301,6 +308,7 @@ export default function App() {
                       backlog={backlog.data}
                       iterations={iterations.data}
                       snap={snap}
+                      barLook={barLook}
                       kept={planLayout}
                       undo={undo}
                       onOpen={setOpenItem}

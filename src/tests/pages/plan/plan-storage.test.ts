@@ -3,12 +3,14 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { defaultColour } from '../../../pages/plan/plan-colours.ts'
 import {
   loadAllocations,
+  loadBarLook,
   loadColours,
   loadMilestonePlan,
   loadRows,
   loadSnap,
   loadZoom,
   saveAllocations,
+  saveBarLook,
   saveColours,
   saveMilestonePlan,
   saveRows,
@@ -70,6 +72,16 @@ describe('plan storage', () => {
     expect(loadSnap()).toBe('sprint')
     saveSnap('day')
     expect(loadSnap()).toBe('day')
+  })
+
+  it('keeps the look of the bars, subtle until another is chosen', () => {
+    expect(loadBarLook()).toBe('subtle')
+    saveBarLook('strong')
+    expect(loadBarLook()).toBe('strong')
+    for (const saved of ['neon', 'toString']) {
+      localStorage.setItem('sprintops.plan-bar-look', saved)
+      expect(loadBarLook()).toBe('subtle')
+    }
   })
 
   it('keeps the zoom, at the normal width until it is changed', () => {

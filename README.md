@@ -47,6 +47,7 @@ Epics and Features as bars across the team's sprints.
 - Drag a bar to move or resize it, snapping to whole sprints or to days.
 - Draw a box over the empty plan to select several bars, then move, colour or remove them together.
 - Hold the scroll wheel and drag to pan. Zoom in and out with the buttons, or with Ctrl+scroll over the plan.
+- Choose in Settings how much colour the bars show: an edge, a tint or a solid fill.
 - Give each bar a share of the team's time per sprint, and add milestones.
 - An Epic or Feature that lacks a Start or Target date uses the start or end of its sprint instead. Those without dates or a sprint wait in the tray.
 - Finished Epics and Features stay visible in the sprints they were in, but can't be moved.

@@ -1,52 +1,25 @@
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { cn } from '@/lib/utils'
-import { planCard, planColours } from '../plan/plan-colours.ts'
+import { planColours, planLooks } from '../plan/plan-colours.ts'
 import type { Snap } from '../plan/plan-layout.ts'
+import { PictureChoice, type Choice } from './PictureChoice.tsx'
 
-const options: { value: Snap; label: string; note: string }[] = [
-  { value: 'sprint', label: 'Sprints', note: 'Bars start and end with a sprint.' },
-  { value: 'day', label: 'Days', note: 'Bars can start and end on any day.' },
+const options: Choice<Snap>[] = [
+  { value: 'sprint', label: 'Sprints', note: 'Bars start and end with a sprint.', picture: <SnapPicture snap="sprint" /> },
+  { value: 'day', label: 'Days', note: 'Bars can start and end on any day.', picture: <SnapPicture snap="day" /> },
 ]
 
-// Whether bars on the delivery plan snap to whole sprints or to days, with a
-// picture of each.
+// Whether bars on the delivery plan snap to whole sprints or to days.
 export function SnapPicker({ snap, onChange }: { snap: Snap; onChange: (snap: Snap) => void }) {
   return (
-    <div className="mt-3">
-      <div id="snap-title" className="font-medium">
-        Snap bars to
-      </div>
-      <p id="snap-note" className="mt-0.5 text-muted-foreground">
-        Where a bar lands when you drop it or drag its edge.
-      </p>
-      <RadioGroup
-        aria-labelledby="snap-title"
-        aria-describedby="snap-note"
-        value={snap}
-        onValueChange={(value: Snap) => onChange(value)}
-        className="mt-2.5 gap-3 sm:grid-cols-2"
-      >
-        {options.map(({ value, label, note }) => (
-          <label
-            key={value}
-            className="cursor-pointer overflow-hidden rounded-lg border border-input hover:bg-accent has-data-checked:border-primary has-data-checked:ring-1 has-data-checked:ring-primary"
-          >
-            <SnapPicture snap={value} />
-            <span className="flex gap-2.5 px-3.5 py-3">
-              <RadioGroupItem value={value} aria-labelledby={`snap-${value}`} aria-describedby={`snap-${value}-note`} className="mt-0.5 cursor-pointer" />
-              <span>
-                <span id={`snap-${value}`} className="block font-medium">
-                  {label}
-                </span>
-                <span id={`snap-${value}-note`} className="block text-muted-foreground">
-                  {note}
-                </span>
-              </span>
-            </span>
-          </label>
-        ))}
-      </RadioGroup>
-    </div>
+    <PictureChoice
+      id="snap"
+      title="Snap bars to"
+      note="Where a bar lands when you drop it or drag its edge."
+      options={options}
+      value={snap}
+      onChange={onChange}
+      className="sm:grid-cols-2"
+    />
   )
 }
 
@@ -81,7 +54,7 @@ function SnapPicture({ snap }: { snap: Snap }) {
       {pictureBars[snap].map(({ from, to }, index) => (
         <span
           key={from}
-          className={cn('absolute h-6', index === 0 ? 'top-4' : 'top-14', planCard, colours[index])}
+          className={cn('absolute h-6', index === 0 ? 'top-4' : 'top-14', planLooks.subtle.card, colours[index])}
           style={{ left: percent(from), width: percent(to - from) }}
         />
       ))}

@@ -9,7 +9,7 @@ import type { AzureDevOpsClient, Iteration } from '../../lib/azure-devops.ts'
 import { reasonOf, type Backlog } from '../backlog/backlog-api.ts'
 import type { BacklogItem, BacklogNode } from '../backlog/backlog-tree.ts'
 import type { UndoStack } from '../backlog/undo/use-undo.ts'
-import { defaultColour } from './plan-colours.ts'
+import { defaultColour, type BarLook } from './plan-colours.ts'
 import { spanOf, sprintSpans } from './plan-dates.ts'
 import { barFrame, barHeight, barSegments, barTop, flatten, minRows, rowHeight, weeks } from './plan-geometry.ts'
 import { coveredSprints, formatSpan, layoutRows, sprintTotals, sprintWindow, xOfDay, type Grid, type Snap, type Span } from './plan-layout.ts'
@@ -42,6 +42,8 @@ interface PlanProps {
   iterations: Iteration[]
   // Whether bars snap to whole sprints or to days.
   snap: Snap
+  // How much of an item's colour its bar shows.
+  barLook: BarLook
   // The team's rows, shares and colours, held by App so Ctrl+Z can put them back.
   kept: PlanLayout
   undo: UndoStack
@@ -58,7 +60,7 @@ const datesOf = formatSpan
 // DevOps; an item without them shows in its sprint (D96). Finished items show in the
 // sprints on screen, but can't be moved (D99).
 // Rows, colours and the share per sprint are kept next to the work items (D100).
-export function Plan({ client, backlog, iterations, snap, kept, undo, onOpen, onNew, created }: PlanProps) {
+export function Plan({ client, backlog, iterations, snap, barLook, kept, undo, onOpen, onNew, created }: PlanProps) {
   const { zoom, changeZoom } = usePlanSettings()
   const { rows, allocations, colours } = kept
   const colourOf = (node: BacklogNode) => colours[node.id] ?? defaultColour(node.type)
@@ -198,6 +200,7 @@ export function Plan({ client, backlog, iterations, snap, kept, undo, onOpen, on
         top={lifted?.live?.top ?? row * rowHeight + barTop}
         height={barHeight}
         colour={colourOf(node)}
+        look={barLook}
         dates={datesOf(span)}
         segments={barSegments(grid, sprints, allocations[node.id], span, left, right)}
         lifted={!!lifted}
@@ -382,6 +385,7 @@ export function Plan({ client, backlog, iterations, snap, kept, undo, onOpen, on
               onNew={onNew}
               created={created}
               colourOf={colourOf}
+              look={barLook}
               onColour={(id, colour) => kept.changeColours([id], colour)}
               over={!!preview?.overTray}
               dragging={preview?.node.id}

@@ -31,6 +31,7 @@ function show(props: Partial<ComponentProps<typeof PlanBar>> = {}) {
         width={200}
         height={48}
         colour="blue"
+        look="subtle"
         dates="1 Jan – 14 Jan"
         segments={[]}
         onDragStart={onDragStart}
@@ -44,22 +45,32 @@ function show(props: Partial<ComponentProps<typeof PlanBar>> = {}) {
   )
 }
 
-const icon = () => container.querySelector('svg[aria-label="Feature"]')
-
 describe('PlanBar', () => {
-  it('drops the type icon when the bar is narrow', () => {
-    show({ width: 100 })
-    expect(icon()).not.toBeNull()
-    show({ width: 99 })
-    expect(icon()).toBeNull()
+  it('shows the title without an icon, also when finished', () => {
+    show()
     expect(container.textContent).toContain('Address book')
+    expect(container.querySelector('svg')).toBeNull()
+    show({ finished: true })
+    expect(container.querySelector('svg')).toBeNull()
   })
 
-  it("gives the icon the bar's colour instead of the type's", () => {
-    show()
-    const classes = [...(icon()?.classList ?? [])]
-    expect(classes).toContain('text-(--plan)!')
-    expect(classes).not.toContain('text-level-feature!')
+  it('shows as much colour as chosen, except when finished', () => {
+    const classesIn = (props: Partial<ComponentProps<typeof PlanBar>>) =>
+      (['subtle', 'medium', 'strong'] as const).map((look) => {
+        show({ ...props, look, segments: [{ key: 'a', sprintName: 'Sprint 1', left: 0, width: 100, percent: 25 }] })
+        return `${container.querySelector('[role="button"]')?.className} / ${container.querySelector('button')?.className}`
+      })
+    const [subtle, medium, strong] = classesIn({})
+    expect(subtle).toContain('bg-card')
+    expect(medium).toContain('bg-[color-mix(')
+    expect(strong).toContain('bg-(--plan-solid)')
+    // The percentage is readable on the fill.
+    expect(subtle.split(' / ')[1]).toContain('text-muted-foreground')
+    expect(strong.split(' / ')[1]).not.toContain('text-muted-foreground')
+
+    const finished = classesIn({ finished: true })
+    expect(new Set(finished).size).toBe(1)
+    expect(finished[0]).toContain('bg-muted')
   })
 
   it('shows the share of each sprint that has room for it', () => {
@@ -71,6 +82,16 @@ describe('PlanBar', () => {
     })
     expect(container.querySelector('button[aria-label="Share of Sprint 1: 25%"]')?.textContent).toBe('25%')
     expect(container.querySelector('button[aria-label^="Share of Sprint 2"]')).toBeNull()
+  })
+
+  it('keeps the title in the same place with and without a percentage', () => {
+    const segment = { key: 'a', sprintName: 'Sprint 1', left: 0, width: 100 }
+    const titleClass = () => container.querySelector('.sticky')?.className
+    show({ segments: [segment] })
+    const empty = titleClass()
+    expect(empty).toContain('-translate-y-2')
+    show({ segments: [{ ...segment, percent: 25 }] })
+    expect(titleClass()).toBe(empty)
   })
 
   it('opens the item from its title only, and drags from the rest of the bar', () => {

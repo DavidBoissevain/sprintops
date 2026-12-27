@@ -11,8 +11,7 @@ import {
 } from '@/components/ui/context-menu'
 import { cn } from '@/lib/utils'
 import type { BacklogNode } from '../backlog/backlog-tree.ts'
-import { TypeIcon } from '../backlog/BacklogIcons.tsx'
-import { colourNames, planCard, planColours, planIcon, type PlanColour } from './plan-colours.ts'
+import { colourNames, planColours, planLooks, type BarLook, type PlanColour } from './plan-colours.ts'
 import { PercentPopover } from './PercentPopover.tsx'
 
 export type BarDragMode = 'move' | 'from' | 'to'
@@ -33,6 +32,7 @@ interface PlanBarProps {
   width: number
   height: number
   colour: PlanColour
+  look: BarLook
   dates: string
   segments: BarSegment[]
   // Being dragged: shown lifted, and the menu and percentages are out of reach.
@@ -56,11 +56,9 @@ interface PlanBarProps {
 
 const item = 'cursor-pointer'
 const segmentLabelMin = 44
-// Narrower than this, a bar has no icon, to leave room for the title.
-const iconMinWidth = 100
 
-// A Feature or Epic on the plan: a card with an edge in its colour, over the
-// sprints it runs in (D94). Drag it to move it, drag an edge to change its dates,
+// A Feature or Epic on the plan: a card in its colour, over the sprints it runs in
+// (D94, D102). Drag it to move it, drag an edge to change its dates,
 // click its name to open the item. A finished one only opens.
 export function PlanBar({
   node,
@@ -69,6 +67,7 @@ export function PlanBar({
   width,
   height,
   colour,
+  look,
   dates,
   segments,
   lifted,
@@ -83,8 +82,9 @@ export function PlanBar({
   onRemove,
   onPercent,
 }: PlanBarProps) {
+  // A finished one is muted, the same in every look.
+  const classes = planLooks[finished ? 'subtle' : look]
   const labels = segments.filter((segment) => segment.width >= segmentLabelMin)
-  const shares = labels.some((segment) => segment.percent !== undefined)
 
   function keyDown(event: KeyboardEvent) {
     if (event.key !== 'Enter' && event.key !== ' ') return
@@ -106,15 +106,16 @@ export function PlanBar({
             className={cn(
               'group absolute flex items-center pr-2.5 pl-3.5 select-none',
               !finished && 'cursor-grab touch-none',
-              'outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              // The gap keeps the ring clear of a bar in a colour close to it.
+              'ring-offset-background outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
               animated
                 ? 'transition-[left,top,width,box-shadow] duration-150 ease-out motion-reduce:transition-none'
                 : 'transition-shadow',
-              planCard,
+              classes.card,
               planColours[colour].plan,
               // Opaque, so no milestone line shows through (D94).
               finished && 'bg-muted text-muted-foreground shadow-none before:opacity-50',
-              selected && 'ring-2 ring-primary/70',
+              selected && 'ring-2 ring-primary/70 ring-offset-1',
               lifted && 'z-20 shadow-lg ring-2 ring-primary/40',
             )}
             style={{ left, top, width, height }}
@@ -125,13 +126,12 @@ export function PlanBar({
           labels.map((segment) => (
             // The first one lines up with the title.
             <div key={segment.key} className="absolute bottom-0.5" style={{ left: segment.left === 0 ? 11 : segment.left + 2 }}>
-              <PercentPopover sprintName={segment.sprintName} percent={segment.percent} onChange={(percent) => onPercent(segment.key, percent)} />
+              <PercentPopover sprintName={segment.sprintName} percent={segment.percent} className={classes.percent} onChange={(percent) => onPercent(segment.key, percent)} />
             </div>
           ))}
-        {/* Stays in view while the start of the bar is scrolled away. */}
-        <span className={cn('sticky left-3.5 flex max-w-full min-w-0 items-center gap-1.5 text-[0.8125rem] leading-tight font-medium', shares && '-translate-y-2')}>
-          {width >= iconMinWidth &&
-            (finished ? <Check aria-hidden className="size-4 shrink-0" /> : <TypeIcon type={node.type} className={planIcon} />)}
+        {/* Stays in view while the start of the bar is scrolled away. Leaves room for the
+            percentages also when none is filled in, so the title never moves for them. */}
+        <span className={cn('sticky left-3.5 flex max-w-full min-w-0 items-center text-[0.8125rem] leading-tight font-medium', labels.length > 0 && '-translate-y-2')}>
           {/* Only the name opens the item, as in the backlog: the rest of the bar drags. */}
           <span
             onPointerDown={
@@ -159,7 +159,7 @@ export function PlanBar({
               }}
               className={cn('absolute inset-y-0 flex w-3.5 cursor-ew-resize items-center justify-center', edge === 'from' ? 'left-0' : 'right-0')}
             >
-              <span className="h-5 w-1 rounded-full bg-foreground/25 opacity-0 group-hover:opacity-100" />
+              <span className={cn('h-5 w-1 rounded-full opacity-0 group-hover:opacity-100', classes.grip)} />
             </span>
           ))}
       </ContextMenuTrigger>
