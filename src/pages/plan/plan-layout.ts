@@ -94,6 +94,27 @@ export function moveSpan(grid: Grid, span: Span, dx: number, snap: Snap): Span {
   return { from: edgeDay(grid, first), to: edgeDay(grid, Math.min(first + count, grid.sprints.length)) }
 }
 
+// Several spans moved together by `dx` pixels (D97). They all shift by the same number
+// of days, or of whole sprints, and stop together when the first one reaches an end of
+// the plan. A shift of no sprints leaves every date alone. `grabbed` is the one under
+// the pointer, which is the one that snaps to a day.
+export function moveSpans(grid: Grid, spans: Span[], grabbed: Span, dx: number, snap: Snap): Span[] {
+  if (spans.length < 2) return spans.map((span) => moveSpan(grid, span, dx, snap))
+  const { sprints, columnWidth } = grid
+  if (snap === 'day') {
+    const left = xOfDay(grid, grabbed.from)
+    const back = edgeDay(grid, 0) - Math.min(...spans.map((span) => span.from))
+    const ahead = edgeDay(grid, sprints.length) - Math.max(...spans.map((span) => span.to))
+    const shift = clamp(dayAtX(grid, left + dx) - dayAtX(grid, left), Math.min(0, back), Math.max(0, ahead))
+    return spans.map((span) => ({ from: span.from + shift, to: span.to + shift }))
+  }
+  const columns = spans.map((span) => ({ from: xOfDay(grid, span.from) / columnWidth, to: xOfDay(grid, span.to) / columnWidth }))
+  const back = -Math.floor(Math.min(...columns.map((column) => column.from)))
+  const ahead = Math.floor(sprints.length - Math.max(...columns.map((column) => column.to)))
+  const shift = clamp(Math.round(dx / columnWidth), back, ahead)
+  return shift === 0 ? spans : spans.map((span) => moveSpan(grid, span, shift * columnWidth, 'sprint'))
+}
+
 // The span with one edge dragged by `dx` pixels, snapped to the nearest edge. It
 // never gets shorter than one day, or one sprint when snapping to sprints.
 export function resizeSpan(grid: Grid, span: Span, edge: 'from' | 'to', dx: number, snap: Snap): Span {
@@ -136,18 +157,19 @@ export function freeRow(others: { span: Span; row: number }[], span: Span, row: 
   return candidate
 }
 
-// The rows after bar `id` is put in `row` with `span`. A bar it overlaps there
-// slides down a row, and so does any bar that one then overlaps; the rest keep
-// their row. A row the bar leaves stays empty.
-export function insertRow(bars: (PlacedBar & { row: number })[], id: number, span: Span, row: number) {
-  const target = Math.max(0, row)
-  const placed = [{ span, row: target }]
-  const rows = new Map([[id, target]])
-  const others = bars.filter((bar) => bar.id !== id).sort((a, b) => a.row - b.row || a.span.from - b.span.from || a.id - b.id)
-  for (const bar of others) {
-    const next = freeRow(placed, bar.span, bar.row)
-    placed.push({ span: bar.span, row: next })
-    rows.set(bar.id, next)
+const byPlace = (a: PlacedBar & { row: number }, b: PlacedBar & { row: number }) => a.row - b.row || a.span.from - b.span.from || a.id - b.id
+
+// The rows after the `moved` bars are put in their new rows, at their new spans. A bar
+// they overlap there slides down a row, and so does any bar that one then overlaps;
+// the rest keep their row. A row a bar leaves stays empty.
+export function insertRows(bars: (PlacedBar & { row: number })[], moved: (PlacedBar & { row: number })[]) {
+  const ids = new Set(moved.map((bar) => bar.id))
+  const placed: { span: Span; row: number }[] = []
+  const rows = new Map<number, number>()
+  for (const bar of [...[...moved].sort(byPlace), ...bars.filter((bar) => !ids.has(bar.id)).sort(byPlace)]) {
+    const row = freeRow(placed, bar.span, bar.row)
+    placed.push({ span: bar.span, row })
+    rows.set(bar.id, row)
   }
   return rows
 }

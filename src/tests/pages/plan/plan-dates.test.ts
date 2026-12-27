@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Iteration } from '../../../lib/azure-devops.ts'
 import type { BacklogNode } from '../../../pages/backlog/backlog-tree.ts'
-import { datesPatch, iterationOffPlan, removePatch, spanOf, sprintSpans } from '../../../pages/plan/plan-dates.ts'
+import { datesEdits, inversePlanChange, iterationOffPlan, planPatch, removeEdits, spanOf, sprintSpans, type SprintSpans } from '../../../pages/plan/plan-dates.ts'
 import { dayOf } from '../../../lib/sprint-dates.ts'
+import type { Span } from '../../../pages/plan/plan-layout.ts'
 
 const START = 'Microsoft.VSTS.Scheduling.StartDate'
 const TARGET = 'Microsoft.VSTS.Scheduling.TargetDate'
@@ -23,6 +24,10 @@ const sprints = sprintSpans([
   iteration('Sprint 2', { startDate: '2027-01-25T00:00:00Z', finishDate: '2027-02-14T00:00:00Z' }),
   iteration('Someday', {}),
 ])
+
+// The PATCH that places an item, or takes it off the plan.
+const datesPatch = (item: BacklogNode, span: Span | undefined) => planPatch({ node: item, edits: datesEdits(item, span) })
+const removePatch = (item: BacklogNode, spans: SprintSpans) => planPatch({ node: item, edits: removeEdits(item, spans) })
 
 describe('spanOf', () => {
   it('runs from the start date to the day after the target date', () => {
@@ -56,7 +61,7 @@ describe('spanOf', () => {
   })
 })
 
-describe('datesPatch', () => {
+describe('datesEdits', () => {
   const span = { from: d('2027-01-04'), to: d('2027-01-25') }
 
   it('adds both dates to an item without them, with nothing to test', () => {
@@ -94,7 +99,7 @@ describe('datesPatch', () => {
   })
 })
 
-describe('removePatch', () => {
+describe('removeEdits', () => {
   const dates = { [START]: '2027-01-04T00:00:00Z', [TARGET]: '2027-01-24T00:00:00Z' }
   const clearSprint = [
     { op: 'test', path: `/fields/${ITERATION}`, value: 'Fabrikam\\Sprint 2' },
@@ -116,5 +121,44 @@ describe('removePatch', () => {
       expect(removePatch(planned, sprints)).toEqual(datesPatch(planned, undefined))
       expect(iterationOffPlan(planned, sprints)).toBeUndefined()
     }
+  })
+})
+
+describe('inversePlanChange', () => {
+  const span = { from: d('2027-01-25'), to: d('2027-02-15') }
+  const undoPatch = (item: BacklogNode, edits: ReturnType<typeof datesEdits>) => planPatch(inversePlanChange({ node: item, edits }))
+
+  it('puts moved dates back as they were stored, testing the ones the move wrote', () => {
+    const planned = node({ [START]: '2027-01-03T23:00:00Z', [TARGET]: '2027-01-24T00:00:00Z' })
+    expect(undoPatch(planned, datesEdits(planned, span))).toEqual([
+      { op: 'test', path: `/fields/${START}`, value: '2027-01-25T00:00:00Z' },
+      { op: 'add', path: `/fields/${START}`, value: '2027-01-03T23:00:00Z' },
+      { op: 'test', path: `/fields/${TARGET}`, value: '2027-02-14T00:00:00Z' },
+      { op: 'add', path: `/fields/${TARGET}`, value: '2027-01-24T00:00:00Z' },
+    ])
+  })
+
+  it('leaves a date the resize did not write alone', () => {
+    const planned = node({ [START]: '2027-01-25T00:00:00Z', [TARGET]: '2027-01-30T00:00:00Z' })
+    expect(undoPatch(planned, datesEdits(planned, span)).map(({ path }) => path)).toEqual([`/fields/${TARGET}`, `/fields/${TARGET}`])
+  })
+
+  it('removes the dates again from an item that had none', () => {
+    expect(undoPatch(node(), datesEdits(node(), span))).toEqual([
+      { op: 'test', path: `/fields/${START}`, value: '2027-01-25T00:00:00Z' },
+      { op: 'remove', path: `/fields/${START}` },
+      { op: 'test', path: `/fields/${TARGET}`, value: '2027-02-14T00:00:00Z' },
+      { op: 'remove', path: `/fields/${TARGET}` },
+    ])
+  })
+
+  it('puts back the dates and sprint of an item taken off the plan', () => {
+    const planned = node({ [START]: '2027-01-04T00:00:00Z', [TARGET]: '2027-01-24T00:00:00Z', [ITERATION]: 'Fabrikam\\Sprint 2' })
+    expect(undoPatch(planned, removeEdits(planned, sprints))).toEqual([
+      { op: 'add', path: `/fields/${START}`, value: '2027-01-04T00:00:00Z' },
+      { op: 'add', path: `/fields/${TARGET}`, value: '2027-01-24T00:00:00Z' },
+      { op: 'test', path: `/fields/${ITERATION}`, value: 'Fabrikam' },
+      { op: 'add', path: `/fields/${ITERATION}`, value: 'Fabrikam\\Sprint 2' },
+    ])
   })
 })

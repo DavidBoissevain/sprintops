@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
+import { isUndoKey } from '../backlog/undo/undo.ts'
 
 const dragThreshold = 4
 const scrollEdge = 48
@@ -26,13 +27,14 @@ export interface DragSession {
 // One pointer drag at a time, followed on the window so it keeps going over
 // other elements. Native HTML5 drag (Pragmatic) can't show a live snapped
 // preview or resize, so the plan uses pointer events, as column resizing does.
+// `button` is the mouse button that drags: 0 is the left one, 1 the wheel.
 export function usePointerDrag(onActiveChange?: (active: boolean) => void) {
   const stop = useRef<(() => void) | null>(null)
   useEffect(() => () => stop.current?.(), [])
 
   return useCallback(
-    (event: ReactPointerEvent, session: DragSession) => {
-      if (event.button !== 0 || stop.current) return
+    (event: ReactPointerEvent, session: DragSession, button = 0) => {
+      if (event.button !== button || stop.current) return
       event.preventDefault()
       const startX = event.clientX
       const startY = event.clientY
@@ -56,12 +58,14 @@ export function usePointerDrag(onActiveChange?: (active: boolean) => void) {
       const cancel = () => finish(undefined)
       const key = (next: KeyboardEvent) => {
         if (next.key === 'Escape') finish(undefined)
+        // An undo would move the bars the drag started from (D98).
+        else if (isUndoKey(next)) next.preventDefault()
       }
       function cleanup() {
         window.removeEventListener('pointermove', move)
         window.removeEventListener('pointerup', up)
         window.removeEventListener('pointercancel', cancel)
-        window.removeEventListener('keydown', key)
+        window.removeEventListener('keydown', key, true)
         stop.current = null
         if (moved) onActiveChange?.(false)
       }
@@ -69,7 +73,8 @@ export function usePointerDrag(onActiveChange?: (active: boolean) => void) {
       window.addEventListener('pointermove', move)
       window.addEventListener('pointerup', up)
       window.addEventListener('pointercancel', cancel)
-      window.addEventListener('keydown', key)
+      // Captured, so it runs before the undo stack's listener.
+      window.addEventListener('keydown', key, true)
       stop.current = cleanup
     },
     [onActiveChange],

@@ -4,9 +4,10 @@ import { datedSprints, dayOf, isoOf, keyOf, nextSprintName } from '../../../lib/
 import {
   coveredSprints,
   dayAtX,
-  insertRow,
+  insertRows,
   layoutRows,
   moveSpan,
+  moveSpans,
   parsePercent,
   reallocate,
   resizeSpan,
@@ -158,6 +159,42 @@ describe('moving and resizing', () => {
   })
 })
 
+describe('moving bars together', () => {
+  const grid: Grid = { sprints: datedSprints(iterations), columnWidth: 210 }
+  const sprint1 = { from: d('2026-11-02'), to: d('2026-11-23') }
+  const sprint2 = { from: d('2026-11-23'), to: d('2026-12-14') }
+  const sprint3 = { from: d('2026-12-14'), to: d('2027-01-04') }
+  const sprint4 = { from: d('2027-01-04'), to: d('2027-01-25') }
+  // 9 Nov to 6 Dec, off the sprint edges.
+  const loose = { from: d('2026-11-09'), to: d('2026-12-07') }
+
+  it('shifts them by the same number of sprints', () => {
+    expect(moveSpans(grid, [sprint1, sprint2], sprint2, 200, 'sprint')).toEqual([sprint2, sprint3])
+  })
+
+  it('stops them together at either end of the plan', () => {
+    expect(moveSpans(grid, [sprint2, sprint3], sprint2, 999, 'sprint')).toEqual([sprint3, sprint4])
+    expect(moveSpans(grid, [sprint2, sprint3], sprint3, -999, 'sprint')).toEqual([sprint1, sprint2])
+    expect(moveSpans(grid, [sprint2, sprint3], sprint2, 9999, 'day')).toEqual([sprint3, sprint4])
+    expect(moveSpans(grid, [sprint2, sprint3], sprint3, -9999, 'day')).toEqual([sprint1, sprint2])
+  })
+
+  it('leaves every date alone without a shift, also of a bar off the sprint edges', () => {
+    expect(moveSpans(grid, [loose, sprint3], sprint3, 60, 'sprint')).toEqual([loose, sprint3])
+  })
+
+  it('shifts them by the same number of days', () => {
+    expect(moveSpans(grid, [loose, sprint2], sprint2, 30, 'day')).toEqual([
+      { from: d('2026-11-12'), to: d('2026-12-10') },
+      { from: d('2026-11-26'), to: d('2026-12-17') },
+    ])
+  })
+
+  it('moves a bar on its own as before', () => {
+    expect(moveSpans(grid, [loose], loose, 0, 'sprint')).toEqual([moveSpan(grid, loose, 0, 'sprint')])
+  })
+})
+
 describe('layoutRows', () => {
   const bar = (id: number, from: string, to: string) => ({ id, span: { from: d(from), to: d(to) } })
 
@@ -175,30 +212,38 @@ describe('layoutRows', () => {
   })
 })
 
-describe('insertRow', () => {
+describe('insertRows', () => {
   const bar = (id: number, from: string, to: string, row: number) => ({ id, span: { from: d(from), to: d(to) }, row })
   const a = bar(1, '2026-11-02', '2026-12-14', 0)
   const b = bar(2, '2026-11-02', '2026-12-14', 1)
   const c = bar(3, '2026-11-23', '2026-12-14', 2)
 
   it('puts a bar above others, pushing the ones it overlaps down', () => {
-    expect(Object.fromEntries(insertRow([a, b, c], c.id, c.span, 0))).toEqual({ 3: 0, 1: 1, 2: 2 })
+    expect(Object.fromEntries(insertRows([a, b, c], [{ ...c, row: 0 }]))).toEqual({ 3: 0, 1: 1, 2: 2 })
   })
 
   it('puts a bar below the last one, leaving the others alone', () => {
-    expect(Object.fromEntries(insertRow([a, b, c], a.id, a.span, 3))).toEqual({ 1: 3, 2: 1, 3: 2 })
+    expect(Object.fromEntries(insertRows([a, b, c], [{ ...a, row: 3 }]))).toEqual({ 1: 3, 2: 1, 3: 2 })
   })
 
   it('leaves a bar in the target row alone when they do not overlap', () => {
     const later = bar(4, '2027-01-04', '2027-01-25', 0)
-    expect(Object.fromEntries(insertRow([a, later], a.id, a.span, 0))).toEqual({ 1: 0, 4: 0 })
-    expect(Object.fromEntries(insertRow([b, later], b.id, b.span, 0))).toEqual({ 2: 0, 4: 0 })
+    expect(Object.fromEntries(insertRows([a, later], [{ ...a, row: 0 }]))).toEqual({ 1: 0, 4: 0 })
+    expect(Object.fromEntries(insertRows([b, later], [{ ...b, row: 0 }]))).toEqual({ 2: 0, 4: 0 })
   })
 
   it('only pushes bars that overlap down the chain', () => {
     // C overlaps A; A pushed into row 1 overlaps B, which moves on; D in row 1 is clear of A.
     const d4 = bar(4, '2027-01-04', '2027-01-25', 1)
-    expect(Object.fromEntries(insertRow([a, b, c, d4], c.id, c.span, 0))).toEqual({ 3: 0, 1: 1, 2: 2, 4: 1 })
+    expect(Object.fromEntries(insertRows([a, b, c, d4], [{ ...c, row: 0 }]))).toEqual({ 3: 0, 1: 1, 2: 2, 4: 1 })
+  })
+
+  it('keeps bars that move together in their own rows and pushes the others below them', () => {
+    expect(Object.fromEntries(insertRows([a, b, c], [{ ...c, row: 1 }, { ...b, row: 0 }]))).toEqual({ 2: 0, 3: 1, 1: 2 })
+  })
+
+  it('separates moved bars that land on each other', () => {
+    expect(Object.fromEntries(insertRows([a, b], [{ ...a, row: 0 }, { ...b, row: 0 }]))).toEqual({ 1: 0, 2: 1 })
   })
 })
 

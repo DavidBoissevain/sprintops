@@ -83,4 +83,24 @@ describe('PlanBar', () => {
     press(container.querySelector('[role="button"]'))
     expect(onDragStart).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'move')
   })
+
+  it('names how many bars the menu removes, and ticks no colour when they differ', async () => {
+    const openMenu = async () => {
+      await act(async () => void container.querySelector('[role="button"]')?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })))
+      const menuItem = (text: string) => [...document.querySelectorAll('[role="menuitem"]')].find((element) => element.textContent?.includes(text))
+      await act(async () => void (menuItem('Colour') as HTMLElement).click())
+      return { remove: menuItem('Remove'), blue: menuItem('Blue') }
+    }
+    show({ selected: true, count: 3, mixedColours: true })
+    expect(container.querySelector('[role="button"]')?.getAttribute('aria-label')).toContain(', selected')
+    const mixed = await openMenu()
+    expect(mixed.remove?.textContent).toBe('Remove 3 items from plan')
+    expect(mixed.blue).toBeDefined()
+    expect(mixed.blue?.querySelector('svg')).toBeNull()
+
+    show()
+    const { remove, blue } = await openMenu()
+    expect(remove?.textContent).toBe('Remove from plan')
+    expect(blue?.querySelector('svg')).not.toBeNull()
+  })
 })

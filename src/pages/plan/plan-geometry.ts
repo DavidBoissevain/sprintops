@@ -1,6 +1,6 @@
 import type { Sprint } from '../../lib/sprint-dates.ts'
 import type { BacklogNode } from '../backlog/backlog-tree.ts'
-import { coveredSprints, xOfDay, type Allocation, type Grid, type Span } from './plan-layout.ts'
+import { coveredSprints, xOfDay, type Allocation, type Grid, type PlacedBar, type Span } from './plan-layout.ts'
 import type { BarDragMode, BarSegment } from './PlanBar.tsx'
 
 // How wide a sprint is before zooming.
@@ -21,6 +21,35 @@ export interface BarBox {
 // Where a bar between two edges is drawn: a little inside them, so neighbours and
 // the sprint lines stay apart. Dragging works with the edges themselves.
 export const barFrame = (left: number, right: number) => ({ left: left + 2, width: Math.max(right - left, barMinWidth) - 3 })
+
+// A selection box on the plan, in pixels.
+export interface Box extends BarBox {
+  bottom: number
+}
+
+interface Point {
+  x: number
+  y: number
+}
+
+// The box between two corners, whichever way it was drawn.
+export const boxBetween = (a: Point, b: Point): Box => ({
+  left: Math.min(a.x, b.x),
+  right: Math.max(a.x, b.x),
+  top: Math.min(a.y, b.y),
+  bottom: Math.max(a.y, b.y),
+})
+
+// The bars the box touches, as they are drawn. A bar outside the sprints shown isn't drawn.
+export function barsInBox(grid: Grid, bars: (PlacedBar & { row: number })[], box: Box): number[] {
+  return bars.flatMap(({ id, span, row }) => {
+    const [from, to] = [xOfDay(grid, span.from), xOfDay(grid, span.to)]
+    if (to <= from) return []
+    const { left, width } = barFrame(from, to)
+    const top = row * rowHeight + barTop
+    return left < box.right && left + width > box.left && top < box.bottom && top + barHeight > box.top ? [id] : []
+  })
+}
 
 export function flatten(nodes: BacklogNode[]): BacklogNode[] {
   return nodes.flatMap((node) => [node, ...flatten(node.children)])

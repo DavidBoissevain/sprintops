@@ -2,26 +2,34 @@ import { useRef, useState, type PointerEvent as ReactPointerEvent, type RefObjec
 import type { AzureDevOpsClient } from '../../lib/azure-devops.ts'
 import type { Sprint } from '../../lib/sprint-dates.ts'
 import type { BacklogNode } from '../backlog/backlog-tree.ts'
+import type { UndoStack } from '../backlog/undo/use-undo.ts'
 import { barTop, followPointer, isOver, rowHeight, type BarBox } from './plan-geometry.ts'
-import { freeRow, insertRow, moveSpan, reallocate, resizeSpan, spanAtX, xOfDay, type Grid, type Snap, type Span } from './plan-layout.ts'
-import type { SprintSpans } from './plan-dates.ts'
+import { freeRow, insertRows, moveSpans, reallocate, resizeSpan, spanAtX, xOfDay, type Grid, type Snap, type Span } from './plan-layout.ts'
+import { datesEdits, inversePlanChange, removeEdits, type PlanChange, type SprintSpans } from './plan-dates.ts'
 import type { BarDragMode } from './PlanBar.tsx'
-import { usePlanDates } from './use-plan-dates.ts'
-import type { PlanSettings } from './use-plan-settings.ts'
+import { usePlanDates, type DatesRequest } from './use-plan-dates.ts'
+import type { PlanLayout } from './use-plan-layout.ts'
 import { autoScroll, type StartDrag } from './use-pointer-drag.ts'
 
 // How long a dropped bar takes to slide onto where it landed.
 const settleMs = 160
 
-// A bar being dragged, or an item dragged in from the tray (`span` is missing
-// while it isn't over the plan). `span` and `row` are where it will land; a
-// dragged bar is drawn at `live`, under the pointer.
+// Where a dragged bar will land: `span` and `row`. The bar itself is drawn at `live`,
+// under the pointer. An item from the tray has no `before`, the span it leaves.
+export interface Landing {
+  node: BacklogNode
+  before?: Span
+  span: Span
+  row: number
+  live?: BarBox
+}
+
+// The bars being dragged, or an item dragged in from the tray (without landings
+// while it isn't over the plan). `node` is the one under the pointer.
 export interface Preview {
   node: BacklogNode
   mode: BarDragMode | 'new'
-  span?: Span
-  live?: BarBox
-  row: number
+  landings: Landing[]
   overTray: boolean
   x: number
   y: number
@@ -41,10 +49,15 @@ interface BarDragOptions {
   // The plan's width in pixels.
   width: number
   snap: Snap
-  settings: PlanSettings
+  // The rows and shares kept in the browser.
+  kept: Pick<PlanLayout, 'team' | 'rows' | 'allocations' | 'changeRows' | 'changeAllocations'>
+  undo: Pick<UndoStack, 'push'>
   placed: PlacedItem[]
   // Each bar's row as shown now.
   layout: Map<number, number>
+  // The bars that move together when one of them is dragged (D97).
+  selected: ReadonlySet<number>
+  clearSelection: () => void
   scroller: RefObject<HTMLDivElement | null>
   body: RefObject<HTMLDivElement | null>
   tray: RefObject<HTMLDivElement | null>
@@ -54,68 +67,122 @@ interface BarDragOptions {
 
 // Dragging bars on the plan, and items in from the tray or back to it. A drop
 // on the plan writes the item's Start and Target dates, one on the tray clears them
-// and its sprint (D96). Rows and shares are kept in the browser.
-export function useBarDrag({ client, grid, sprints, spans, width, snap, settings, placed, layout, scroller, body, tray, startDrag, onOpen }: BarDragOptions) {
-  const { rows, allocations, changeRows, changeAllocations } = settings
+// and its sprint (D96). Rows and shares are kept in the browser. Ctrl+Z undoes a drop (D98).
+export function useBarDrag({
+  client,
+  grid,
+  sprints,
+  spans,
+  width,
+  snap,
+  kept,
+  undo,
+  placed,
+  layout,
+  selected,
+  clearSelection,
+  scroller,
+  body,
+  tray,
+  startDrag,
+  onOpen,
+}: BarDragOptions) {
+  const { team, rows, allocations, changeRows, changeAllocations } = kept
   const [preview, setPreview] = useState<Preview>()
-  // A bar just dropped, sliding onto the span it landed on.
-  const [settling, setSettling] = useState<{ id: number; span: Span }>()
+  // The bars just dropped, by ID, sliding onto the spans they landed on.
+  const [settling, setSettling] = useState<ReadonlyMap<number, Span>>()
   const settleTimer = useRef<number>(undefined)
-  const dates = usePlanDates(client, spans)
+  const dates = usePlanDates(client)
 
-  // Every bar's row after bar `id` lands on `span` in `row`. A moved or new bar
-  // takes that row and pushes the bars it overlaps down (David, 2026-12-16); a
-  // resized one moves down itself when it overlaps a neighbour.
-  function rowsAfter(id: number, span: Span, row: number, mode: Preview['mode']) {
-    if (mode === 'from' || mode === 'to') return new Map(layout).set(id, freeRowFor(id, span, row))
-    const bars = placed.map((item) => ({ id: item.node.id, span: item.span, row: layout.get(item.node.id) ?? 0 }))
-    return insertRow(bars, id, span, row)
+  const rowOf = (id: number) => layout.get(id) ?? 0
+
+  // Every bar's row after the dragged ones land. Moved and new bars take their row
+  // and push the bars they overlap down (David, 2026-12-16); a resized one moves
+  // down itself when it overlaps a neighbour.
+  function rowsAfter(landings: Landing[], mode: Preview['mode']) {
+    if (mode === 'from' || mode === 'to') return new Map([...layout, ...landings.map(({ node, span, row }) => [node.id, freeRowFor(node.id, span, row)] as const)])
+    return insertRows(
+      placed.map((item) => ({ id: item.node.id, span: item.span, row: rowOf(item.node.id) })),
+      landings.map(({ node, span, row }) => ({ id: node.id, span, row })),
+    )
   }
 
   // The first free row at or below `row` for bar `id`. A resized bar stays in its
   // own row while dragged, so only its outline shows that it will move down.
   function freeRowFor(id: number, span: Span, row: number) {
-    const others = placed.filter((item) => item.node.id !== id).map((item) => ({ span: item.span, row: layout.get(item.node.id) ?? 0 }))
+    const others = placed.filter((item) => item.node.id !== id).map((item) => ({ span: item.span, row: rowOf(item.node.id) }))
     return freeRow(others, span, row)
   }
 
-  // Every bar's row once the bar being dragged lands.
-  const previewRows = preview?.span && !preview.overTray ? rowsAfter(preview.node.id, preview.span, preview.row, preview.mode) : undefined
+  // Every bar's row once the bars being dragged land.
+  const previewRows = preview && preview.landings.length > 0 && !preview.overTray ? rowsAfter(preview.landings, preview.mode) : undefined
 
-  // Every bar keeps the row it shows now, so nothing shifts on a reload.
-  function place(node: BacklogNode, before: Span | undefined, span: Span, row: number, mode: Preview['mode']) {
-    const move = mode === 'move'
-    changeRows(Object.fromEntries(rowsAfter(node.id, span, row, mode)))
-    const allocation = allocations[node.id]
-    if (before && allocation)
-      changeAllocations({
-        ...allocations,
-        [node.id]: reallocate(allocation, sprints, before, span, move),
-      })
-    if (!before || before.from !== span.from || before.to !== span.to) dates.mutate({ node, span })
+  // Saves one drop and puts it on the undo stack, with the shares of the bars in `changes`.
+  function save(changes: PlanChange[], kind: DatesRequest['kind']) {
+    const sent = changes.filter(({ edits }) => edits.length > 0)
+    undo.push({
+      kind: 'plan',
+      layout: { team, rows, allocations: Object.fromEntries(changes.map(({ node }) => [node.id, allocations[node.id]])) },
+      saved:
+        sent.length === 0
+          ? Promise.resolve([])
+          : dates.mutateAsync({ changes: sent, kind }).then(
+              ({ saved }) => saved.map(inversePlanChange),
+              () => [],
+            ),
+    })
   }
 
-  function unplan(node: BacklogNode) {
-    const { [node.id]: _row, ...restRows } = rows
-    const { [node.id]: _allocation, ...restAllocations } = allocations
-    changeRows(restRows)
-    changeAllocations(restAllocations)
-    dates.mutate({ node, span: undefined })
+  // Every bar keeps the row it shows now, so nothing shifts on a reload. Rows and
+  // shares are saved once for all the bars: each save replaces the one before.
+  function place(landings: Landing[], mode: Preview['mode']) {
+    const after = rowsAfter(landings, mode)
+    changeRows(Object.fromEntries(after))
+    const shares = landings.flatMap(({ node, before, span }) => {
+      const allocation = allocations[node.id]
+      return before && allocation ? [[node.id, reallocate(allocation, sprints, before, span, mode === 'move')] as const] : []
+    })
+    if (shares.length > 0) changeAllocations({ ...allocations, ...Object.fromEntries(shares) })
+    const changes = landings.flatMap(({ node, before, span }) =>
+      !before || before.from !== span.from || before.to !== span.to ? [{ node, edits: datesEdits(node, span) }] : [],
+    )
+    // A bar put back where it was is nothing to undo.
+    if (changes.length > 0 || [...after].some(([id, row]) => layout.get(id) !== row)) save(changes, 'plan')
   }
 
-  // Keeps a dropped bar on its new span while it slides there, until the backlog
+  function unplan(nodes: BacklogNode[]) {
+    const ids = new Set(nodes.map((node) => String(node.id)))
+    const without = <Value,>(record: Record<number, Value>) => Object.fromEntries(Object.entries(record).filter(([id]) => !ids.has(id)))
+    changeRows(without(rows))
+    changeAllocations(without(allocations))
+    // Or they'd still be selected when planned again.
+    clearSelection()
+    save(
+      nodes.map((node) => ({ node, edits: removeEdits(node, spans) })),
+      'remove',
+    )
+  }
+
+  // Keeps dropped bars on their new spans while they slide there, until the backlog
   // cache has the new dates.
-  function settle(id: number, span: Span) {
+  function settle(landings: Landing[]) {
     window.clearTimeout(settleTimer.current)
-    setSettling({ id, span })
+    setSettling(new Map(landings.map(({ node, span }) => [node.id, span])))
     settleTimer.current = window.setTimeout(() => setSettling(undefined), settleMs)
   }
 
-  function dragBar(event: ReactPointerEvent, { node, span }: PlacedItem, mode: BarDragMode, opens = false) {
+  // Moving a selected bar moves the whole selection. Pressing any other bar, also to
+  // open its menu, clears the selection. An edge only resizes its own bar.
+  function dragBar(event: ReactPointerEvent, item: PlacedItem, mode: BarDragMode, opens = false) {
+    const isSelected = selected.has(item.node.id)
+    if (!isSelected) clearSelection()
     const element = scroller.current
     if (!element) return
-    const row = layout.get(node.id) ?? 0
-    const box = { left: xOfDay(grid, span.from), right: xOfDay(grid, span.to), top: row * rowHeight + barTop }
+    const bars = (mode === 'move' && isSelected ? placed.filter(({ node }) => selected.has(node.id)) : [item]).map(({ node, span }) => {
+      const row = rowOf(node.id)
+      return { node, span, row, box: { left: xOfDay(grid, span.from), right: xOfDay(grid, span.to), top: row * rowHeight + barTop } }
+    })
+    const topRow = Math.min(...bars.map((bar) => bar.row))
     const start = {
       x: event.clientX,
       y: event.clientY,
@@ -127,13 +194,29 @@ export function useBarDrag({ client, grid, sprints, spans, width, snap, settings
       move(pointer) {
         autoScroll(element, pointer)
         const dx = pointer.clientX - start.x + element.scrollLeft - start.left
-        const dy = pointer.clientY - start.y + element.scrollTop - start.top
+        // The bars stop together when the top one reaches the top.
+        const dy = Math.max(pointer.clientY - start.y + element.scrollTop - start.top, -(topRow * rowHeight + barTop))
+        const rowShift = mode === 'move' ? Math.max(-topRow, Math.round(dy / rowHeight)) : 0
+        const spansAfter =
+          mode === 'move'
+            ? moveSpans(
+                grid,
+                bars.map((bar) => bar.span),
+                item.span,
+                dx,
+                snap,
+              )
+            : [resizeSpan(grid, item.span, mode, dx, snap)]
         next = {
-          node,
+          node: item.node,
           mode,
-          span: mode === 'move' ? moveSpan(grid, span, dx, snap) : resizeSpan(grid, span, mode, dx, snap),
-          live: followPointer(mode, box, dx, dy, width),
-          row: mode === 'move' ? Math.max(0, Math.round(row + dy / rowHeight)) : row,
+          landings: bars.map(({ node, span, row, box }, index) => ({
+            node,
+            before: span,
+            span: spansAfter[index],
+            row: row + rowShift,
+            live: followPointer(mode, box, dx, dy, width),
+          })),
           overTray: mode === 'move' && isOver(tray.current, pointer),
           x: pointer.clientX,
           y: pointer.clientY,
@@ -142,14 +225,14 @@ export function useBarDrag({ client, grid, sprints, spans, width, snap, settings
       },
       end() {
         setPreview(undefined)
-        if (!next?.span) return
-        if (next.overTray) unplan(node)
+        if (!next) return
+        if (next.overTray) unplan(bars.map(({ node }) => node))
         else {
-          settle(node.id, next.span)
-          place(node, span, next.span, next.row, mode)
+          settle(next.landings)
+          place(next.landings, mode)
         }
       },
-      click: opens ? () => onOpen(node) : undefined,
+      click: opens ? () => onOpen(item.node) : undefined,
       cancel: () => setPreview(undefined),
     })
   }
@@ -161,11 +244,11 @@ export function useBarDrag({ client, grid, sprints, spans, width, snap, settings
         if (scroller.current) autoScroll(scroller.current, pointer)
         const rect = body.current?.getBoundingClientRect()
         const onPlan = rect && isOver(scroller.current, pointer) && !isOver(tray.current, pointer)
+        const span = onPlan ? spanAtX(grid, pointer.clientX - rect.left, snap) : undefined
         next = {
           node,
           mode: 'new',
-          span: onPlan ? spanAtX(grid, pointer.clientX - rect.left, snap) : undefined,
-          row: rect ? Math.max(0, Math.floor((pointer.clientY - rect.top) / rowHeight)) : 0,
+          landings: rect && span ? [{ node, span, row: Math.max(0, Math.floor((pointer.clientY - rect.top) / rowHeight)) }] : [],
           overTray: false,
           x: pointer.clientX,
           y: pointer.clientY,
@@ -174,7 +257,7 @@ export function useBarDrag({ client, grid, sprints, spans, width, snap, settings
       },
       end() {
         setPreview(undefined)
-        if (next?.span) place(node, undefined, next.span, next.row, 'new')
+        if (next && next.landings.length > 0) place(next.landings, 'new')
       },
       click: () => onOpen(node),
       cancel: () => setPreview(undefined),

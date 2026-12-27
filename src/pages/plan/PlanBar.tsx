@@ -39,6 +39,11 @@ interface PlanBarProps {
   lifted?: boolean
   // Slides to a new place instead of jumping: just dropped, or pushed aside by a bar being dragged.
   animated?: boolean
+  selected?: boolean
+  // How many bars the menu acts on: the whole selection from a selected bar (D97).
+  count?: number
+  // Those bars differ in colour.
+  mixedColours?: boolean
   // `opens`: released without moving, the press opens the item.
   onDragStart: (event: PointerEvent, mode: BarDragMode, opens?: boolean) => void
   onOpen: () => void
@@ -66,6 +71,9 @@ export function PlanBar({
   segments,
   lifted,
   animated,
+  selected,
+  count = 1,
+  mixedColours,
   onDragStart,
   onOpen,
   onColour,
@@ -88,7 +96,7 @@ export function PlanBar({
           <div
             role="button"
             tabIndex={0}
-            aria-label={`${node.type} ${node.title}, ${dates}`}
+            aria-label={`${node.type} ${node.title}, ${dates}${selected ? ', selected' : ''}`}
             title={`${node.title}\n${dates}`}
             onPointerDown={(event) => onDragStart(event, 'move')}
             onKeyDown={keyDown}
@@ -100,6 +108,7 @@ export function PlanBar({
                 : 'transition-shadow',
               planCard,
               planColours[colour].plan,
+              selected && 'ring-2 ring-primary/70',
               lifted && 'z-20 shadow-lg ring-2 ring-primary/40',
             )}
             style={{ left, top, width, height }}
@@ -150,18 +159,25 @@ export function PlanBar({
       </ContextMenuTrigger>
       {/* React events bubble out of the portal to the bar, which would drag or open the item. */}
       <ContextMenuContent className="w-52" onPointerDown={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
-        <ColourMenu colour={colour} onColour={onColour} />
+        <ColourMenu colour={colour} mixed={mixedColours} onColour={onColour} />
         <ContextMenuItem className={item} onClick={onRemove}>
           <X />
-          Remove from plan
+          {count > 1 ? `Remove ${count} items from plan` : 'Remove from plan'}
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>
   )
 }
 
+interface ColourMenuProps {
+  colour: PlanColour
+  // It sets several items that differ in colour, so none is ticked.
+  mixed?: boolean
+  onColour: (colour: PlanColour) => void
+}
+
 // The colour choice in a bar's or tray chip's menu.
-export function ColourMenu({ colour, onColour }: { colour: PlanColour; onColour: (colour: PlanColour) => void }) {
+export function ColourMenu({ colour, mixed, onColour }: ColourMenuProps) {
   return (
     <ContextMenuSub>
       <ContextMenuSubTrigger className={item}>
@@ -173,7 +189,7 @@ export function ColourMenu({ colour, onColour }: { colour: PlanColour; onColour:
           <ContextMenuItem key={name} className={item} onClick={() => onColour(name)}>
             <span className={cn('size-4 rounded bg-(--plan)', planColours[name].plan)} />
             {planColours[name].label}
-            {name === colour && <Check className="ml-auto" />}
+            {name === colour && !mixed && <Check className="ml-auto" />}
           </ContextMenuItem>
         ))}
       </ContextMenuSubContent>

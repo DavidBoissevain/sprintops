@@ -1,25 +1,13 @@
 import { useState } from 'react'
 import type { BacklogNode } from '../backlog/backlog-tree.ts'
 import { defaultColour, type PlanColour } from './plan-colours.ts'
-import type { Allocation } from './plan-layout.ts'
-import {
-  loadAllocations,
-  loadColours,
-  loadRows,
-  loadZoom,
-  saveAllocations,
-  saveColours,
-  saveRows,
-  saveZoom,
-} from './plan-storage.ts'
+import { loadColours, loadZoom, saveColours, saveZoom } from './plan-storage.ts'
 
-// What the plan keeps in this browser: per team each bar's row and share per
-// sprint; the zoom and colours are kept for all teams. App keeps the snap, which is
-// chosen on the Settings page.
-export function usePlanSettings(team: string) {
+// The zoom and colours, which the plan keeps in this browser for all teams. App keeps
+// the snap, which is chosen on the Settings page, and each team's rows and shares
+// (`usePlanLayout`).
+export function usePlanSettings() {
   const [zoom, setZoom] = useState(loadZoom)
-  const [rows, setRows] = useState(() => loadRows(team))
-  const [allocations, setAllocations] = useState(() => loadAllocations(team))
   const [colours, setColours] = useState(loadColours)
 
   const colourOf = (node: BacklogNode): PlanColour => colours[node.id] ?? defaultColour(node.type)
@@ -29,31 +17,11 @@ export function usePlanSettings(team: string) {
     saveZoom(next)
   }
 
-  function changeRows(next: Record<number, number>) {
-    setRows(next)
-    saveRows(team, next)
-  }
-
-  function changeAllocations(next: Record<number, Allocation>) {
-    setAllocations(next)
-    saveAllocations(team, next)
-  }
-
-  function changeColour(id: number, colour: PlanColour) {
-    const next = { ...colours, [id]: colour }
+  function changeColours(ids: number[], colour: PlanColour) {
+    const next = { ...colours, ...Object.fromEntries(ids.map((id) => [id, colour])) }
     setColours(next)
     saveColours(next)
   }
 
-  function changePercent(id: number, key: string, percent: number | undefined) {
-    const { [key]: _, ...rest } = allocations[id] ?? {}
-    changeAllocations({
-      ...allocations,
-      [id]: percent === undefined ? rest : { ...rest, [key]: percent },
-    })
-  }
-
-  return { zoom, rows, allocations, colourOf, changeZoom, changeRows, changeAllocations, changeColour, changePercent }
+  return { zoom, colourOf, changeZoom, changeColours }
 }
-
-export type PlanSettings = ReturnType<typeof usePlanSettings>

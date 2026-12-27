@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Sprint } from '../../../lib/sprint-dates.ts'
-import { barFrame, barMinWidth, barSegments, followPointer, weeks } from '../../../pages/plan/plan-geometry.ts'
+import { barFrame, barMinWidth, barSegments, barsInBox, boxBetween, followPointer, weeks } from '../../../pages/plan/plan-geometry.ts'
 import type { Grid } from '../../../pages/plan/plan-layout.ts'
 
 // Two ten-day sprints, 100 pixels wide: ten pixels a day.
@@ -61,5 +61,31 @@ describe('barSegments', () => {
     expect(barSegments(grid, sprints, undefined, { from: 2, to: 6 }, 20, 60)).toEqual([
       { key: 'a', sprintName: 'Sprint 1', left: 0, width: 40, percent: undefined },
     ])
+  })
+})
+
+describe('barsInBox', () => {
+  const grid: Grid = {
+    sprints: [
+      { key: 'a', name: 'Sprint 1', start: 0, end: 9 },
+      { key: 'b', name: 'Sprint 2', start: 10, end: 19 },
+    ],
+    columnWidth: 200,
+  }
+  // Drawn from 10 to 58 px down in the first row, and from 66 to 114 in the second.
+  const bars = [
+    { id: 1, span: { from: 0, to: 10 }, row: 0 },
+    { id: 2, span: { from: 10, to: 20 }, row: 1 },
+    { id: 3, span: { from: 30, to: 40 }, row: 0 },
+  ]
+
+  it('takes the bars the box touches, whichever way it was drawn', () => {
+    expect(barsInBox(grid, bars, boxBetween({ x: 190, y: 50 }, { x: 210, y: 70 }))).toEqual([1, 2])
+    expect(barsInBox(grid, bars, boxBetween({ x: 210, y: 70 }, { x: 190, y: 50 }))).toEqual([1, 2])
+  })
+
+  it('leaves out bars it misses, and bars outside the sprints shown', () => {
+    expect(barsInBox(grid, bars, boxBetween({ x: 0, y: 59 }, { x: 400, y: 65 }))).toEqual([])
+    expect(barsInBox(grid, bars, boxBetween({ x: 300, y: 0 }, { x: 400, y: 60 }))).toEqual([])
   })
 })

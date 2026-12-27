@@ -8,11 +8,11 @@ import { cn } from '@/lib/utils'
 import type { AzureDevOpsClient, Iteration } from '../../lib/azure-devops.ts'
 import type { Backlog } from '../backlog/backlog-api.ts'
 import type { BacklogItem, BacklogNode } from '../backlog/backlog-tree.ts'
+import type { UndoStack } from '../backlog/undo/use-undo.ts'
 import { spanOf, sprintSpans } from './plan-dates.ts'
 import { barFrame, barHeight, barSegments, barTop, flatten, minRows, rowHeight, weeks } from './plan-geometry.ts'
 import { coveredSprints, formatSpan, layoutRows, sprintTotals, sprintWindow, xOfDay, type Grid, type Snap, type Span } from './plan-layout.ts'
 import { formatDay, todayOf } from '../../lib/sprint-dates.ts'
-import { teamKeyOf } from './plan-storage.ts'
 import { columnWidthAt } from './plan-zoom.ts'
 import { MilestoneDialog } from './MilestoneDialog.tsx'
 import { MilestoneFlags } from './MilestoneFlags.tsx'
@@ -22,11 +22,13 @@ import { PlanSprintHeader } from './PlanSprintHeader.tsx'
 import { newChildType, trayGroups } from './plan-tray.ts'
 import { PlanTray } from './PlanTray.tsx'
 import { PointerTip } from './PointerTip.tsx'
-import { useBarDrag, type PlacedItem, type Preview } from './use-bar-drag.ts'
+import { useBarDrag, type Landing, type PlacedItem, type Preview } from './use-bar-drag.ts'
+import { useBarSelection } from './use-bar-selection.ts'
 import { useCreateSprint } from './use-create-sprint.ts'
 import { useMilestoneDrag } from './use-milestone-drag.ts'
 import { useMilestones } from './use-milestones.ts'
 import { usePan } from './use-pan.ts'
+import type { PlanLayout } from './use-plan-layout.ts'
 import { usePlanSettings } from './use-plan-settings.ts'
 import { usePlanZoom } from './use-plan-zoom.ts'
 import { usePointerDrag } from './use-pointer-drag.ts'
@@ -38,6 +40,9 @@ interface PlanProps {
   iterations: Iteration[]
   // Whether bars snap to whole sprints or to days.
   snap: Snap
+  // The rows and shares kept in the browser, held by App so Ctrl+Z can put them back.
+  kept: PlanLayout
+  undo: UndoStack
   onOpen: (node: BacklogNode) => void
   // Opens the new-item dialog, and the item made in it last.
   onNew: (type: string, parent?: BacklogNode) => void
@@ -50,10 +55,10 @@ const datesOf = formatSpan
 // (David, 2026-12-14). Placing a bar writes only Start and Target dates to Azure
 // DevOps; an item without them shows in its sprint (D96).
 // Rows, colours and the share per sprint are kept in this browser.
-export function Plan({ client, backlog, iterations, snap, onOpen, onNew, created }: PlanProps) {
-  const team = teamKeyOf(client.teamKey)
-  const settings = usePlanSettings(team)
-  const { zoom, rows, allocations, colourOf } = settings
+export function Plan({ client, backlog, iterations, snap, kept, undo, onOpen, onNew, created }: PlanProps) {
+  const settings = usePlanSettings()
+  const { zoom, colourOf } = settings
+  const { rows, allocations } = kept
   const [earlier, setEarlier] = useState(0)
   const [dragging, setDragging] = useState(false)
   // The milestone being edited, by its index, or a new one.
@@ -102,6 +107,13 @@ export function Plan({ client, backlog, iterations, snap, onOpen, onNew, created
     })),
   )
   const outside = placed.filter(({ span }) => sprints.length > 0 && (span.to <= sprints[0].start || span.from > (sprints.at(-1)?.end ?? 0))).length
+  const { selected, box, startBox, clear } = useBarSelection({
+    grid,
+    bars: placed.map(({ node, span }) => ({ id: node.id, span, row: layout.get(node.id) ?? 0 })),
+    scroller,
+    body,
+    startDrag,
+  })
   const { preview, settling, previewRows, dragBar, dragNew, unplan } = useBarDrag({
     client,
     grid,
@@ -109,9 +121,12 @@ export function Plan({ client, backlog, iterations, snap, onOpen, onNew, created
     spans,
     width,
     snap,
-    settings,
+    kept,
+    undo,
     placed,
     layout,
+    selected,
+    clearSelection: clear,
     scroller,
     body,
     tray,
@@ -129,33 +144,40 @@ export function Plan({ client, backlog, iterations, snap, onOpen, onNew, created
   })
 
   // `span` and `row` are where each bar is, or where it will be once the dragged
-  // bar lands: bars it pushes down slide there while it is dragged.
+  // bars land: bars they push down slide there meanwhile.
+  const landings = new Map(preview?.landings.map((landing) => [landing.node.id, landing]))
   const bars = placed.map((item) => {
-    const lifted = preview?.node.id === item.node.id && preview.span ? preview : undefined
-    const span = lifted?.span ?? (settling?.id === item.node.id ? settling.span : item.span)
+    const lifted = landings.get(item.node.id)
+    const span = lifted?.span ?? settling?.get(item.node.id) ?? item.span
     const row = previewRows?.get(item.node.id) ?? layout.get(item.node.id) ?? 0
     return { item, span, row, lifted }
   })
-  const landing = bars.find((bar) => bar.lifted && !bar.lifted.overTray)
+  const outlines = preview?.overTray ? [] : bars.filter((bar) => bar.lifted)
 
-  const incoming = preview?.span && !placed.some((item) => item.node.id === preview.node.id) ? preview : undefined
+  const incoming = preview?.landings.find((landing) => !placed.some((item) => item.node.id === landing.node.id))
   const todayX = xOfDay(grid, today) + (xOfDay(grid, today + 1) - xOfDay(grid, today)) / 2
   const showToday = sprints.length > 0 && today >= sprints[0].start && today <= (sprints.at(-1)?.end ?? 0)
   const resizing = preview?.mode === 'from' || preview?.mode === 'to'
 
   // The sprints a drop lands in, tinted: the one at a dragged edge, or all of them.
-  const target = preview?.span && !preview.overTray ? coveredSprints(sprints, preview.span) : []
   const tinted = new Set(
-    (preview?.mode === 'from' ? target.slice(0, 1) : preview?.mode === 'to' ? target.slice(-1) : target).map((sprint) => sprint.key),
+    (preview?.overTray ? [] : (preview?.landings ?? [])).flatMap(({ span }) => {
+      const target = coveredSprints(sprints, span)
+      return (preview?.mode === 'from' ? target.slice(0, 1) : preview?.mode === 'to' ? target.slice(-1) : target).map((sprint) => sprint.key)
+    }),
   )
 
-  function renderBar(node: BacklogNode, span: Span, row: number, options: { lifted?: Preview; ghost?: boolean } = {}) {
+  const selectedNodes = placed.flatMap(({ node }) => (selected.has(node.id) ? [node] : []))
+
+  function renderBar(node: BacklogNode, span: Span, row: number, options: { lifted?: Landing; ghost?: boolean } = {}) {
     const { lifted, ghost } = options
     const left = lifted?.live?.left ?? xOfDay(grid, span.from)
     const right = lifted?.live?.right ?? xOfDay(grid, span.to)
     // Wholly before or after the sprints shown: the toolbar counts it instead.
     if (right <= left) return null
     const placedItem = { node, span }
+    // What the bar's menu acts on.
+    const nodes = selected.has(node.id) ? selectedNodes : [node]
     return (
       <PlanBar
         key={ghost ? `incoming-${node.id}` : node.id}
@@ -167,18 +189,32 @@ export function Plan({ client, backlog, iterations, snap, onOpen, onNew, created
         dates={datesOf(span)}
         segments={barSegments(grid, sprints, allocations[node.id], span, left, right)}
         lifted={!!lifted}
-        animated={!ghost && !lifted && (settling?.id === node.id || !!preview)}
+        animated={!ghost && !lifted && (!!settling?.has(node.id) || !!preview)}
+        selected={selected.has(node.id)}
+        count={nodes.length}
+        mixedColours={nodes.some((other) => colourOf(other) !== colourOf(node))}
         onDragStart={(event, mode, opens) => dragBar(event, placedItem, mode, opens)}
         onOpen={() => onOpen(node)}
-        onColour={(colour) => settings.changeColour(node.id, colour)}
-        onRemove={() => unplan(node)}
-        onPercent={(key, percent) => settings.changePercent(node.id, key, percent)}
+        onColour={(colour) =>
+          settings.changeColours(
+            nodes.map(({ id }) => id),
+            colour,
+          )
+        }
+        onRemove={() => unplan(nodes)}
+        onPercent={(key, percent) => kept.changePercent(node.id, key, percent)}
       />
     )
   }
 
-  const tip =
-    preview && (preview.overTray ? 'Remove from the plan' : preview.span ? `${datesOf(preview.span)} · ${weeks(preview.span)}` : preview.node.title)
+  function tipOf({ node, landings, overTray }: Preview) {
+    const [first] = landings
+    if (!first) return node.title
+    if (landings.length === 1) return overTray ? 'Remove from the plan' : `${datesOf(first.span)} · ${weeks(first.span)}`
+    if (overTray) return `Remove ${landings.length} items from the plan`
+    const span = { from: Math.min(...landings.map((landing) => landing.span.from)), to: Math.max(...landings.map((landing) => landing.span.to)) }
+    return `${landings.length} items · ${datesOf(span)}`
+  }
 
   return (
     <>
@@ -213,7 +249,7 @@ export function Plan({ client, backlog, iterations, snap, onOpen, onNew, created
         className={cn(
           'flex min-h-0 flex-1 flex-col overflow-hidden border-t bg-background md:rounded-lg md:border md:shadow-sm',
           dragging && 'select-none',
-          dragging && !panning && (resizing || movingMilestone ? '**:cursor-ew-resize!' : '**:cursor-grabbing!'),
+          dragging && !panning && !box && (resizing || movingMilestone ? '**:cursor-ew-resize!' : '**:cursor-grabbing!'),
         )}
       >
         <ResizablePanelGroup
@@ -226,8 +262,9 @@ export function Plan({ client, backlog, iterations, snap, onOpen, onNew, created
             {sprints.length === 0 ? (
               <p className="p-3 text-muted-foreground">This team has no sprints with dates yet. Add one in Azure DevOps to plan against it.</p>
             ) : (
-              <div ref={scroller} className="relative h-full overflow-auto" onPointerDown={pan}>
-                <div className="relative" style={{ width }}>
+              <div ref={scroller} className="relative h-full overflow-auto" onPointerDownCapture={pan}>
+                {/* The body fills the panel, so a selection box can start below the last row too. */}
+                <div className="relative flex min-h-full flex-col" style={{ width }}>
                   <div className="sticky top-0 z-30 border-b bg-background">
                     <PlanSprintHeader
                       sprints={sprints}
@@ -248,8 +285,17 @@ export function Plan({ client, backlog, iterations, snap, onOpen, onNew, created
                         onDelete={deleteMilestone}
                       />
                     )}
+                    {/* Over the header's bottom edge, so it stays in view and ends above the first bar. */}
+                    {showToday && (
+                      <span
+                        className="pointer-events-none absolute -bottom-2 -translate-x-1/2 rounded-full bg-primary px-1.5 text-[0.6875rem] leading-4 font-semibold text-primary-foreground"
+                        style={{ left: todayX + 1 }}
+                      >
+                        Today
+                      </span>
+                    )}
                   </div>
-                  <div ref={body} className="relative" style={{ height: rowCount * rowHeight + barTop * 2 }}>
+                  <div ref={body} className="relative grow" style={{ minHeight: rowCount * rowHeight + barTop * 2 }} onPointerDown={startBox}>
                     {sprints.map((sprint, index) => (
                       <div
                         key={sprint.key}
@@ -288,23 +334,31 @@ export function Plan({ client, backlog, iterations, snap, onOpen, onNew, created
                     {showToday && (
                       <div aria-hidden className="pointer-events-none absolute inset-y-0 w-0.5 bg-primary/60" style={{ left: todayX }} />
                     )}
-                    {landing && (
+                    {outlines.map(({ item, span, row }) => (
                       <div
+                        key={`landing-${item.node.id}`}
                         aria-hidden
                         className="pointer-events-none absolute z-10 rounded-[4px] border-2 border-dashed border-primary/50 bg-primary/5"
                         style={{
-                          ...barFrame(xOfDay(grid, landing.span.from), xOfDay(grid, landing.span.to)),
-                          top: landing.row * rowHeight + barTop,
+                          ...barFrame(xOfDay(grid, span.from), xOfDay(grid, span.to)),
+                          top: row * rowHeight + barTop,
                           height: barHeight,
                         }}
                       />
-                    )}
+                    ))}
                     {bars.map(({ item, span, row, lifted }) => renderBar(item.node, span, row, { lifted }))}
-                    {incoming?.span &&
+                    {incoming &&
                       renderBar(incoming.node, incoming.span, previewRows?.get(incoming.node.id) ?? incoming.row, {
                         lifted: incoming,
                         ghost: true,
                       })}
+                    {box && (
+                      <div
+                        aria-hidden
+                        className="pointer-events-none absolute z-20 rounded-[2px] border border-primary/60 bg-primary/10"
+                        style={{ left: box.left, top: box.top, width: box.right - box.left, height: box.bottom - box.top }}
+                      />
+                    )}
                   </div>
                 </div>
               </div>
@@ -322,7 +376,7 @@ export function Plan({ client, backlog, iterations, snap, onOpen, onNew, created
               onNew={onNew}
               created={created}
               colourOf={colourOf}
-              onColour={settings.changeColour}
+              onColour={(id, colour) => settings.changeColours([id], colour)}
               over={!!preview?.overTray}
               dragging={preview?.node.id}
               onDragStart={dragNew}
@@ -346,9 +400,9 @@ export function Plan({ client, backlog, iterations, snap, onOpen, onNew, created
           onClose={() => setMilestoneDialog(undefined)}
         />
       )}
-      {preview && tip && (
+      {preview && (
         <PointerTip x={preview.x} y={preview.y}>
-          {tip}
+          {tipOf(preview)}
         </PointerTip>
       )}
     </>

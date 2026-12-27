@@ -35,6 +35,8 @@ import { Home } from './pages/home/Home.tsx'
 import { Plan } from './pages/plan/Plan.tsx'
 import type { Snap } from './pages/plan/plan-layout.ts'
 import { loadSnap, saveSnap } from './pages/plan/plan-storage.ts'
+import { usePlanDates } from './pages/plan/use-plan-dates.ts'
+import { usePlanLayout } from './pages/plan/use-plan-layout.ts'
 import { Settings } from './pages/settings/Settings.tsx'
 import { Sprints } from './pages/sprints/Sprints.tsx'
 import { useMoveSprintItem } from './pages/taskboard/list/use-move-sprint-item.ts'
@@ -91,12 +93,15 @@ export default function App() {
   const scrollContainer = useRef<HTMLDivElement>(null)
   const client = useMemo(() => createClient(tokens, { organization: connection.organization, ...team }), [tokens, connection.organization, team])
   const teamKey = `${team.project}/${team.team}`
-  // Ctrl+Z undoes deletes, right-click edits and moves, for this team and visit (D62).
+  // Ctrl+Z undoes deletes, right-click edits, moves and drops on the delivery plan (D98),
+  // for this team and visit (D62).
   const undo = useUndo(runUndo)
   const moveItem = useMoveItem(client, undo)
   const moveSprintItem = useMoveSprintItem(client, undo)
   const editItems = useEditItems(client, undo)
   const deleteItems = useDeleteItems(client, undo)
+  const planLayout = usePlanLayout(teamKey)
+  const planDates = usePlanDates(client)
 
   // Leaving a page or team, also with Back or a typed address, closes the dialogs;
   // a new team also starts with no filter (D51).
@@ -124,7 +129,14 @@ export default function App() {
     if (entry.kind === 'edit') return editItems.mutateAsync({ changes: entry.changes, isUndo: true })
     if (entry.kind === 'move') return moveItem.mutateAsync({ undo: entry.moves })
     if (entry.kind === 'sprint-move') return moveSprintItem.mutateAsync({ sprint: entry.sprint, undo: entry.moves })
+    if (entry.kind === 'plan') return undoPlan(entry)
     return deleteItems.restore.mutateAsync(entry.items)
+  }
+
+  async function undoPlan({ layout, saved }: Extract<UndoEntry, { kind: 'plan' }>) {
+    const changes = await saved
+    planLayout.restore(layout)
+    await planDates.mutateAsync({ changes, kind: 'undo' })
   }
 
   const backlog = useQuery({
@@ -287,6 +299,8 @@ export default function App() {
                       backlog={backlog.data}
                       iterations={iterations.data}
                       snap={snap}
+                      kept={planLayout}
+                      undo={undo}
                       onOpen={setOpenItem}
                       onNew={(type, parent) => startNew(type, parent, backlog.data.backlogIteration)}
                       created={createItem.data?.item}

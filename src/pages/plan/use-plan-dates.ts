@@ -2,12 +2,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { AzureDevOpsError, type AzureDevOpsClient } from '../../lib/azure-devops.ts'
 import { toasts } from '../../lib/toasts.ts'
 import type { Backlog } from '../backlog/backlog-api.ts'
-import { startDateField, targetDateField } from '../backlog/backlog-api.ts'
-import type { BacklogNode } from '../backlog/backlog-tree.ts'
-import { applyEdit, iterationField } from '../backlog/edit/item-edits.ts'
-import { datesPatch, iterationOffPlan, removePatch, type SprintSpans } from './plan-dates.ts'
-import { isoOf } from '../../lib/sprint-dates.ts'
-import type { Span } from './plan-layout.ts'
+import { applyEdit } from '../backlog/edit/item-edits.ts'
+import { taskboardKey } from '../taskboard/taskboard-api.ts'
+import { planPatch, type PlanChange } from './plan-dates.ts'
 
 const mutationKey = ['plan-dates']
 
@@ -17,50 +14,64 @@ const isConflict = (error: unknown) =>
 const reasonOf = (error: unknown) =>
   error instanceof AzureDevOpsError ? (error.detail ?? error.message) : error instanceof Error ? error.message : String(error)
 
-// `span` places the item; without it the dates and sprint that keep it on the plan
-// are cleared, and it goes back to the tray.
+// `kind` is only for the words of a failure. An undo's changes put earlier ones back.
 export interface DatesRequest {
-  node: BacklogNode
-  span: Span | undefined
+  changes: PlanChange[]
+  kind: 'plan' | 'remove' | 'undo'
 }
 
-// One PATCH per drop, never retried (D35). The bar moves at once through the
-// backlog cache, which the backlog page shares; a failure shows a toast, and the
-// reload shows what Azure DevOps has.
-export function usePlanDates(client: Pick<AzureDevOpsClient, 'updateWorkItem' | 'teamKey'>, sprints: SprintSpans) {
+const failureTitle = {
+  plan: (title: string) => `Could not plan "${title}"`,
+  remove: (title: string) => `Could not remove "${title}" from the plan`,
+  undo: (title: string) => `Could not undo the change to "${title}"`,
+}
+
+// The dates and sprints one drop changes. Each item is its own PATCH, sent together
+// and never retried (D35). The bars move at once through the backlog cache, which the
+// backlog page shares; each failure shows a toast, and the reload shows what Azure
+// DevOps has. Gives the changes that saved, so they can be undone (D98).
+export function usePlanDates(client: Pick<AzureDevOpsClient, 'updateWorkItem' | 'teamKey'>) {
   const queryClient = useQueryClient()
   const backlogKey = ['backlog', ...client.teamKey]
 
   return useMutation({
     mutationKey,
-    mutationFn: async ({ node, span }: DatesRequest) => {
-      const operations = span ? datesPatch(node, span) : removePatch(node, sprints)
-      if (operations.length > 0) await client.updateWorkItem(node.id, operations)
+    mutationFn: async ({ changes }: DatesRequest) => {
+      const results = await Promise.allSettled(changes.map((change) => client.updateWorkItem(change.node.id, planPatch(change))))
+      return {
+        saved: changes.filter((_, index) => results[index].status === 'fulfilled'),
+        failures: results.flatMap((result, index) => (result.status === 'rejected' ? [{ node: changes[index].node, error: result.reason as unknown }] : [])),
+      }
     },
-    onMutate: async ({ node, span }) => {
+    onMutate: async ({ changes }) => {
       await queryClient.cancelQueries({ queryKey: backlogKey })
-      queryClient.setQueryData<Backlog>(backlogKey, (backlog) => {
-        if (!backlog) return backlog
-        const iteration = span ? undefined : iterationOffPlan(node, sprints)
-        const edits = [
-          { field: startDateField, value: span && isoOf(span.from) },
-          { field: targetDateField, value: span && isoOf(span.to - 1) },
-          ...(iteration === undefined ? [] : [{ field: iterationField, value: iteration }]),
-        ]
-        return { ...backlog, tree: edits.reduce((tree, edit) => applyEdit(tree, node.id, edit), backlog.tree) }
-      })
+      queryClient.setQueryData<Backlog>(
+        backlogKey,
+        (backlog) =>
+          backlog && {
+            ...backlog,
+            tree: changes.reduce((tree, { node, edits }) => edits.reduce((next, edit) => applyEdit(next, node.id, edit), tree), backlog.tree),
+          },
+      )
     },
-    onError: (error, { node, span }) => {
-      const reason = isConflict(error) ? 'Someone changed its dates or sprint in Azure DevOps in the meantime.' : reasonOf(error)
-      toasts.add({
-        title: span ? `Could not plan "${node.title}"` : `Could not remove "${node.title}" from the plan`,
-        description: `${reason} Reloading to show what was saved.`,
-      })
+    onSuccess: ({ failures }, { kind }) => {
+      if (kind === 'undo' && failures.length === 0) toasts.add({ title: 'Change undone', timeout: 3000 })
+      for (const { node, error } of failures) {
+        const reason = isConflict(error) ? 'Someone changed its dates or sprint in Azure DevOps in the meantime.' : reasonOf(error)
+        toasts.add({ title: failureTitle[kind](node.title), description: `${reason} Reloading to show what was saved.` })
+      }
     },
-    onSettled: (_result, _error, { node }) => {
-      const item = queryClient.invalidateQueries({ queryKey: ['work-item', node.id] })
-      if (queryClient.isMutating({ mutationKey }) > 1) return item
-      return Promise.all([item, queryClient.invalidateQueries({ queryKey: ['backlog'] })])
+    onSettled: (_result, _error, { changes }) => {
+      // Undoing a drop that only moved rows sends nothing.
+      if (changes.length === 0) return
+      const items = changes.map(({ node }) => queryClient.invalidateQueries({ queryKey: ['work-item', node.id] }))
+      if (queryClient.isMutating({ mutationKey }) > 1) return Promise.all(items)
+      // An undo can put a sprint back while a taskboard is open.
+      return Promise.all([
+        ...items,
+        queryClient.invalidateQueries({ queryKey: ['backlog'] }),
+        queryClient.invalidateQueries({ queryKey: taskboardKey(client) }),
+      ])
     },
   })
 }

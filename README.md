@@ -30,7 +30,7 @@ Epics, Features and backlog items in one tree.
 - Select several rows and right-click to change their state, assignee, effort or sprint at once.
 - A filter bar like the one in Azure DevOps, and columns you can pick, order and resize.
 - Add a child item in place, and delete items to the Azure DevOps recycle bin.
-- **Ctrl+Z** undoes edits, moves, sprint moves and deletes.
+- **Ctrl+Z** undoes edits, moves, sprint moves, deletes and changes to bars on the delivery plan.
 
 ### Item dialog
 Edit a work item without leaving the page: title and fields inline, a rich-text description with images, and the discussion.
@@ -45,7 +45,8 @@ A sprint in four tabs:
 ### Delivery plan
 Epics and Features as bars across the team's sprints.
 - Drag a bar to move or resize it, snapping to whole sprints or to days.
-- Zoom in and out with the buttons, or with Ctrl+scroll over the plan.
+- Draw a box over the empty plan to select several bars, then move, colour or remove them together.
+- Hold the scroll wheel and drag to pan. Zoom in and out with the buttons, or with Ctrl+scroll over the plan.
 - Give each bar a share of the team's time per sprint, and add milestones.
 - Epics and Features without Start and Target dates show in their sprint. Those without a sprint either wait in the tray.
 - Drag Features from the tray onto the plan to give them dates, or back to clear their dates and sprint.

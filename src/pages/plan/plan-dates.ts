@@ -1,7 +1,8 @@
 import type { Iteration, PatchOperation } from '../../lib/azure-devops.ts'
 import { startDateField, targetDateField } from '../backlog/backlog-api.ts'
 import type { BacklogNode } from '../backlog/backlog-tree.ts'
-import { iterationField, noSprintPath } from '../backlog/edit/item-edits.ts'
+import { bulkPatch } from '../backlog/edit/bulk-edits.ts'
+import { applyEdit, iterationField, noSprintPath, type ItemEdit } from '../backlog/edit/item-edits.ts'
 import { datedSprints, dayOf, isoOf } from '../../lib/sprint-dates.ts'
 import type { Span } from './plan-layout.ts'
 
@@ -24,11 +25,17 @@ export function spanOf(node: BacklogNode, sprints: SprintSpans): Span | undefine
   return { from, to: last + 1 }
 }
 
+// What a drop changes on one item. `node` is the item as the plan showed it, which
+// the write checks against.
+export interface PlanChange {
+  node: BacklogNode
+  edits: ItemEdit[]
+}
+
 // Placing an item writes only its Start and Target dates, never the Iteration Path
-// (David, 2026-12-14); only `removePatch` changes that. Each field is tested for the value the plan showed, so a date
-// changed in Azure DevOps meanwhile isn't overwritten unseen, as in D60. A field
-// that keeps its day isn't sent. Without `span` both dates are cleared.
-export function datesPatch(node: BacklogNode, span: Span | undefined): PatchOperation[] {
+// (David, 2026-12-14); only `removeEdits` changes that. A date that keeps its day is
+// left alone. Without `span` both dates are cleared.
+export function datesEdits(node: BacklogNode, span: Span | undefined): ItemEdit[] {
   const wanted: [string, number | undefined][] = [
     [startDateField, span?.from],
     [targetDateField, span && span.to - 1],
@@ -37,11 +44,7 @@ export function datesPatch(node: BacklogNode, span: Span | undefined): PatchOper
     const shown = text(node.fields[field])
     if (shown === undefined && day === undefined) return []
     if (shown !== undefined && day !== undefined && dayOf(shown) === day) return []
-    const path = `/fields/${field}`
-    return [
-      ...(shown === undefined ? [] : [{ op: 'test' as const, path, value: shown }]),
-      day === undefined ? { op: 'remove' as const, path } : { op: 'add' as const, path, value: isoOf(day) },
-    ]
+    return [{ field, value: day === undefined ? undefined : isoOf(day) }]
   })
 }
 
@@ -53,16 +56,18 @@ export function iterationOffPlan(node: BacklogNode, sprints: SprintSpans) {
 }
 
 // Takes an item off the plan: both dates go, and so does a sprint that would put it back (D96).
-export function removePatch(node: BacklogNode, sprints: SprintSpans): PatchOperation[] {
+export function removeEdits(node: BacklogNode, sprints: SprintSpans): ItemEdit[] {
   const iteration = iterationOffPlan(node, sprints)
-  const path = `/fields/${iterationField}`
-  return [
-    ...datesPatch(node, undefined),
-    ...(iteration === undefined
-      ? []
-      : [
-          { op: 'test' as const, path, value: node.fields[iterationField] },
-          { op: 'add' as const, path, value: iteration },
-        ]),
-  ]
+  return [...datesEdits(node, undefined), ...(iteration === undefined ? [] : [{ field: iterationField, value: iteration }])]
 }
+
+// One PATCH for all of an item's edits. Each field is tested for the value the plan
+// showed, so a change made in Azure DevOps meanwhile isn't overwritten unseen, as in D60.
+export const planPatch = ({ node, edits }: PlanChange): PatchOperation[] => edits.flatMap((edit) => bulkPatch({ node, edit }))
+
+// The change that puts a saved one back (D98). It starts from the item as the change
+// left it, so its tests refuse the undo if Azure DevOps changed a field since.
+export const inversePlanChange = ({ node, edits }: PlanChange): PlanChange => ({
+  node: edits.reduce((tree, edit) => applyEdit(tree, node.id, edit), [node])[0],
+  edits: edits.map(({ field }) => ({ field, value: node.fields[field] as ItemEdit['value'] })),
+})
