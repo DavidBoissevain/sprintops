@@ -15,6 +15,7 @@ The decision and its background are D84 in `TECHNICAL.md`, which is local only. 
 | `images/extension-icon.png` | The Marketplace icon, made from `public/favicon.svg` |
 | `images/hub-icon-light.png`, `images/hub-icon-dark.png` | The icon next to SprintWorks in the Boards menu: the logo in black at 90% opacity like the native icons, and in white for the dark theme. 64×64, drawn on a 16-unit grid so it stays sharp at the 16 px Azure DevOps shows |
 | `src/lib/host.ts` | Start-up inside Azure DevOps: SDK handshake, organization, project and team, hash sync |
+| `src/lib/extension-data.ts` | The extension's own storage in Azure DevOps, which holds each team's delivery plan layout |
 | `src/lib/token-provider.ts` | `ExtensionTokenProvider`, which sends the token the SDK gives |
 | `dist-extension/`, `release/` | Build output and `.vsix` files, both git-ignored |
 
@@ -79,6 +80,6 @@ A new project behaves differently from one that's been used for years. SprintWor
 
 ## Not in it yet
 
-- Settings in the Extension Data Service, starting with a delivery plan the team shares. The scope is already in, so this needs no new approval.
+- Personal settings, such as columns, in the Extension Data Service, so they follow you to another browser. The team's delivery plan layout is already there.
 - Full-screen mode.
 - A dev extension that loads `pnpm dev` from localhost inside Azure DevOps.

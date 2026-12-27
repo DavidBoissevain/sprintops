@@ -100,7 +100,7 @@ export default function App() {
   const moveSprintItem = useMoveSprintItem(client, undo)
   const editItems = useEditItems(client, undo)
   const deleteItems = useDeleteItems(client, undo)
-  const planLayout = usePlanLayout(teamKey)
+  const planLayout = usePlanLayout(client, signedIn && page === 'plan')
   const planDates = usePlanDates(client)
 
   // Leaving a page or team, also with Back or a typed address, closes the dialogs;
@@ -285,14 +285,16 @@ export default function App() {
                 />
               ) : page === 'plan' ? (
                 <>
-                  {!(backlog.data && iterations.data) && <PageHeader title="Delivery plan" />}
-                  {(backlog.isPending || iterations.isPending) && <p className="p-3 text-muted-foreground">Loading the plan…</p>}
-                  {(backlog.isError || iterations.isError) && (
+                  {!(backlog.data && iterations.data && planLayout.loaded) && <PageHeader title="Delivery plan" />}
+                  {(backlog.isPending || iterations.isPending || (!planLayout.loaded && !planLayout.error)) && (
+                    <p className="p-3 text-muted-foreground">Loading the plan…</p>
+                  )}
+                  {(backlog.isError || iterations.isError || planLayout.error) && (
                     <p role="alert" className="p-3">
-                      Could not load the plan: {reasonOf(backlog.error ?? iterations.error)}
+                      Could not load the plan: {reasonOf(backlog.error ?? iterations.error ?? planLayout.error)}
                     </p>
                   )}
-                  {backlog.data && iterations.data && (
+                  {backlog.data && iterations.data && planLayout.loaded && (
                     <Plan
                       key={client.teamKey.join('/')}
                       client={client}

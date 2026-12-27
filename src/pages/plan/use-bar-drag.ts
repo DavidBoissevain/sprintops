@@ -49,7 +49,7 @@ interface BarDragOptions {
   // The plan's width in pixels.
   width: number
   snap: Snap
-  // The rows and shares kept in the browser.
+  // The team's rows and shares.
   kept: Pick<PlanLayout, 'team' | 'rows' | 'allocations' | 'changeRows' | 'changeAllocations'>
   undo: Pick<UndoStack, 'push'>
   placed: PlacedItem[]
@@ -67,7 +67,7 @@ interface BarDragOptions {
 
 // Dragging bars on the plan, and items in from the tray or back to it. A drop
 // on the plan writes the item's Start and Target dates, one on the tray clears them
-// and its sprint (D96). Rows and shares are kept in the browser. Ctrl+Z undoes a drop (D98).
+// and its sprint (D96). Rows and shares are kept with the team's plan. Ctrl+Z undoes a drop (D98).
 export function useBarDrag({
   client,
   grid,
@@ -133,11 +133,12 @@ export function useBarDrag({
     })
   }
 
-  // Every bar keeps the row it shows now, so nothing shifts on a reload. Rows and
-  // shares are saved once for all the bars: each save replaces the one before.
+  // Every bar keeps the row it shows now, so nothing shifts on a reload, and so do
+  // finished bars in earlier sprints that aren't loaded (D99). Rows and shares are
+  // saved once for all the bars: each save replaces the one before.
   function place(landings: Landing[], mode: Preview['mode']) {
     const after = rowsAfter(landings, mode)
-    changeRows(Object.fromEntries(after))
+    changeRows({ ...rows, ...Object.fromEntries(after) })
     const shares = landings.flatMap(({ node, before, span }) => {
       const allocation = allocations[node.id]
       return before && allocation ? [[node.id, reallocate(allocation, sprints, before, span, mode === 'move')] as const] : []

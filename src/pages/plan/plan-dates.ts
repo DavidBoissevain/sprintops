@@ -14,13 +14,19 @@ export type SprintSpans = ReadonlyMap<string, Span>
 export const sprintSpans = (iterations: Iteration[]): SprintSpans =>
   new Map(datedSprints(iterations).flatMap(({ iteration, start, end }) => (iteration ? [[iteration.path, { from: start, to: end + 1 }] as const] : [])))
 
-// Where an item sits on the plan: at its dates, or across its sprint when it lacks
-// a start or target date, as in Azure DevOps' own plan (D96). Without either it
+// Where an item sits on the plan, as in Azure DevOps' own plan: at its dates, with
+// its sprint's start or end for a date it lacks (D96, D99). Dates that would then end
+// before they start leave it across its sprint. Without both dates or a sprint it
 // waits in the tray.
 export function spanOf(node: BacklogNode, sprints: SprintSpans): Span | undefined {
   const start = text(node.fields[startDateField])
   const target = text(node.fields[targetDateField])
-  if (!start || !target) return sprints.get(text(node.fields[iterationField]) ?? '')
+  if (!start || !target) {
+    const sprint = sprints.get(text(node.fields[iterationField]) ?? '')
+    if (!sprint) return undefined
+    const span = { from: start ? dayOf(start) : sprint.from, to: target ? dayOf(target) + 1 : sprint.to }
+    return span.from < span.to ? span : sprint
+  }
   const [from, last] = [dayOf(start), dayOf(target)].sort((a, b) => a - b)
   return { from, to: last + 1 }
 }

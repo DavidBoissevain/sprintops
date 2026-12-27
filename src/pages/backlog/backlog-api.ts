@@ -18,7 +18,7 @@ import { buildTree, type BacklogItem, type BacklogLink, type BacklogNode } from 
 const closedStates = ['Done', 'Closed', 'Removed']
 const parentChildLink = 'System.LinkTypes.Hierarchy-Forward'
 const childParentLink = 'System.LinkTypes.Hierarchy-Reverse'
-const batchSize = 200
+export const batchSize = 200
 
 export class MoveConflictError extends Error {
   constructor() {
@@ -27,7 +27,7 @@ export class MoveConflictError extends Error {
 }
 
 const quote = (value: string) => `'${value.replaceAll("'", "''")}'`
-const quoteList = (values: string[]) => values.map(quote).join(', ')
+export const quoteList = (values: string[]) => values.map(quote).join(', ')
 
 const backlogLevels = (configuration: BacklogConfiguration) =>
   [...configuration.portfolioBacklogs, configuration.requirementBacklog].sort((a, b) => b.rank - a.rank)
@@ -83,13 +83,13 @@ export function settingsPath(iteration: TeamSettings['backlogIteration'], projec
   return path.startsWith('\\') ? `${project}${path}` : path
 }
 
+// In one of the team's areas. `prefix` is the side of a link query, such as "[Source].".
+export const inAreas = (areas: TeamFieldValue[], prefix = '') =>
+  `(${areas.map(({ value, includeChildren }) => `${prefix}[System.AreaPath] ${includeChildren ? 'UNDER' : '='} ${quote(value)}`).join(' OR ')})`
+
 export function backlogQuery(types: string[], areas: TeamFieldValue[]) {
-  const condition = (side: 'Source' | 'Target') => {
-    const inTeam = areas
-      .map(({ value, includeChildren }) => `[${side}].[System.AreaPath] ${includeChildren ? 'UNDER' : '='} ${quote(value)}`)
-      .join(' OR ')
-    return `[${side}].[System.WorkItemType] IN (${quoteList(types)}) AND [${side}].[System.State] NOT IN (${quoteList(closedStates)}) AND (${inTeam})`
-  }
+  const condition = (side: 'Source' | 'Target') =>
+    `[${side}].[System.WorkItemType] IN (${quoteList(types)}) AND [${side}].[System.State] NOT IN (${quoteList(closedStates)}) AND ${inAreas(areas, `[${side}].`)}`
 
   return `SELECT [System.Id] FROM WorkItemLinks WHERE (${condition('Source')}) AND ([System.Links.LinkType] = '${parentChildLink}') AND (${condition('Target')}) MODE (MayContain)`
 }
@@ -165,6 +165,10 @@ export async function loadBacklog(client: AzureDevOpsClient) {
     orderField,
     effortField,
     columns,
+    // What the delivery plan loads finished items with (D99).
+    areas: team.values,
+    fields,
+    extraFields,
   }
 }
 

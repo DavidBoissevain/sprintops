@@ -1,9 +1,9 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
 import { AzureDevOpsError, retryOnReset, type AzureDevOpsClient, type Plan } from '../../lib/azure-devops.ts'
 import { toasts } from '../../lib/toasts.ts'
 import { defaultMilestonePlan, isRevisionConflict, milestonesUpdate, newMilestonePlan, toMilestones, type Milestone } from './plan-milestones.ts'
-import { loadMilestonePlan, saveMilestonePlan, teamKeyOf } from './plan-storage.ts'
+import { teamKeyOf } from './plan-storage.ts'
+import { teamIdQuery } from './use-plan-layout.ts'
 
 export type MilestoneClient = Pick<AzureDevOpsClient, 'plans' | 'plan' | 'updatePlan' | 'createPlan' | 'team' | 'teamKey'>
 
@@ -11,12 +11,11 @@ const reasonOf = (error: unknown) =>
   error instanceof AzureDevOpsError ? (error.detail ?? error.message) : error instanceof Error ? error.message : String(error)
 
 // The milestones of the Delivery Plan chosen for this team (David, 2026-12-14).
-// A choice made here is kept in the browser; without one, the team's own plan
-// is shown. The milestones live in Azure DevOps.
-export function useMilestones(client: MilestoneClient) {
+// `picked` is the choice kept with the team's layout: null shows none, and without
+// one the team's own plan is shown. The milestones live in Azure DevOps.
+export function useMilestones(client: MilestoneClient, picked: string | null | undefined, onPick: (id: string | null) => void) {
   const queryClient = useQueryClient()
   const team = teamKeyOf(client.teamKey)
-  const [picked, setPicked] = useState(() => loadMilestonePlan(team))
   const planKey = (id: string | undefined) => ['plan-milestones', 'plan', client.teamKey[0], id]
 
   const plans = useQuery({
@@ -25,12 +24,7 @@ export function useMilestones(client: MilestoneClient) {
     select: ({ value }) => [...value].sort((a, b) => a.name.localeCompare(b.name)),
   })
 
-  const teamId = useQuery({
-    queryKey: ['team-id', ...client.teamKey],
-    queryFn: () => retryOnReset(() => client.team()),
-    select: ({ id }) => id,
-    staleTime: Infinity,
-  })
+  const teamId = useQuery({ ...teamIdQuery(client), select: ({ id }) => id })
 
   // Which plans include the team is only in each plan's details, so they are
   // read when nothing was picked and no plan carries the team's own name.
@@ -54,8 +48,7 @@ export function useMilestones(client: MilestoneClient) {
 
   // Undefined is "Don't show milestones", kept so the default doesn't come back.
   function choose(id: string | undefined) {
-    setPicked(id ?? null)
-    saveMilestonePlan(team, id ?? null)
+    onPick(id ?? null)
   }
 
   // One change at a time, each with the revision the last save returned.

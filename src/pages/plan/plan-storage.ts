@@ -2,10 +2,11 @@ import { isPlanColour, type PlanColour } from './plan-colours.ts'
 import type { Allocation, Snap } from './plan-layout.ts'
 import { clampZoom } from './plan-zoom.ts'
 
-// What the delivery plan keeps in this browser. Azure DevOps has nowhere to keep
-// percentages, rows or colours: a Delivery Plan drops data of our own (checked
-// 2026-12-14). Item ids are unique across the organization; rows and
-// percentages are per team, as each team plans its own time.
+// What the delivery plan keeps in this browser: the zoom and snap, and outside Azure
+// DevOps also the rows, percentages, colours and milestone plan. Inside it the team shares
+// those (`plan-store.ts`, D100), and what is here only fills a team's first shared plan.
+// Item ids are unique across the organization; rows and percentages are per team, as
+// each team plans its own time.
 const keys = {
   allocations: 'sprintops.plan-allocation',
   rows: 'sprintops.plan-rows',
@@ -34,7 +35,7 @@ function write(key: string, value: unknown) {
   try {
     localStorage.setItem(key, JSON.stringify(value))
   } catch {
-    // Storage is unavailable, so the change lasts until the page reloads.
+    // Storage is unavailable, so the change isn't kept.
   }
 }
 
@@ -49,16 +50,21 @@ const isRow = (value: unknown): value is number => typeof value === 'number' && 
 const isAllocation = (value: unknown): value is Allocation =>
   isRecord(value) && Object.entries(value).every(([key, percent]) => /^\d{4}-\d{2}-\d{2}$/.test(key) && isPercent(percent))
 
+// Also for the shared plan, which anyone with the extension can write.
+export const parseAllocations = (value: unknown) => byItem(value, isAllocation)
+export const parseRows = (value: unknown) => byItem(value, isRow)
+export const parseColours = (value: unknown): Record<number, PlanColour> => byItem(value, isPlanColour)
+
 const loadTeam = (key: string, team: string) => read(key)[team]
 const saveTeam = (key: string, team: string, value: unknown) => write(key, { ...read(key), [team]: value })
 
-export const loadAllocations = (team: string) => byItem(loadTeam(keys.allocations, team), isAllocation)
+export const loadAllocations = (team: string) => parseAllocations(loadTeam(keys.allocations, team))
 export const saveAllocations = (team: string, allocations: Record<number, Allocation>) => saveTeam(keys.allocations, team, allocations)
 
-export const loadRows = (team: string) => byItem(loadTeam(keys.rows, team), isRow)
+export const loadRows = (team: string) => parseRows(loadTeam(keys.rows, team))
 export const saveRows = (team: string, rows: Record<number, number>) => saveTeam(keys.rows, team, rows)
 
-export const loadColours = (): Record<number, PlanColour> => byItem(read(keys.colours), isPlanColour)
+export const loadColours = () => parseColours(read(keys.colours))
 export const saveColours = (colours: Record<number, PlanColour>) => write(keys.colours, colours)
 
 // The id of the Delivery Plan whose milestones the team's plan shows; null when

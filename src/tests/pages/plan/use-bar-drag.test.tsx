@@ -43,7 +43,8 @@ const clearSelection = vi.fn()
 const push = vi.fn((_entry: UndoEntry) => 1)
 const kept = {
   team: 'Fabrikam/Web',
-  rows: { 1: 0, 2: 1, 3: 2 },
+  // 9 is a finished bar in an earlier sprint, which isn't loaded.
+  rows: { 1: 0, 2: 1, 3: 2, 9: 4 },
   allocations: { 1: { s0: 10 }, 2: { s1: 20 }, 3: { s1: 30 } },
   changeRows,
   changeAllocations,
@@ -137,7 +138,7 @@ afterEach(() => {
 })
 
 describe('useBarDrag', () => {
-  it('moves the selection together, saving all rows and shares at once', async () => {
+  it('moves the selection together, saving all rows and shares at once, and keeps the rows of bars that are not loaded', async () => {
     show([1, 2])
     await lift(1, 200, 0)
     expect(drag.preview?.landings.map(({ node, span, row }) => [node.id, span.from, row])).toEqual([
@@ -146,7 +147,7 @@ describe('useBarDrag', () => {
     ])
     await drop(200, 0)
     expect(written()).toEqual([1, 2])
-    expect(changeRows).toHaveBeenCalledExactlyOnceWith({ 1: 0, 2: 1, 3: 2 })
+    expect(changeRows).toHaveBeenCalledExactlyOnceWith({ 1: 0, 2: 1, 3: 2, 9: 4 })
     expect(changeAllocations).toHaveBeenCalledExactlyOnceWith({ 1: { s1: 10 }, 2: { s2: 20 }, 3: { s1: 30 } })
     expect(clearSelection).not.toHaveBeenCalled()
   })
@@ -158,7 +159,7 @@ describe('useBarDrag', () => {
     await drop(0, -190)
     expect(written()).toEqual([])
     // Feature 1 is in another sprint, so nothing pushes it.
-    expect(changeRows).toHaveBeenCalledExactlyOnceWith({ 1: 0, 2: 0, 3: 1 })
+    expect(changeRows).toHaveBeenCalledExactlyOnceWith({ 1: 0, 2: 0, 3: 1, 9: 4 })
   })
 
   it('takes the whole selection off the plan on the tray', async () => {
@@ -168,7 +169,7 @@ describe('useBarDrag', () => {
     await drop(0, 400)
     expect(written()).toEqual([1, 3])
     expect(updateWorkItem.mock.calls[0][1]).toContainEqual({ op: 'remove', path: `/fields/${startDateField}` })
-    expect(changeRows).toHaveBeenCalledExactlyOnceWith({ 2: 1 })
+    expect(changeRows).toHaveBeenCalledExactlyOnceWith({ 2: 1, 9: 4 })
     expect(changeAllocations).toHaveBeenCalledExactlyOnceWith({ 2: { s1: 20 } })
     expect(clearSelection).toHaveBeenCalled()
   })

@@ -26,7 +26,7 @@ The token is kept in memory only, is fetched again from the SDK for each request
 | `vso.project` | List the projects and teams you can open. |
 | `vso.analytics` | The sprint burndown, read from Analytics. |
 | `vso.graph` | People's names and photos. |
-| `vso.extension.data_write` | Not used yet. It's for a planned delivery plan that the team shares, kept in Azure DevOps rather than in each person's browser. It's requested ahead of that feature, because every change of scopes needs an administrator to approve it again. It only allows reading and writing SprintWorks' own storage in Azure DevOps, not your work items or anything else. |
+| `vso.extension.data_write` | The layout of the delivery plan, which a team shares (see [Data in Azure DevOps](#data-in-azure-devops)). It only allows reading and writing SprintWorks' own storage in Azure DevOps, not your work items or anything else. |
 
 ## Network
 
@@ -51,16 +51,24 @@ Descriptions and comments can contain HTML that anyone with write access wrote, 
 
 ## Data in the browser
 
-SprintWorks keeps no database. Data from Azure DevOps stays in the page's memory while it's open. The browser's local storage holds only preferences:
+Data from Azure DevOps stays in the page's memory while it's open. The browser's local storage holds only preferences:
 - the last project and team
 - column and layout settings
-- the delivery plan's rows, colours, percentages and milestones, keyed by work item ID
+- from versions before the delivery plan was shared: its rows, colours, percentages and choice of milestones, keyed by work item ID
 
 No work item titles or content, and no token.
 
+## Data in Azure DevOps
+
+SprintWorks has no database of its own. It keeps the layout of each team's delivery plan in the Extension Data Service, Azure DevOps' storage for extensions. There is one document per team, under the team's ID, with:
+- the row, colour and percentages per sprint of each Epic and Feature, keyed by work item ID
+- the ID of the Delivery Plan whose milestones show
+
+It holds no titles, content or names of people. The storage is shared by the whole organization and has no permissions per team, so don't treat a plan's layout as private to the team. SprintWorks reaches it through Azure DevOps' own page, with the extension SDK.
+
 ## Changes to your data
 
-- SprintWorks writes only when the user does something, such as an edit, a move or a delete. A failed write is never retried. The page reloads to show what Azure DevOps saved.
+- SprintWorks writes only when the user does something, such as an edit, a move or a delete. The one exception is a team's first shared delivery plan: opening it stores the layout this browser had from before plans were shared. A failed write is never retried. The page reloads to show what Azure DevOps saved.
 - Deleted work items go to the Azure DevOps recycle bin and can be restored there.
 - Other changes, such as deleting a sprint, take effect in Azure DevOps exactly as they would in Azure DevOps' own settings.
 

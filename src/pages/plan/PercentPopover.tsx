@@ -14,7 +14,7 @@ interface PercentPopoverProps {
   onChange: (percent: number | undefined) => void
 }
 
-// The share of the team's time a bar gets in one sprint, kept in the browser.
+// The share of the team's time a bar gets in one sprint, kept with the team's plan.
 // Shown under the bar's title, at the start of the sprint.
 export function PercentPopover({ sprintName, percent, className, onChange }: PercentPopoverProps) {
   const [open, setOpen] = useState(false)

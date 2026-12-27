@@ -1,4 +1,5 @@
 import { connection as configured, type Connection } from '../config.ts'
+import { hostDocuments, type HostDataService, type HostDocuments } from './extension-data.ts'
 import type { TeamRef } from './teams.ts'
 import { followHostTheme } from './theme.ts'
 import { ExtensionTokenProvider, PatTokenProvider, type TokenProvider } from './token-provider.ts'
@@ -31,11 +32,14 @@ export interface Session {
   navigation?: HostNavigation
   // Only inside Azure DevOps. Asked for on first use, so opening never waits on it.
   pageLayout?: () => Promise<HostPageLayout>
+  // Only inside Azure DevOps: the extension's own storage, shared with the organization (D100).
+  documents?: HostDocuments
 }
 
 const handshakeTimeout = 15_000
 const hostNavigationService = 'ms.vss-features.host-navigation-service'
 const hostPageLayoutService = 'ms.vss-features.host-page-layout-service'
+const extensionDataService = 'ms.vss-features.extension-data-service'
 
 let session: Session | undefined
 
@@ -80,6 +84,10 @@ export async function startSession(): Promise<string> {
     tokens: new ExtensionTokenProvider(() => SDK.getAccessToken()),
     navigation,
     pageLayout: () => SDK.getService<HostPageLayout>(hostPageLayoutService),
+    documents: hostDocuments(async () => {
+      const service = await SDK.getService<HostDataService>(extensionDataService)
+      return service.getExtensionDataManager(SDK.getExtensionContext().id, await SDK.getAccessToken())
+    }),
   }
   return cleanHash(await navigation.getHash())
 }

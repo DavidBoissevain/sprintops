@@ -84,6 +84,24 @@ describe('PlanBar', () => {
     expect(onDragStart).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'move')
   })
 
+  it('locks a finished bar, which still opens from its title', async () => {
+    const onOpen = vi.fn()
+    show({ finished: true, onOpen })
+    const bar = container.querySelector('[role="button"]')
+    const title = [...container.querySelectorAll('span')].find((span) => span.textContent === 'Address book' && span.childElementCount === 0)
+    expect(bar?.getAttribute('aria-label')).toContain(', finished')
+    expect(container.querySelector('.cursor-ew-resize')).toBeNull()
+    act(() => void bar?.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })))
+    act(() => void title?.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })))
+    expect(onDragStart).not.toHaveBeenCalled()
+    act(() => title?.click())
+    expect(onOpen).toHaveBeenCalledOnce()
+
+    await act(async () => void bar?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })))
+    const menu = [...document.querySelectorAll('[role="menuitem"]')].map((element) => element.textContent)
+    expect(menu).toEqual(['Colour'])
+  })
+
   it('names how many bars the menu removes, and ticks no colour when they differ', async () => {
     const openMenu = async () => {
       await act(async () => void container.querySelector('[role="button"]')?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })))

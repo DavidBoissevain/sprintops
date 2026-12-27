@@ -40,6 +40,8 @@ interface PlanBarProps {
   // Slides to a new place instead of jumping: just dropped, or pushed aside by a bar being dragged.
   animated?: boolean
   selected?: boolean
+  // Done or closed: muted, and its dates can't be changed here (D99).
+  finished?: boolean
   // How many bars the menu acts on: the whole selection from a selected bar (D97).
   count?: number
   // Those bars differ in colour.
@@ -59,7 +61,7 @@ const iconMinWidth = 100
 
 // A Feature or Epic on the plan: a card with an edge in its colour, over the
 // sprints it runs in (D94). Drag it to move it, drag an edge to change its dates,
-// click its name to open the item.
+// click its name to open the item. A finished one only opens.
 export function PlanBar({
   node,
   left,
@@ -72,6 +74,7 @@ export function PlanBar({
   lifted,
   animated,
   selected,
+  finished,
   count = 1,
   mixedColours,
   onDragStart,
@@ -96,18 +99,21 @@ export function PlanBar({
           <div
             role="button"
             tabIndex={0}
-            aria-label={`${node.type} ${node.title}, ${dates}${selected ? ', selected' : ''}`}
-            title={`${node.title}\n${dates}`}
-            onPointerDown={(event) => onDragStart(event, 'move')}
+            aria-label={`${node.type} ${node.title}, ${dates}${finished ? ', finished' : ''}${selected ? ', selected' : ''}`}
+            title={`${node.title}\n${dates}${finished ? ` · ${node.state}` : ''}`}
+            onPointerDown={finished ? undefined : (event) => onDragStart(event, 'move')}
             onKeyDown={keyDown}
             className={cn(
-              'group absolute flex cursor-grab touch-none items-center pr-2.5 pl-3.5 select-none',
+              'group absolute flex items-center pr-2.5 pl-3.5 select-none',
+              !finished && 'cursor-grab touch-none',
               'outline-none focus-visible:ring-2 focus-visible:ring-ring',
               animated
                 ? 'transition-[left,top,width,box-shadow] duration-150 ease-out motion-reduce:transition-none'
                 : 'transition-shadow',
               planCard,
               planColours[colour].plan,
+              // Opaque, so no milestone line shows through (D94).
+              finished && 'bg-muted text-muted-foreground shadow-none before:opacity-50',
               selected && 'ring-2 ring-primary/70',
               lifted && 'z-20 shadow-lg ring-2 ring-primary/40',
             )}
@@ -124,46 +130,48 @@ export function PlanBar({
           ))}
         {/* Stays in view while the start of the bar is scrolled away. */}
         <span className={cn('sticky left-3.5 flex max-w-full min-w-0 items-center gap-1.5 text-[0.8125rem] leading-tight font-medium', shares && '-translate-y-2')}>
-          {width >= iconMinWidth && <TypeIcon type={node.type} className={planIcon} />}
+          {width >= iconMinWidth &&
+            (finished ? <Check aria-hidden className="size-4 shrink-0" /> : <TypeIcon type={node.type} className={planIcon} />)}
           {/* Only the name opens the item, as in the backlog: the rest of the bar drags. */}
           <span
-            onPointerDown={(event) => {
-              event.stopPropagation()
-              onDragStart(event, 'move', true)
-            }}
+            onPointerDown={
+              finished
+                ? undefined
+                : (event) => {
+                    event.stopPropagation()
+                    onDragStart(event, 'move', true)
+                  }
+            }
+            onClick={finished ? onOpen : undefined}
             className={cn('-mx-1 cursor-pointer truncate rounded-md px-1 transition-colors', !lifted && 'hover:bg-foreground/10')}
           >
             {node.title}
           </span>
         </span>
-        <span
-          aria-hidden
-          onPointerDown={(event) => {
-            event.stopPropagation()
-            onDragStart(event, 'from')
-          }}
-          className="absolute inset-y-0 left-0 flex w-3.5 cursor-ew-resize items-center justify-center"
-        >
-          <span className="h-5 w-1 rounded-full bg-foreground/25 opacity-0 group-hover:opacity-100" />
-        </span>
-        <span
-          aria-hidden
-          onPointerDown={(event) => {
-            event.stopPropagation()
-            onDragStart(event, 'to')
-          }}
-          className="absolute inset-y-0 right-0 flex w-3.5 cursor-ew-resize items-center justify-center"
-        >
-          <span className="h-5 w-1 rounded-full bg-foreground/25 opacity-0 group-hover:opacity-100" />
-        </span>
+        {!finished &&
+          (['from', 'to'] as const).map((edge) => (
+            <span
+              key={edge}
+              aria-hidden
+              onPointerDown={(event) => {
+                event.stopPropagation()
+                onDragStart(event, edge)
+              }}
+              className={cn('absolute inset-y-0 flex w-3.5 cursor-ew-resize items-center justify-center', edge === 'from' ? 'left-0' : 'right-0')}
+            >
+              <span className="h-5 w-1 rounded-full bg-foreground/25 opacity-0 group-hover:opacity-100" />
+            </span>
+          ))}
       </ContextMenuTrigger>
       {/* React events bubble out of the portal to the bar, which would drag or open the item. */}
       <ContextMenuContent className="w-52" onPointerDown={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
         <ColourMenu colour={colour} mixed={mixedColours} onColour={onColour} />
-        <ContextMenuItem className={item} onClick={onRemove}>
-          <X />
-          {count > 1 ? `Remove ${count} items from plan` : 'Remove from plan'}
-        </ContextMenuItem>
+        {!finished && (
+          <ContextMenuItem className={item} onClick={onRemove}>
+            <X />
+            {count > 1 ? `Remove ${count} items from plan` : 'Remove from plan'}
+          </ContextMenuItem>
+        )}
       </ContextMenuContent>
     </ContextMenu>
   )

@@ -38,6 +38,7 @@ export function PlanSprintHeader({
     <div className="flex">
       {sprints.map((sprint, index) => {
         const current = sprint.start <= today && today <= sprint.end
+        const past = sprint.end < today
         const upcoming = !sprint.iteration
         const dates = `${formatDay(sprint.start)} – ${formatDay(sprint.end)}`
         const total = totals[sprint.key]
@@ -50,6 +51,7 @@ export function PlanSprintHeader({
               'flex h-14 shrink-0 flex-col justify-center gap-0.5 border-l first:border-l-0',
               narrow ? 'px-1.5' : 'px-3',
               current && 'bg-primary/5',
+              past && 'bg-foreground/8',
               upcoming && 'bg-[repeating-linear-gradient(135deg,transparent_0_7px,var(--border)_7px_8px)]',
             )}
             style={{ width: columnWidth }}

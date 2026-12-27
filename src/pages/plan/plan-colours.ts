@@ -1,6 +1,6 @@
 // Option A from design/plan-bar-restyle-options.html (D94): a white card with an
 // edge and icon in the item's colour. Each colour sets --plan. Work items have no
-// colour of their own in Azure DevOps, so each bar's colour is kept in the browser.
+// colour of their own in Azure DevOps, so each bar's colour is kept with the team's plan.
 export const planColours = {
   yellow: { label: 'Yellow', plan: '[--plan:#c9981f]' },
   blue: { label: 'Blue', plan: '[--plan:#4470c4]' },

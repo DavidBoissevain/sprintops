@@ -41,10 +41,23 @@ describe('spanOf', () => {
     expect(spanOf(node({ [START]: '2027-01-03T23:00:00Z', [TARGET]: '2027-01-24T00:00:00Z' }), sprints)?.from).toBe(d('2027-01-04'))
   })
 
-  it('puts an item without both dates across its sprint', () => {
-    const second = { from: d('2027-01-25'), to: d('2027-02-15') }
+  const second = { from: d('2027-01-25'), to: d('2027-02-15') }
+
+  it('puts an item without dates across its sprint', () => {
     expect(spanOf(node({ [ITERATION]: 'Fabrikam\\Sprint 2' }), sprints)).toEqual(second)
-    expect(spanOf(node({ [ITERATION]: 'Fabrikam\\Sprint 2', [START]: '2027-01-04T00:00:00Z' }), sprints)).toEqual(second)
+  })
+
+  it("runs from a lone start date to the sprint's end", () => {
+    expect(spanOf(node({ [ITERATION]: 'Fabrikam\\Sprint 2', [START]: '2027-01-03T23:00:00Z' }), sprints)).toEqual({ from: d('2027-01-04'), to: second.to })
+  })
+
+  it("runs from the sprint's start to a lone target date", () => {
+    expect(spanOf(node({ [ITERATION]: 'Fabrikam\\Sprint 2', [TARGET]: '2027-03-01T00:00:00Z' }), sprints)).toEqual({ from: second.from, to: d('2027-03-02') })
+  })
+
+  it('stays across the sprint when a lone date would end it before it starts', () => {
+    expect(spanOf(node({ [ITERATION]: 'Fabrikam\\Sprint 2', [START]: '2027-02-15T00:00:00Z' }), sprints)).toEqual(second)
+    expect(spanOf(node({ [ITERATION]: 'Fabrikam\\Sprint 2', [TARGET]: '2027-01-24T00:00:00Z' }), sprints)).toEqual(second)
   })
 
   it('goes by the dates when it has both, whatever its sprint', () => {
@@ -55,6 +68,7 @@ describe('spanOf', () => {
   it('leaves an item without both dates or a dated sprint of the team off the plan', () => {
     expect(spanOf(node(), sprints)).toBeUndefined()
     expect(spanOf(node({ [START]: '2027-01-04T00:00:00Z' }), sprints)).toBeUndefined()
+    expect(spanOf(node({ [TARGET]: '2027-01-24T00:00:00Z' }), sprints)).toBeUndefined()
     for (const path of ['Fabrikam', 'Fabrikam\\Someday', 'Fabrikam\\Other team']) {
       expect(spanOf(node({ [ITERATION]: path }), sprints)).toBeUndefined()
     }

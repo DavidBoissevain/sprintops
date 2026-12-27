@@ -6,9 +6,10 @@ import { Button } from '@/components/ui/button'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { cn } from '@/lib/utils'
 import type { AzureDevOpsClient, Iteration } from '../../lib/azure-devops.ts'
-import type { Backlog } from '../backlog/backlog-api.ts'
+import { reasonOf, type Backlog } from '../backlog/backlog-api.ts'
 import type { BacklogItem, BacklogNode } from '../backlog/backlog-tree.ts'
 import type { UndoStack } from '../backlog/undo/use-undo.ts'
+import { defaultColour } from './plan-colours.ts'
 import { spanOf, sprintSpans } from './plan-dates.ts'
 import { barFrame, barHeight, barSegments, barTop, flatten, minRows, rowHeight, weeks } from './plan-geometry.ts'
 import { coveredSprints, formatSpan, layoutRows, sprintTotals, sprintWindow, xOfDay, type Grid, type Snap, type Span } from './plan-layout.ts'
@@ -25,6 +26,7 @@ import { PointerTip } from './PointerTip.tsx'
 import { useBarDrag, type Landing, type PlacedItem, type Preview } from './use-bar-drag.ts'
 import { useBarSelection } from './use-bar-selection.ts'
 import { useCreateSprint } from './use-create-sprint.ts'
+import { useFinishedItems } from './use-finished-items.ts'
 import { useMilestoneDrag } from './use-milestone-drag.ts'
 import { useMilestones } from './use-milestones.ts'
 import { usePan } from './use-pan.ts'
@@ -40,7 +42,7 @@ interface PlanProps {
   iterations: Iteration[]
   // Whether bars snap to whole sprints or to days.
   snap: Snap
-  // The rows and shares kept in the browser, held by App so Ctrl+Z can put them back.
+  // The team's rows, shares and colours, held by App so Ctrl+Z can put them back.
   kept: PlanLayout
   undo: UndoStack
   onOpen: (node: BacklogNode) => void
@@ -53,17 +55,18 @@ const datesOf = formatSpan
 
 // The team's Epics and Features over its sprints, like the team's Miro board
 // (David, 2026-12-14). Placing a bar writes only Start and Target dates to Azure
-// DevOps; an item without them shows in its sprint (D96).
-// Rows, colours and the share per sprint are kept in this browser.
+// DevOps; an item without them shows in its sprint (D96). Finished items show in the
+// sprints on screen, but can't be moved (D99).
+// Rows, colours and the share per sprint are kept next to the work items (D100).
 export function Plan({ client, backlog, iterations, snap, kept, undo, onOpen, onNew, created }: PlanProps) {
-  const settings = usePlanSettings()
-  const { zoom, colourOf } = settings
-  const { rows, allocations } = kept
+  const { zoom, changeZoom } = usePlanSettings()
+  const { rows, allocations, colours } = kept
+  const colourOf = (node: BacklogNode) => colours[node.id] ?? defaultColour(node.type)
   const [earlier, setEarlier] = useState(0)
   const [dragging, setDragging] = useState(false)
   // The milestone being edited, by its index, or a new one.
   const [milestoneDialog, setMilestoneDialog] = useState<{ index?: number }>()
-  const milestones = useMilestones(client)
+  const milestones = useMilestones(client, kept.milestonePlan, kept.chooseMilestonePlan)
   const scroller = useRef<HTMLDivElement>(null)
   const body = useRef<HTMLDivElement>(null)
   const tray = useRef<HTMLDivElement>(null)
@@ -76,7 +79,7 @@ export function Plan({ client, backlog, iterations, snap, kept, undo, onOpen, on
   const columnWidth = columnWidthAt(zoom)
   const grid: Grid = { sprints, columnWidth }
   const width = sprints.length * columnWidth
-  const stepZoom = usePlanZoom({ scroller, shown: sprints.length > 0, zoom, onZoom: settings.changeZoom, dragging })
+  const stepZoom = usePlanZoom({ scroller, shown: sprints.length > 0, zoom, onZoom: changeZoom, dragging })
   // Only the next sprint can be created, so upcoming sprints keep following on.
   const nextSprint = sprints.find((sprint) => !sprint.iteration)
   const createSprint = useCreateSprint(client, iterations)
@@ -85,10 +88,20 @@ export function Plan({ client, backlog, iterations, snap, kept, undo, onOpen, on
     const portfolio = new Set(backlog.portfolioTypes)
     return flatten(backlog.tree).filter((node) => portfolio.has(node.type))
   }, [backlog])
-  const placed: PlacedItem[] = items.flatMap((node) => {
-    const span = spanOf(node, spans)
-    return span ? [{ node, span }] : []
-  })
+  const finished = useFinishedItems(client, backlog, sprints)
+  // Without those still in the backlog, which reloads on its own after an item's state changes.
+  const finishedItems = useMemo(() => {
+    const open = new Set(items.map((node) => node.id))
+    return (finished.data ?? []).filter((node) => !open.has(node.id))
+  }, [finished.data, items])
+  const placedOf = (nodes: BacklogNode[]): PlacedItem[] =>
+    nodes.flatMap((node) => {
+      const span = spanOf(node, spans)
+      return span ? [{ node, span }] : []
+    })
+  const placedOpen = placedOf(items)
+  const placed = [...placedOpen, ...placedOf(finishedItems)]
+  const finishedIds = new Set(finishedItems.map((node) => node.id))
   const groups = useMemo(
     () => trayGroups(backlog.tree, backlog.portfolioTypes, backlog.topType, (node) => !!spanOf(node, spans)),
     [backlog, spans],
@@ -106,10 +119,9 @@ export function Plan({ client, backlog, iterations, snap, kept, undo, onOpen, on
       allocation: allocations[node.id],
     })),
   )
-  const outside = placed.filter(({ span }) => sprints.length > 0 && (span.to <= sprints[0].start || span.from > (sprints.at(-1)?.end ?? 0))).length
   const { selected, box, startBox, clear } = useBarSelection({
     grid,
-    bars: placed.map(({ node, span }) => ({ id: node.id, span, row: layout.get(node.id) ?? 0 })),
+    bars: placedOpen.map(({ node, span }) => ({ id: node.id, span, row: layout.get(node.id) ?? 0 })),
     scroller,
     body,
     startDrag,
@@ -173,7 +185,7 @@ export function Plan({ client, backlog, iterations, snap, kept, undo, onOpen, on
     const { lifted, ghost } = options
     const left = lifted?.live?.left ?? xOfDay(grid, span.from)
     const right = lifted?.live?.right ?? xOfDay(grid, span.to)
-    // Wholly before or after the sprints shown: the toolbar counts it instead.
+    // Wholly before or after the sprints shown.
     if (right <= left) return null
     const placedItem = { node, span }
     // What the bar's menu acts on.
@@ -191,12 +203,13 @@ export function Plan({ client, backlog, iterations, snap, kept, undo, onOpen, on
         lifted={!!lifted}
         animated={!ghost && !lifted && (!!settling?.has(node.id) || !!preview)}
         selected={selected.has(node.id)}
+        finished={finishedIds.has(node.id)}
         count={nodes.length}
         mixedColours={nodes.some((other) => colourOf(other) !== colourOf(node))}
         onDragStart={(event, mode, opens) => dragBar(event, placedItem, mode, opens)}
         onOpen={() => onOpen(node)}
         onColour={(colour) =>
-          settings.changeColours(
+          kept.changeColours(
             nodes.map(({ id }) => id),
             colour,
           )
@@ -235,14 +248,16 @@ export function Plan({ client, backlog, iterations, snap, kept, undo, onOpen, on
           </>
         }
         toolbar={
-          <>
-            {sprints.length > 0 && <ZoomButtons zoom={zoom} onStep={stepZoom} />}
-            {outside > 0 && (
-              <span className="ml-3 text-sm text-muted-foreground">
-                {outside === 1 ? '1 planned item falls' : `${outside} planned items fall`} outside these sprints
-              </span>
-            )}
-          </>
+          sprints.length > 0 && (
+            <>
+              <ZoomButtons zoom={zoom} onStep={stepZoom} />
+              {finished.isError && (
+                <span role="alert" className="ml-2 text-xs text-muted-foreground">
+                  Could not load finished items: {reasonOf(finished.error)}
+                </span>
+              )}
+            </>
+          )
         }
       />
       <div
@@ -276,24 +291,14 @@ export function Plan({ client, backlog, iterations, snap, kept, undo, onOpen, on
                       nextSprint={nextSprint}
                       createSprint={createSprint}
                     />
-                    {milestones.plan.data && (
-                      <MilestoneFlags
-                        milestones={shownMilestones}
-                        middleOf={middleOf}
-                        onDragStart={dragMilestone}
-                        onEdit={(index) => setMilestoneDialog({ index })}
-                        onDelete={deleteMilestone}
-                      />
-                    )}
-                    {/* Over the header's bottom edge, so it stays in view and ends above the first bar. */}
-                    {showToday && (
-                      <span
-                        className="pointer-events-none absolute -bottom-2 -translate-x-1/2 rounded-full bg-primary px-1.5 text-[0.6875rem] leading-4 font-semibold text-primary-foreground"
-                        style={{ left: todayX + 1 }}
-                      >
-                        Today
-                      </span>
-                    )}
+                    <MilestoneFlags
+                      milestones={shownMilestones}
+                      todayX={showToday ? todayX : undefined}
+                      middleOf={middleOf}
+                      onDragStart={dragMilestone}
+                      onEdit={(index) => setMilestoneDialog({ index })}
+                      onDelete={deleteMilestone}
+                    />
                   </div>
                   <div ref={body} className="relative grow" style={{ minHeight: rowCount * rowHeight + barTop * 2 }} onPointerDown={startBox}>
                     {sprints.map((sprint, index) => (
@@ -303,6 +308,7 @@ export function Plan({ client, backlog, iterations, snap, kept, undo, onOpen, on
                         className={cn(
                           'absolute inset-y-0 border-l first:border-l-0',
                           sprint.start <= today && today <= sprint.end && 'bg-primary/3',
+                          sprint.end < today && 'bg-foreground/8',
                           !sprint.iteration && 'bg-[repeating-linear-gradient(135deg,transparent_0_7px,var(--border)_7px_8px)] opacity-60',
                         )}
                         style={{ left: index * columnWidth, width: columnWidth }}
@@ -376,7 +382,7 @@ export function Plan({ client, backlog, iterations, snap, kept, undo, onOpen, on
               onNew={onNew}
               created={created}
               colourOf={colourOf}
-              onColour={(id, colour) => settings.changeColours([id], colour)}
+              onColour={(id, colour) => kept.changeColours([id], colour)}
               over={!!preview?.overTray}
               dragging={preview?.node.id}
               onDragStart={dragNew}

@@ -44,6 +44,8 @@ export function usePlanDates(client: Pick<AzureDevOpsClient, 'updateWorkItem' | 
       }
     },
     onMutate: async ({ changes }) => {
+      // Nothing reloads after this, so what is loading must go on.
+      if (changes.length === 0) return
       await queryClient.cancelQueries({ queryKey: backlogKey })
       queryClient.setQueryData<Backlog>(
         backlogKey,
