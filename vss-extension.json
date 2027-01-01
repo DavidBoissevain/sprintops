@@ -2,13 +2,21 @@
   "manifestVersion": 1,
   "id": "boards",
   "publisher": "sprintworks",
-  "version": "0.1.16",
+  "version": "0.1.17",
   "name": "SprintWorks",
-  "description": "Backlog, taskboard, capacity, sprints and delivery plan for Azure Boards.",
-  "public": false,
+  "description": "A faster, friendlier backlog, taskboard, capacity view and delivery plan for Azure Boards. No extra server: your data stays in Azure DevOps.",
+  "public": true,
+  "galleryFlags": ["Preview"],
   "categories": ["Azure Boards"],
-  "targets": [{ "id": "Microsoft.VisualStudio.Services" }],
+  "tags": ["backlog", "sprint", "sprint planning", "taskboard", "capacity", "burndown", "delivery plan", "roadmap", "scrum"],
+  "targets": [{ "id": "Microsoft.VisualStudio.Services.Cloud" }],
   "icons": { "default": "images/extension-icon.png" },
+  "content": { "details": { "path": "overview.md" } },
+  "links": {
+    "support": { "uri": "https://github.com/DavidBoissevain/sprintops/issues" },
+    "license": { "uri": "https://github.com/DavidBoissevain/sprintops/blob/main/LICENSE.md" }
+  },
+  "repository": { "type": "git", "uri": "https://github.com/DavidBoissevain/sprintops" },
   "scopes": ["vso.work_write", "vso.project", "vso.analytics", "vso.graph", "vso.extension.data_write"],
   "contributions": [
     {
@@ -28,6 +36,7 @@
     { "path": "dist-extension", "addressable": true },
     { "path": "images/extension-icon.png", "addressable": true },
     { "path": "images/hub-icon-light.png", "addressable": true },
-    { "path": "images/hub-icon-dark.png", "addressable": true }
+    { "path": "images/hub-icon-dark.png", "addressable": true },
+    { "path": "images/screenshots", "addressable": true }
   ]
 }

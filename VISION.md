@@ -1,6 +1,6 @@
 # SprintWorks for DevOps vision
 
-SprintWorks for DevOps is an app with a nice UI for the parts of Azure DevOps I use every day. It is a thin client: it talks directly to the Azure DevOps API, and Azure DevOps stays the source of truth. It runs inside Azure DevOps as a private extension under Boards, and also on its own with a PAT.
+SprintWorks for DevOps is an app with a nice UI for the parts of Azure DevOps I use every day. It is a thin client: it talks directly to the Azure DevOps API, and Azure DevOps stays the source of truth. It runs inside Azure DevOps as an extension under Boards, and also on its own with a PAT.
 
 ## Why
 
@@ -8,9 +8,9 @@ I'm frustrated with the Azure DevOps UI.
 
 ## Who it's for
 
-Me, for now. If other people are enthusiastic, it would be nice if they could use it eventually, but that is not needed now.
+Me first, and anyone else who wants it: the extension is public on the Azure DevOps Marketplace, as a preview (D105).
 
-Colleagues get it as the private extension, without a PAT, once an organization admin has installed it (D84).
+Colleagues use it there without a PAT, once an organization admin has installed it (D84).
 
 ## What it covers
 

@@ -19,7 +19,7 @@ SprintWorks is a thin client over Azure DevOps. It talks straight to the Azure D
 
 It runs in two ways:
 
-- **Inside Azure DevOps**, as a private extension under **Boards → SprintWorks**. Azure DevOps signs you in.
+- **Inside Azure DevOps**, as an extension under **Boards → SprintWorks**. Azure DevOps signs you in.
 - **On its own**, in a browser tab, signed in with a personal access token.
 
 ## What's in it
@@ -76,7 +76,7 @@ And around it: a project overview, a team switcher, light and dark themes, and a
 ## Using it
 
 ### As an Azure DevOps extension
-The extension is private. It shows up only in organizations it has been shared with, and a Project Collection Administrator has to install it. Once installed, open **Boards → SprintWorks** in any project. [EXTENSION.md](EXTENSION.md) explains how it's released, shared and installed, and how to try it in a test organization of your own.
+Get it from the [Marketplace](https://marketplace.visualstudio.com/items?itemName=sprintworks.boards), as a preview. A Project Collection Administrator has to install it. It needs Azure DevOps Services (the cloud version), not Azure DevOps Server. Once installed, open **Boards → SprintWorks** in any project. [EXTENSION.md](EXTENSION.md) explains how it's released, shared and installed, and how to try it in a test organization of your own.
 
 Because the code is public, you can also build the extension yourself and publish it under your own publisher. Then nobody outside your organization can change what runs.
 

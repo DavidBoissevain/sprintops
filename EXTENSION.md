@@ -12,6 +12,8 @@ The decision and its background are D84 in `TECHNICAL.md`, which is local only. 
 | Path | What |
 |---|---|
 | `vss-extension.json` | The manifest: publisher `sprintworks`, extension ID `boards`, the hub under Boards, the scopes and the version |
+| `overview.md` | The text of the Marketplace page |
+| `images/screenshots/` | The screenshots on that page, with made-up data |
 | `images/extension-icon.png` | The Marketplace icon, made from `public/favicon.svg` |
 | `images/hub-icon-light.png`, `images/hub-icon-dark.png` | The icon next to SprintWorks in the Boards menu: the logo in black at 90% opacity like the native icons, and in white for the dark theme. 64×64, drawn on a 16-unit grid so it stays sharp at the 16 px Azure DevOps shows |
 | `src/lib/host.ts` | Start-up inside Azure DevOps: SDK handshake, organization, project and team, hash sync |
@@ -19,7 +21,7 @@ The decision and its background are D84 in `TECHNICAL.md`, which is local only. 
 | `src/lib/token-provider.ts` | `ExtensionTokenProvider`, which sends the token the SDK gives |
 | `dist-extension/`, `release/` | Build output and `.vsix` files, both git-ignored |
 
-The private extension is **not public**. It's only visible to organizations it's shared with.
+The extension is **public** from version 0.1.17, as a preview: [its Marketplace page](https://marketplace.visualstudio.com/items?itemName=sprintworks.boards). Versions up to 0.1.16 were private.
 
 ## Release a new version
 
@@ -45,11 +47,22 @@ GitHub builds every release, not your own machine, so anyone can check that the 
 
 **Don't delete the extension to start over.** The Marketplace keeps a deleted extension's ID: uploading it again says "already exists", and updating it says "doesn't exist". That's why the ID is `boards` and not `sprintworks`.
 
-## Share with an organization and install
+## The Marketplace page
 
-1. **Share:** on the publisher page, open **⋯ → Share/Unshare** on SprintWorks and add the organization's name (the part after `dev.azure.com/`).
-2. **Install:** in that organization, go to **Organization settings → Extensions → Shared → SprintWorks → Install**, and approve the scopes. Only a Project Collection Administrator can do this, or someone they gave **Manage** under **Extensions → Security**.
-3. **Open:** go to **Boards → SprintWorks** inside a project.
+`"public": true` in `vss-extension.json` lists the extension for everyone. Microsoft scans each version for viruses before it appears.
+
+**Screenshots** are PNG files of 1366×768 in `images/screenshots/`, used in `overview.md`. Only use made-up data, never a real organization, because this repository and the Marketplace page are public. The current ones show the app in a local browser with a made-up Fabrikam project, and no connection to Azure DevOps. The folder needs `"addressable": true` in `vss-extension.json`, or the page can't show them.
+
+`"galleryFlags": ["Preview"]` gives the listing a Preview label. Remove it when SprintWorks is no longer a preview.
+
+**If the Marketplace refuses a public version,** the publisher may need to be verified first; that isn't clear. Microsoft's manifest reference says only a verified publisher can make an extension public, but its publishing guide doesn't mention it. The **Details** tab only offers domain verification. The rules for that, written for VS Code extensions, ask for an extension that has been on the Marketplace for at least 6 months, and a domain at least 6 months old. Changing the publisher's display name afterwards removes the verification.
+
+## Install in an organization
+
+1. **Install:** on the Marketplace page, choose **Get it free**, pick the organization and approve the scopes. Only a Project Collection Administrator can do this, or someone they gave **Manage** under **Extensions → Security**.
+2. **Open:** go to **Boards → SprintWorks** inside a project.
+
+A private extension of your own first has to be shared: on the publisher page, open **⋯ → Share/Unshare** and add the organization's name (the part after `dev.azure.com/`). It then shows under **Organization settings → Extensions → Shared**.
 
 ## Test organization
 
@@ -58,7 +71,7 @@ A test organization of your own lets you try a version before anyone else sees i
 1. Create an Azure DevOps organization with a personal Microsoft account (`aex.dev.azure.com/me` → **Create new organization**). Azure DevOps asks for an Azure subscription to link it to. **Free Trial** works, and Azure DevOps costs nothing for up to 5 users.
 2. Create a project with the **Scrum** process.
 3. Give the sprints dates under **Project settings → Boards → Team configuration → Iterations**. Without dates, the delivery plan has nothing to plan against.
-4. Share the extension with this organization and install it, as above.
+4. Install the extension in this organization, as above.
 
 ### Where a new project differs
 A new project behaves differently from one that's been used for years. SprintWorks handles both cases below.
@@ -76,6 +89,8 @@ A new project behaves differently from one that's been used for years. SprintWor
 
 - **No SVG files:** a package with SVG files is refused. The extension build leaves `favicon.svg` and `icons.svg` out (`extensionWithoutSvg` in `vite.config.ts`).
 - **Font warning:** `tfx` warns that it can't determine the content type of `.woff2` files. That's only a warning, and the fonts load.
+- **Cloud only:** the target is `Microsoft.VisualStudio.Services.Cloud`, because SprintWorks only calls the `dev.azure.com` hosts. `Microsoft.VisualStudio.Services` would also offer it to Azure DevOps Server, where it can't work.
+- **Short description:** at most 200 characters.
 - **Publisher domain:** a domain on the publisher must answer directly. An address that redirects (such as `www.` to the bare domain) is "could not be reached".
 
 ## Not in it yet
