@@ -15,10 +15,18 @@ export const workItemEndpoints = ({ connection, urls: { organization, project, t
     post<{ value: WorkItem[] }>(`${project}/_apis/wit/workitemsbatch`, { ids, fields }),
   workItem: (id: number) => request<WorkItem>(`${project}/_apis/wit/workitems/${id}?$expand=relations&${apiVersion}`),
   workItemUrl: (id: number) => `${organization}/_apis/wit/workItems/${id}`,
+  // Newest first, so past 200 the oldest are the ones left out.
   comments: (id: number) =>
     request<{ comments: WorkItemComment[] }>(
-      `${project}/_apis/wit/workItems/${id}/comments?$top=200&order=asc&$expand=renderedText&${commentsApiVersion}`,
+      `${project}/_apis/wit/workItems/${id}/comments?$top=200&order=desc&$expand=renderedText&${commentsApiVersion}`,
     ),
+  // `html` can hold mentions, which notify the people they name.
+  addComment: (id: number, html: string) =>
+    request<WorkItemComment>(`${project}/_apis/wit/workItems/${id}/comments?format=html&${commentsApiVersion}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: html }),
+    }),
   attachment: async (url: string) => {
     if (!isAttachmentUrl(url, connection.organization)) {
       throw new AzureDevOpsError(403, 'Not an Azure DevOps attachment')
@@ -80,7 +88,7 @@ export interface WorkItemDeleteResult {
 export interface WorkItemComment {
   id: number
   renderedText: string
-  createdBy: { displayName: string; imageUrl?: string }
+  createdBy: { id: string; displayName: string; uniqueName: string; imageUrl?: string }
   createdDate: string
 }
 

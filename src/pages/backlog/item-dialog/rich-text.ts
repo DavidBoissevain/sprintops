@@ -19,11 +19,14 @@ function holdBackImage(image: Element) {
   if (remoteUrl.test(src)) image.setAttribute('data-src', src)
 }
 
-// Azure DevOps writes @mentions as links to "#", which lead nowhere here.
+// Azure DevOps writes @mentions as links to "#", which lead nowhere here. They only
+// get a mark, for their colour, and the person's id stays out of the page.
 // The editor keeps them as they are, so a saved mention still notifies in DevOps.
 function prepareLink(link: Element, isMention: boolean) {
   if (isMention) {
-    if (!keepMentions) link.removeAttribute('href')
+    if (keepMentions) return
+    link.removeAttribute('href')
+    link.setAttribute('data-mention', '')
   } else if (link.hasAttribute('href')) {
     link.setAttribute('target', '_blank')
     link.setAttribute('rel', 'noopener noreferrer')
@@ -43,7 +46,7 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
 
 // Work item HTML is untrusted (decision D12). Inline styles go too, because the
 // CSP blocks them anyway and the text then takes on the app's own look.
-// `keepMentions` is for the description editor, which writes them back.
+// `keepMentions` is for the editor, which writes them back.
 export function sanitizeRichText(html: string, options: { keepMentions?: boolean } = {}) {
   keepMentions = options.keepMentions ?? false
   try {

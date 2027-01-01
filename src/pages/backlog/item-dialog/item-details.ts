@@ -3,12 +3,23 @@ import { formatSprintDates } from '../../../lib/presentation.ts'
 
 export type ItemClient = Pick<
   AzureDevOpsClient,
-  'workItem' | 'comments' | 'iterations' | 'workItemTypeStates' | 'updateWorkItem' | 'attachment' | 'teamKey'
+  | 'workItem'
+  | 'comments'
+  | 'addComment'
+  | 'iterations'
+  | 'workItemTypeStates'
+  | 'updateWorkItem'
+  | 'attachment'
+  | 'connectionData'
+  | 'picture'
+  | 'teamKey'
 >
 
 // An identity as Azure DevOps returns it. `uniqueName` is what a write sends,
 // since display names can repeat. `imageUrl` is their photo, which needs the PAT.
+// `id` is what a mention names them by.
 export interface Person {
+  id?: string
   displayName: string
   uniqueName: string
   imageUrl?: string

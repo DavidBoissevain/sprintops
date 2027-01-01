@@ -97,11 +97,11 @@ describe('peopleFromBacklog', () => {
     expect(peopleFromBacklog(tree)).toEqual([anna, bram])
   })
 
-  it('keeps the photo, and nothing else of the identity', () => {
+  it('keeps the id and the photo, and nothing else of the identity', () => {
     const photo = 'https://dev.azure.com/contoso/_apis/GraphProfile/MemberAvatars/aad.anna'
     const tree = [node(1, { 'System.AssignedTo': { ...anna, imageUrl: photo, id: 'guid', descriptor: 'aad.anna' } })]
 
-    expect(peopleFromBacklog(tree)).toStrictEqual([{ ...anna, imageUrl: photo }])
+    expect(peopleFromBacklog(tree)).toStrictEqual([{ ...anna, id: 'guid', imageUrl: photo }])
   })
 
   it('includes the current assignee when nobody else has them', () => {

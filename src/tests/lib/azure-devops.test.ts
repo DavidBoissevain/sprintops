@@ -145,6 +145,34 @@ describe('errors', () => {
   })
 })
 
+describe('addComment', () => {
+  const tokens = { getAuthorization: async () => 'Basic secret', clear: () => undefined }
+  const client = createClient(tokens, { organization, project: 'Project', team: 'Team' })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('posts the text as HTML', async () => {
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ id: 5 }))
+    vi.stubGlobal('fetch', fetch)
+
+    await client.addComment(1, '<p>Hi</p>')
+
+    const [url, init] = fetch.mock.calls[0]
+    expect(url).toBe('https://dev.azure.com/contoso/Project/_apis/wit/workItems/1/comments?format=html&api-version=7.1-preview.4')
+    expect(init).toMatchObject({ method: 'POST', body: '{"text":"<p>Hi</p>"}' })
+  })
+
+  it('is never sent twice, as the first may have arrived', async () => {
+    const fetch = vi.fn(async () => Promise.reject(new TypeError('Failed to fetch')))
+    vi.stubGlobal('fetch', fetch)
+
+    await expect(client.addComment(1, '<p>Hi</p>')).rejects.toThrow(TypeError)
+    expect(fetch).toHaveBeenCalledOnce()
+  })
+})
+
 describe('attachment', () => {
   const tokens = { getAuthorization: async () => 'Basic secret', clear: () => undefined }
   const client = createClient(tokens, { organization, project: 'Project', team: 'Team' })

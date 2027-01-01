@@ -22,6 +22,11 @@ export const Failure = ({ children }: { children: ReactNode }) => (
   </p>
 )
 
+// The editor's format bar, at the bottom in the field, and its buttons, under the field.
+// The closed description and comment field keep the same room, so opening the editor moves nothing.
+export const formatBarRoom = 'h-14 pt-3 pb-2'
+export const editorButtonsRoom = 'h-9 pt-2'
+
 export function TextSkeleton() {
   return (
     <div className="flex flex-col gap-2 py-1">

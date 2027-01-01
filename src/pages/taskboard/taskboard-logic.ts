@@ -9,6 +9,7 @@ export const remainingWorkField = 'Microsoft.VSTS.Scheduling.RemainingWork'
 const childParentLink = 'System.LinkTypes.Hierarchy-Reverse'
 
 export interface Person {
+  id?: string
   // As Azure DevOps sends it, "Last, First".
   displayName: string
   uniqueName: string

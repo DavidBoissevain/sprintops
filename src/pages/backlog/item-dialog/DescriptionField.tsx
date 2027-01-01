@@ -1,33 +1,11 @@
-import { Component, lazy, Suspense, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { animateHeight } from '../../../lib/animate-height.ts'
-import { Empty, Failure, TextSkeleton } from './DialogParts.tsx'
+import { editorButtonsRoom, Empty, formatBarRoom } from './DialogParts.tsx'
+import { LazyEditor } from './LazyEditor.tsx'
+import type { MentionPerson } from './mentions.ts'
 import { RichText } from './RichText.tsx'
-
-// Tiptap loads on the first edit, so reading an item doesn't pay for it.
-const DescriptionEditor = lazy(() => import('./DescriptionEditor.tsx'))
-
-// A failure in the editor, or in loading it, shows in place of a white page.
-class EditorBoundary extends Component<{ onClose: () => void; children: ReactNode }, { error?: Error }> {
-  state: { error?: Error } = {}
-
-  static getDerivedStateFromError(error: Error) {
-    return { error }
-  }
-
-  render() {
-    if (!this.state.error) return this.props.children
-    return (
-      <div className="flex flex-col items-start gap-2">
-        <Failure>Could not open the editor: {this.state.error.message}</Failure>
-        <Button variant="outline" size="sm" onClick={this.props.onClose}>
-          Back to the description
-        </Button>
-      </div>
-    )
-  }
-}
 
 interface SaveCallbacks {
   onSuccess: () => void
@@ -39,30 +17,34 @@ interface SaveCallbacks {
 export function DescriptionField({
   description,
   editable,
+  people,
   loadAttachment,
   onSave,
   onDirtyChange,
 }: {
   description: string | undefined
   editable: boolean
+  // Who can be mentioned.
+  people: MentionPerson[]
   loadAttachment: (url: string) => Promise<Blob>
   onSave: (html: string | undefined, callbacks: SaveCallbacks) => void
   onDirtyChange: (dirty: boolean) => void
 }) {
   // `start` is the description as editing began, to spot an edit made in DevOps meanwhile.
-  // `height` is the description's height as shown, for the editor to grow from.
+  // `height` is the description's height as shown, which the editor keeps.
   const [editing, setEditing] = useState<{ start: string | undefined; caret?: { x: number; y: number }; height?: number }>()
   const [saving, setSaving] = useState(false)
   // Set once the conflict has been shown: saving again replaces the other edit.
   const [conflict, setConflict] = useState(false)
-  // The description or the editor, whichever shows, for the other to grow or shrink from.
+  // The description or the editor, whichever shows.
   const fieldRef = useRef<HTMLDivElement>(null)
+  const closedRef = useRef<HTMLDivElement>(null)
   // The editor's height as it closed, for the description to shrink from.
   const shrinkFrom = useRef<number>(undefined)
 
   function start(caret?: { x: number; y: number }) {
     shrinkFrom.current = undefined
-    setEditing({ start: description, caret, height: fieldRef.current?.offsetHeight })
+    setEditing({ start: description, caret, height: closedRef.current?.offsetHeight })
   }
 
   function close() {
@@ -94,45 +76,60 @@ export function DescriptionField({
     if (!editing && fieldRef.current && shrinkFrom.current !== undefined) return animateHeight(fieldRef.current, shrinkFrom.current)
   }, [editing])
 
+  const closed = (
+    <>
+      <div
+        ref={closedRef}
+        onClick={editable ? onViewClick : undefined}
+        className={cn('-mx-2 rounded-md px-2 pt-1 leading-normal', editable && 'cursor-text hover:bg-muted')}
+      >
+        {description ? <RichText html={description} loadAttachment={loadAttachment} /> : <Empty>No description</Empty>}
+        <div className={formatBarRoom} />
+      </div>
+      <div className={editorButtonsRoom} />
+    </>
+  )
+
   if (editing) {
     return (
       <div ref={fieldRef}>
-        <EditorBoundary onClose={close}>
-          <Suspense fallback={<TextSkeleton />}>
-            <DescriptionEditor
-              html={editing.start}
-              loadAttachment={loadAttachment}
-              caret={editing.caret}
-              growFrom={editing.height}
-              saving={saving}
-              notice={
-                conflict && (
-                  <p role="alert" className="mt-2 text-destructive">
-                    The description was changed in Azure DevOps while you were editing. Save again to replace it with yours, or Cancel to
-                    see the new one.
-                  </p>
-                )
-              }
-              onSave={save}
-              onCancel={close}
-              onDirtyChange={onDirtyChange}
-            />
-          </Suspense>
-        </EditorBoundary>
+        <LazyEditor
+          fallback={closed}
+          label="Description"
+          placeholder="Add a description…"
+          submitLabel="Save"
+          savingLabel="Saving…"
+          frameClassName="-mx-2 px-2 pt-1"
+          people={people}
+          html={editing.start}
+          loadAttachment={loadAttachment}
+          caret={editing.caret}
+          minHeight={editing.height}
+          saving={saving}
+          notice={
+            conflict && (
+              <p role="alert" className="mt-2 text-destructive">
+                The description was changed in Azure DevOps while you were editing. Save again to replace it with yours, or Cancel to
+                see the new one.
+              </p>
+            )
+          }
+          onSave={save}
+          onCancel={close}
+          onDirtyChange={onDirtyChange}
+        />
       </div>
     )
   }
 
   return (
-    <div ref={fieldRef}>
+    <div ref={fieldRef} className="relative">
       {editable && (
-        <Button variant="outline" size="xs" onClick={() => start()} className="sr-only focus-visible:not-sr-only focus-visible:mb-2">
+        <Button variant="outline" size="xs" onClick={() => start()} className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-0.5 focus-visible:right-0 focus-visible:z-10">
           Edit description
         </Button>
       )}
-      <div onClick={editable ? onViewClick : undefined} className={cn('-mx-2 rounded-md px-2 py-1', editable && 'cursor-text hover:bg-muted')}>
-        {description ? <RichText html={description} loadAttachment={loadAttachment} /> : <Empty>No description</Empty>}
-      </div>
+      {closed}
     </div>
   )
 }

@@ -6,10 +6,11 @@ import { Logo } from './Logo.tsx'
 import { SettingsLink } from './SettingsLink.tsx'
 import { SidebarToggle } from './SidebarToggle.tsx'
 import { ThemeToggle } from './ThemeToggle.tsx'
-import { UserMenu, type UserMenuClient } from './UserMenu.tsx'
+import type { MeClient } from '../person/use-me.ts'
+import { UserMenu } from './UserMenu.tsx'
 
 interface SiteHeaderProps {
-  client: UserMenuClient
+  client: MeClient
   team: TeamRef
   // The home page has no sidebar, so its toggle is hidden there, keeping its space
   // so the logo doesn't move between pages (D64).

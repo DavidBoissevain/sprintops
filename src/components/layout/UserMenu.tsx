@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query'
 import { LogOut, UserRound } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -10,15 +9,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import type { AzureDevOpsClient } from '../../lib/azure-devops.ts'
-import { toMe } from '../../lib/me.ts'
 import { firstNameFirst } from '../../lib/presentation.ts'
 import { PersonAvatar } from '../person/Person.tsx'
-
-export type UserMenuClient = Pick<AzureDevOpsClient, 'connectionData' | 'picture'>
+import { useMe, type MeClient } from '../person/use-me.ts'
 
 interface UserMenuProps {
-  client: UserMenuClient
+  client: MeClient
   // Missing inside Azure DevOps, which owns the sign-in (D84).
   onSignOut?: () => void
 }
@@ -26,27 +22,8 @@ interface UserMenuProps {
 // The signed-in user at the top right, with a menu to sign out. Sign out stays
 // reachable even if the user can't be loaded.
 export function UserMenu({ client, onSignOut }: UserMenuProps) {
-  const me = useQuery({
-    queryKey: ['me'],
-    queryFn: async () => toMe(await client.connectionData()),
-    staleTime: Infinity,
-  })
-
-  // Whether the PAT may read a person's photo is untested, so initials stay as the fallback.
-  const id = me.data?.id
-  const picture = useQuery({
-    queryKey: ['me-picture', id],
-    queryFn: async () => {
-      const blob = await client.picture(id!)
-      return blob ? URL.createObjectURL(blob) : null
-    },
-    enabled: Boolean(id),
-    staleTime: Infinity,
-    gcTime: Infinity,
-    retry: false,
-  })
-
-  const name = me.data?.name
+  const { me, photo } = useMe(client)
+  const name = me?.name
   const shown = name ? firstNameFirst(name) : undefined
 
   return (
@@ -57,7 +34,7 @@ export function UserMenu({ client, onSignOut }: UserMenuProps) {
         {name ? (
           <PersonAvatar
             name={name}
-            src={picture.data ?? undefined}
+            src={photo}
             className="data-[size=sm]:size-6 *:data-[slot=avatar-fallback]:text-[0.5625rem]"
           />
         ) : (
@@ -66,13 +43,13 @@ export function UserMenu({ client, onSignOut }: UserMenuProps) {
         {shown && <span className="hidden max-w-48 truncate sm:inline">{shown}</span>}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">
-        {me.data && (
+        {me && (
           <>
             <DropdownMenuGroup>
               <DropdownMenuLabel className="flex flex-col gap-0.5 px-2 py-1.5">
                 <span className="truncate text-sm font-medium text-foreground">{shown}</span>
-                {me.data.email && me.data.email !== name && (
-                  <span className="truncate text-xs font-normal">{me.data.email}</span>
+                {me.email && me.email !== name && (
+                  <span className="truncate text-xs font-normal">{me.email}</span>
                 )}
               </DropdownMenuLabel>
             </DropdownMenuGroup>

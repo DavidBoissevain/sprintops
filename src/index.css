@@ -172,6 +172,10 @@
   .rich-text > :last-child {
     margin-bottom: 0;
   }
+  /* A blank line, as tall as in the editor. */
+  .rich-text p:empty {
+    min-height: 1lh;
+  }
   .rich-text ul {
     padding-left: 1.25rem;
     list-style: disc;
@@ -256,7 +260,7 @@
     text-align: left;
   }
 
-  /* The description editor. Tiptap's own <style> is off (`injectCSS: false`),
+  /* The editor of descriptions and comments. Tiptap's own <style> is off (`injectCSS: false`),
      because the CSP blocks it, so the few rules ProseMirror needs live here. */
   .rich-text.ProseMirror {
     position: relative;
@@ -297,8 +301,8 @@
     color: var(--muted-foreground);
     pointer-events: none;
   }
-  /* A mention reads as a name, as in the description itself. */
-  .rich-text a[data-vss-mention] {
+  /* A mention, in the text, in the editor and while its name is being typed. */
+  .rich-text :is(a[data-mention], a[data-vss-mention], .suggestion) {
     color: var(--primary);
   }
 }

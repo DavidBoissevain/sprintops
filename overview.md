@@ -7,7 +7,7 @@ Epics, Features and backlog items in one tree. Drag to reorder, change several i
 
 ![The backlog: Epics, Features and backlog items in one tree](images/screenshots/backlog.png)
 
-Open an item to edit its title, fields and description, and to read the discussion.
+Open an item to edit its title, fields and description, and to comment and @mention people.
 
 ![A backlog item with its description, discussion and fields](images/screenshots/item-dialog.png)
 

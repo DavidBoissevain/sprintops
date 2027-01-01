@@ -69,5 +69,5 @@ The backlog is the oldest page. Other pages reuse its helpers: `backlog-api.ts`,
 
 - Git: commit on `main` and push to `main`. Never make branches.
 - Live writes to Azure DevOps (probes, spikes, manual checks) may only touch the test items listed under Environment in `TECHNICAL.md`. For UI or write changes, give David a short script to try on those items rather than driving the browser headless. Ask before running any Playwright or headless-browser check.
-- `design/` holds standalone HTML mockups for comparing options. It's local only (git-ignored). Make new mockups there, not as hosted artifacts.
+- `design/` holds standalone HTML mockups for comparing options. It's local only (git-ignored). Make new mockups there, not as hosted artifacts, and open each one in David's browser when it's done (`Start-Process <path>`).
 - Product docs hold only what David decided. Put unknowns under open questions, and don't invent requirements.

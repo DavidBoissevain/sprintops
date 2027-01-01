@@ -28,12 +28,14 @@ import {
   titleField,
   type ItemEdit,
 } from '../edit/item-edits.ts'
+import { CommentField } from './CommentField.tsx'
 import { CopyId } from './CopyId.tsx'
 import { DescriptionField } from './DescriptionField.tsx'
 import { dialogFrame, Empty, Failure, Property, TextSkeleton } from './DialogParts.tsx'
 import { Discussion } from './Discussion.tsx'
 import { EffortField } from './EffortField.tsx'
 import { iterationLabel, type ItemClient, type Person } from './item-details.ts'
+import { mentionPeople } from './mentions.ts'
 import { Picker, type PickerOption } from './Picker.tsx'
 import { TitleField } from './TitleField.tsx'
 import { reasonOf } from '../backlog-api.ts'
@@ -59,8 +61,9 @@ export function ItemDialog({ item, client, effortField, effortLabel = 'Effort', 
   const { details, comments, iterations, states } = useItemDetails(client, item.id, item.type, effortField)
   const edit = useEditItem(client, item.id)
   const save = (field: string, value: ItemEdit['value']) => edit.mutate({ field, value })
-  // Closing the dialog with an unsaved description asks first.
+  // Closing the dialog with an unsaved description or comment asks first.
   const [descriptionDirty, setDescriptionDirty] = useState(false)
+  const [commentDirty, setCommentDirty] = useState(false)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
 
   const { title, type, state, assignedTo } = details.data ?? item
@@ -69,6 +72,7 @@ export function ItemDialog({ item, client, effortField, effortLabel = 'Effort', 
 
   const currentAssignee = details.data?.assignee
   const people = useMemo(() => peopleFromBacklog(tree, currentAssignee, extraPeople), [tree, currentAssignee, extraPeople])
+  const mentionable = useMemo(() => mentionPeople(people, comments.data), [people, comments.data])
   const sprints = details.data && iterationOptions(iterations.data ?? [], details.data.iterationPath)
 
   const stateOptions: PickerOption[] = (states.data ?? []).map(({ name }) => ({
@@ -131,7 +135,7 @@ export function ItemDialog({ item, client, effortField, effortLabel = 'Effort', 
       open
       onOpenChange={(open) => {
         if (open) return
-        if (descriptionDirty) setConfirmDiscard(true)
+        if (descriptionDirty || commentDirty) setConfirmDiscard(true)
         else onClose()
       }}
     >
@@ -144,7 +148,8 @@ export function ItemDialog({ item, client, effortField, effortLabel = 'Effort', 
 
         {/* On a phone the left column dissolves, so the properties can sit between the title and the text. */}
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
-          <div className="contents md:block md:min-w-0 md:flex-1 md:overflow-y-auto md:px-9 md:pt-9 md:pb-6">
+          {/* The scrollbar's room is always kept, so nothing shifts sideways when it appears. */}
+          <div className="contents md:block md:min-w-0 md:flex-1 md:overflow-y-auto md:pt-9 md:pr-7 md:pb-6 md:pl-9 md:[scrollbar-gutter:stable]">
             {/* Room on the right on a phone, where the close button sits over the title. */}
             <div className="order-1 px-4 pt-5 pr-12 pb-5 md:p-0 md:pb-6">
               <TitleField title={title} editable={editable} onSave={(next) => save(titleField, next)} />
@@ -163,6 +168,7 @@ export function ItemDialog({ item, client, effortField, effortLabel = 'Effort', 
                 <DescriptionField
                   description={details.data.description}
                   editable={editable}
+                  people={mentionable}
                   loadAttachment={client.attachment}
                   onSave={(html, callbacks) => edit.mutate({ field: descriptionField, value: html }, callbacks)}
                   onDirtyChange={setDescriptionDirty}
@@ -173,7 +179,9 @@ export function ItemDialog({ item, client, effortField, effortLabel = 'Effort', 
                 <TextSkeleton />
               )}
 
-              <Discussion comments={comments} loadAttachment={client.attachment} />
+              <Discussion comments={comments} loadAttachment={client.attachment}>
+                {editable && <CommentField id={item.id} client={client} people={mentionable} onDirtyChange={setCommentDirty} />}
+              </Discussion>
             </div>
           </div>
 
@@ -235,7 +243,10 @@ export function ItemDialog({ item, client, effortField, effortLabel = 'Effort', 
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>Discard changes?</AlertDialogTitle>
-              <AlertDialogDescription>Your changes to the description haven't been saved.</AlertDialogDescription>
+              <AlertDialogDescription>
+                {descriptionDirty && "Your changes to the description haven't been saved. "}
+                {commentDirty && "Your comment hasn't been posted."}
+              </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Keep editing</AlertDialogCancel>

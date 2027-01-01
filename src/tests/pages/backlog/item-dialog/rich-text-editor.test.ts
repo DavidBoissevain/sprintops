@@ -1,26 +1,48 @@
 // @vitest-environment jsdom
 import { Editor } from '@tiptap/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { descriptionExtensions, descriptionHtml, editorInput } from '../../../../pages/backlog/item-dialog/description-editor.ts'
+import { editorExtensions, editorHtml, editorInput } from '../../../../pages/backlog/item-dialog/rich-text-editor.ts'
 
 const editors: Editor[] = []
 
 function open(html: string, loadAttachment = vi.fn(() => new Promise<Blob>(() => {}))) {
-  const editor = new Editor({ extensions: descriptionExtensions({ loadAttachment }), content: editorInput(html) })
+  const editor = new Editor({ extensions: editorExtensions({ loadAttachment }), content: editorInput(html) })
   editors.push(editor)
   return editor
 }
 
 // What a save would write, after opening the description and changing nothing.
-const roundTrip = (html: string) => descriptionHtml(open(html))
+const roundTrip = (html: string) => editorHtml(open(html))
 
 afterEach(() => {
   editors.splice(0).forEach((editor) => editor.destroy())
 })
 
-describe('the description editor', () => {
+describe('the rich text editor', () => {
   it('turns Azure DevOps lines into paragraphs and keeps line breaks', () => {
     expect(roundTrip('<div>One</div><div>Two<br>three</div>')).toBe('<p>One</p><p>Two<br>three</p>')
+  })
+
+  it('shows a blank line from Azure DevOps as one line, and keeps it', () => {
+    const editor = open('<div>One</div><div><span><br></span></div><div>Two<br></div><div><br>Three<br><br></div>')
+
+    expect(editor.getHTML()).toBe('<p>One</p><p></p><p>Two</p><p><br>Three<br></p>')
+    expect(editorHtml(editor)).toBe('<p>One</p><p><br></p><p>Two</p><p><br>Three<br></p>')
+  })
+
+  it.each(['<ul><li><p>a</p></li></ul>', '<h2>a</h2>', '<table><tbody><tr><td><p>a</p></td></tr></tbody></table>'])('adds no line on opening %s', (html) => {
+    const editor = open(html)
+    const before = editor.state.doc
+    editor.commands.setTextSelection(3)
+
+    expect(editor.state.doc.eq(before)).toBe(true)
+  })
+
+  it('adds a line to type on after a table, with the first edit', () => {
+    const editor = open('<table><tbody><tr><td><p>a</p></td></tr></tbody></table>')
+    editor.commands.insertContentAt(4, 'b')
+
+    expect(editor.state.doc.lastChild?.type.name).toBe('paragraph')
   })
 
   it('keeps formatting, lists and headings', () => {

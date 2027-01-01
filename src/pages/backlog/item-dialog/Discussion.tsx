@@ -1,4 +1,5 @@
 import type { UseQueryResult } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
 import { PersonAvatar } from '@/components/person/Person'
 import type { WorkItemComment } from '../../../lib/azure-devops.ts'
 import { firstNameFirst, formatDate } from '../../../lib/presentation.ts'
@@ -6,16 +7,21 @@ import { reasonOf } from '../backlog-api.ts'
 import { Empty, Failure, TextSkeleton } from './DialogParts.tsx'
 import { RichText } from './RichText.tsx'
 
+// Newest first, as in Azure DevOps, with the field for a new comment above them.
 export function Discussion({
   comments,
   loadAttachment,
+  children,
 }: {
   comments: UseQueryResult<WorkItemComment[]>
   loadAttachment: (url: string) => Promise<Blob>
+  // The comment field.
+  children?: ReactNode
 }) {
   return (
     <>
-      <h3 className="mt-7 mb-3 font-semibold">Discussion</h3>
+      <h3 className="mt-3 mb-3 font-semibold">Discussion</h3>
+      {children}
       {comments.data ? (
         comments.data.length > 0 ? (
           <ol className="flex flex-col gap-3.5">

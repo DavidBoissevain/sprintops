@@ -1,8 +1,8 @@
 import { Image, type ImageOptions } from '@tiptap/extension-image'
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
-import { Placeholder } from '@tiptap/extensions'
+import { Placeholder, TrailingNode } from '@tiptap/extensions'
 import { DOMSerializer } from '@tiptap/pm/model'
-import { Extension, Mark, mergeAttributes, type AnyExtension, type Editor } from '@tiptap/react'
+import { Extension, getMarkRange, Mark, mergeAttributes, type AnyExtension, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { sanitizeRichText, showAttachmentImage } from './rich-text.ts'
 
@@ -14,7 +14,7 @@ export const editorInput = (html: string) => sanitizeRichText(html, { keepMentio
 
 // Remote images stay held back, as in `RichText`: the document only ever has
 // `data-src`, so no serialization in the page can make the browser fetch one
-// (D40). The node view loads it with the PAT, and `descriptionHtml` writes `src`.
+// (D40). The node view loads it with the PAT, and `editorHtml` writes `src`.
 const AttachmentImage = Image.extend<ImageOptions & { loadAttachment: LoadAttachment }>({
   addOptions() {
     return {
@@ -85,7 +85,60 @@ const VssMention = Mark.create({
   renderHTML({ HTMLAttributes }) {
     return ['a', HTMLAttributes, 0]
   },
+
+  // Backspace takes the whole mention: half a name would still notify the person.
+  addKeyboardShortcuts() {
+    return {
+      Backspace: () => {
+        const { empty, $from } = this.editor.state.selection
+        const mark = $from.nodeBefore?.marks.find(({ type }) => type === this.type)
+        const range = empty && mark && getMarkRange($from, this.type, mark.attrs)
+        return range ? this.editor.commands.deleteRange(range) : false
+      },
+    }
+  },
 })
+
+const inlineTags = 'span, b, strong, i, em, u, s, strike, a, code'
+
+// Whether a <br> ends its line without adding one, as in Azure DevOps' blank line, `<div><br></div>`.
+function endsLine(lineBreak: Node) {
+  for (let node: Node | null = lineBreak; node; node = node.parentNode) {
+    let next = node.nextSibling
+    while (next && next.nodeType !== Node.ELEMENT_NODE && !next.textContent?.trim()) next = next.nextSibling
+    if (next) return next instanceof Element && !next.matches(`${inlineTags}, br, img`)
+    if (!(node.parentNode instanceof Element && node.parentNode.matches(inlineTags))) return true
+  }
+  return true
+}
+
+// Leaves out the breaks that only end a line: the browser doesn't show those, but the
+// editor would, as an extra line. `editorHtml` writes one back in each blank line.
+const LineStarterKit = StarterKit.extend({
+  addExtensions() {
+    return (this.parent?.() ?? []).map((extension) =>
+      extension.name === 'hardBreak'
+        ? (extension as typeof VssMention).extend({
+            parseHTML: () => [{ tag: 'br', ignore: true, getAttrs: (element) => (endsLine(element) ? null : false) }, { tag: 'br' }],
+          })
+        : extension,
+    )
+  },
+})
+
+// An empty line after a table or image at the end, to type on. Added with the first edit
+// and not on opening, where it would make the field grow and count as a change.
+const TrailingLine = TrailingNode.extend({
+  addProseMirrorPlugins() {
+    return (this.parent?.() ?? []).map((plugin) => {
+      const append = plugin.spec.appendTransaction
+      plugin.spec.appendTransaction = function (transactions, before, after) {
+        return transactions.some(({ docChanged }) => docChanged) ? append?.call(this, transactions, before, after) : null
+      }
+      return plugin
+    })
+  },
+}).configure({ notAfter: ['bulletList', 'orderedList', 'heading'] })
 
 // Without the column widths and `style` that Tiptap adds: the CSP blocks
 // inline styles, and Azure DevOps would only get stray widths.
@@ -104,11 +157,13 @@ const SaveShortcut = Extension.create({
   addKeyboardShortcuts: () => ({ 'Mod-Enter': () => true }),
 })
 
-export function descriptionExtensions({ loadAttachment, placeholder = '' }: { loadAttachment: LoadAttachment; placeholder?: string }): AnyExtension[] {
+export function editorExtensions({ loadAttachment, placeholder = '' }: { loadAttachment: LoadAttachment; placeholder?: string }): AnyExtension[] {
   return [
-    StarterKit.configure({
+    LineStarterKit.configure({
       link: { openOnClick: false, autolink: true, defaultProtocol: 'https' },
+      trailingNode: false,
     }),
+    TrailingLine,
     AttachmentImage.configure({ loadAttachment }),
     VssMention,
     PlainTable,
@@ -120,10 +175,19 @@ export function descriptionExtensions({ loadAttachment, placeholder = '' }: { lo
   ]
 }
 
-// The description as Azure DevOps should store it, or undefined when it's empty,
-// which clears the field. Built in an inert document, where no image loads, and
+// Whether there is anything to post: text other than spaces, an image or a line.
+export function hasContent({ state }: Pick<Editor, 'state'>) {
+  let found = false
+  state.doc.descendants((node) => {
+    if (node.isText ? node.text?.trim() : node.isLeaf && node.type.name !== 'hardBreak') found = true
+  })
+  return found
+}
+
+// The text as Azure DevOps should store it, or undefined when it's empty, which
+// clears a description. Built in an inert document, where no image loads, and
 // without the empty paragraph Tiptap keeps after a table or image at the end.
-export function descriptionHtml(editor: Pick<Editor, 'state' | 'schema' | 'isEmpty'>): string | undefined {
+export function editorHtml(editor: Pick<Editor, 'state' | 'schema' | 'isEmpty'>): string | undefined {
   if (editor.isEmpty) return undefined
 
   const inert = document.implementation.createHTMLDocument('')
@@ -135,6 +199,8 @@ export function descriptionHtml(editor: Pick<Editor, 'state' | 'schema' | 'isEmp
     image.removeAttribute('data-src')
   }
   while (container.lastElementChild?.matches('p:empty')) container.lastElementChild.remove()
+  // An empty <p> has no height outside the editor, so a blank line needs its break.
+  for (const line of container.querySelectorAll('p:empty')) line.append(inert.createElement('br'))
 
   return container.innerHTML || undefined
 }

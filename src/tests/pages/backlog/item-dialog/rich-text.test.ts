@@ -63,11 +63,12 @@ describe('sanitizeRichText', () => {
     }
   })
 
-  it('turns mentions into plain text', () => {
+  it('keeps only a mark of a mention, without its link or id', () => {
     const link = parse('<a href="#" data-vss-mention="version:2.0,guid">@Anna</a>').querySelector('a')
 
     expect(link?.hasAttribute('href')).toBe(false)
     expect(link?.hasAttribute('data-vss-mention')).toBe(false)
+    expect(link?.hasAttribute('data-mention')).toBe(true)
     expect(link?.textContent).toBe('@Anna')
   })
 
@@ -75,8 +76,8 @@ describe('sanitizeRichText', () => {
     const html = sanitizeRichText('<a href="#" data-vss-mention="version:2.0,guid">@Anna</a>', { keepMentions: true })
 
     expect(html).toBe('<a href="#" data-vss-mention="version:2.0,guid">@Anna</a>')
-    // The next call without the option turns them into plain text again.
-    expect(sanitizeRichText(html)).toBe('<a>@Anna</a>')
+    // The next call without the option drops them again.
+    expect(sanitizeRichText(html)).toBe('<a data-mention="">@Anna</a>')
   })
 
   it('keeps merged table cells', () => {

@@ -48,8 +48,13 @@ export function peopleFromBacklog(tree: BacklogNode[], current?: Person, extra: 
   const people = new Map<string, Person>()
   const add = (person: unknown) => {
     if (isPerson(person) && !people.has(person.uniqueName.toLowerCase())) {
-      const { displayName, uniqueName, imageUrl } = person
-      people.set(uniqueName.toLowerCase(), { displayName, uniqueName, ...(typeof imageUrl === 'string' && { imageUrl }) })
+      const { id, displayName, uniqueName, imageUrl } = person
+      people.set(uniqueName.toLowerCase(), {
+        displayName,
+        uniqueName,
+        ...(typeof id === 'string' && { id }),
+        ...(typeof imageUrl === 'string' && { imageUrl }),
+      })
     }
   }
 
