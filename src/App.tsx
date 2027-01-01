@@ -11,12 +11,14 @@ import { AzureDevOpsError, createClient, type Iteration } from './lib/azure-devo
 import { loadSidebarOpen, loadSidebarWidth, saveSidebarOpen, saveSidebarWidth } from './lib/sidebar-width.ts'
 import { loadSelectedTeam, saveLastTeam, saveSelectedTeam, type TeamRef } from './lib/teams.ts'
 import { getSession } from './lib/host.ts'
+import type { StateCategories } from './lib/presentation.ts'
 import { lastSiblingId, loadBacklog, reasonOf } from './pages/backlog/backlog-api.ts'
 import { NewItemDialog, type NewItemDraft } from './pages/backlog/create/NewItemDialog.tsx'
 import { useCreateItem } from './pages/backlog/create/use-create-item.ts'
 import { loadColumnSettings, saveColumnSettings, type ColumnSettings } from './pages/backlog/table/backlog-columns.ts'
 import { emptyFilter } from './pages/backlog/filter/backlog-filter.ts'
 import type { BacklogItem, BacklogNode } from './pages/backlog/backlog-tree.ts'
+import { StateCategoriesContext } from './pages/backlog/state-categories.ts'
 import { Backlog } from './pages/backlog/Backlog.tsx'
 import { PageHeader } from './components/layout/PageHeader.tsx'
 import { BacklogColumnsMenu } from './pages/backlog/table/BacklogColumnsMenu.tsx'
@@ -46,6 +48,7 @@ import type { Page, TaskboardView } from './router.tsx'
 
 const noIterations: Iteration[] = []
 const noTree: BacklogNode[] = []
+const noCategories: StateCategories = {}
 const homeStaleTime = 60 * 60 * 1000
 
 const pagePaths = {
@@ -247,164 +250,166 @@ export default function App() {
 
   return (
     <AvatarLoaderContext value={client.avatar}>
-      <SidebarProvider
-        open={sidebarOpen}
-        onOpenChange={changeSidebarOpen}
-        className="h-svh flex-col [--header-height:3rem]"
-        style={{ '--sidebar-width': `${sidebarWidth}px` } as CSSProperties}
-      >
-        <SiteHeader
-          client={client}
-          team={team}
-          home={page === 'home'}
-          onSignOut={pat ? signOut : undefined}
-        />
-        {page === 'home' ? (
-          <main className="min-h-0 flex-1 overflow-auto border-t bg-background md:mx-4 md:mb-2 md:rounded-lg md:border md:shadow-sm">
-            <Home client={client} projects={home} onOpen={openProject} />
-          </main>
-        ) : (
-          <div className="flex min-h-0 flex-1">
-            <AppSidebar
-              client={client}
-              team={team}
-              page={page}
-              onTeamChange={changeTeam}
-              width={sidebarWidth}
-              onWidthChange={changeSidebarWidth}
-            />
-            <SidebarInset className="min-h-0 min-w-0 bg-transparent md:peer-data-[variant=inset]:mt-0 md:peer-data-[variant=inset]:mr-6 md:peer-data-[variant=inset]:shadow-none">
-              {page === 'settings' ? (
-                <Settings snap={snap} onSnapChange={changeSnap} barLook={barLook} onBarLookChange={changeBarLook} />
-              ) : page === 'sprints' ? (
-                <Sprints key={client.teamKey.join('/')} client={client} />
-              ) : page === 'taskboard' ? (
-                <Taskboard
-                  key={client.teamKey.join('/')}
-                  client={client}
-                  backlogTree={backlog.data?.tree ?? noTree}
-                  view={view}
-                  onViewChange={changeView}
-                  onDeleteTask={(task) => deleteItems.remove.mutate([{ id: task.id, parent: task.parent, title: task.title }])}
-                  onListMove={(sprint, move) => moveSprintItem.mutate({ sprint: { id: sprint.id, path: sprint.path }, move })}
-                  onListEdit={(changes) => editItems.mutate({ changes })}
-                  onListDelete={deleteItems.remove.mutate}
-                />
-              ) : page === 'plan' ? (
-                <>
-                  {!(backlog.data && iterations.data && planLayout.loaded) && <PageHeader title="Delivery plan" />}
-                  {(backlog.isPending || iterations.isPending || (!planLayout.loaded && !planLayout.error)) && (
-                    <p className="p-3 text-muted-foreground">Loading the plan…</p>
-                  )}
-                  {(backlog.isError || iterations.isError || planLayout.error) && (
-                    <p role="alert" className="p-3">
-                      Could not load the plan: {reasonOf(backlog.error ?? iterations.error ?? planLayout.error)}
-                    </p>
-                  )}
-                  {backlog.data && iterations.data && planLayout.loaded && (
-                    <Plan
-                      key={client.teamKey.join('/')}
-                      client={client}
-                      backlog={backlog.data}
-                      iterations={iterations.data}
-                      snap={snap}
-                      barLook={barLook}
-                      kept={planLayout}
-                      undo={undo}
-                      onOpen={setOpenItem}
-                      onNew={(type, parent) => startNew(type, parent, backlog.data.backlogIteration)}
-                      created={createItem.data?.item}
-                    />
-                  )}
-                </>
-              ) : (
-              <>
-              <PageHeader
-                title="Backlog"
-                actions={
-                  backlog.data?.topType && (
-                    <Button onClick={() => startNew(backlog.data.topType as string)}>
-                      <Plus />
-                      New {backlog.data.topType}
-                    </Button>
-                  )
-                }
-                toolbar={
-                  backlog.data && (
-                    <>
-                      <BacklogFilterToggle open={filtersOpen} filter={filter} onOpenChange={setFiltersOpen} />
-                      <BacklogColumnsMenu columns={backlog.data.columns} settings={columnSettings} onChange={changeColumns} />
-                    </>
-                  )
-                }
+      <StateCategoriesContext value={backlog.data?.stateCategories ?? noCategories}>
+        <SidebarProvider
+          open={sidebarOpen}
+          onOpenChange={changeSidebarOpen}
+          className="h-svh flex-col [--header-height:3rem]"
+          style={{ '--sidebar-width': `${sidebarWidth}px` } as CSSProperties}
+        >
+          <SiteHeader
+            client={client}
+            team={team}
+            home={page === 'home'}
+            onSignOut={pat ? signOut : undefined}
+          />
+          {page === 'home' ? (
+            <main className="min-h-0 flex-1 overflow-auto border-t bg-background md:mx-4 md:mb-2 md:rounded-lg md:border md:shadow-sm">
+              <Home client={client} projects={home} onOpen={openProject} />
+            </main>
+          ) : (
+            <div className="flex min-h-0 flex-1">
+              <AppSidebar
+                client={client}
+                team={team}
+                page={page}
+                onTeamChange={changeTeam}
+                width={sidebarWidth}
+                onWidthChange={changeSidebarWidth}
               />
-              <div className="flex min-h-0 flex-1 flex-col overflow-hidden border-t bg-background md:rounded-lg md:border md:shadow-sm">
-                {backlog.data && (
-                  <BacklogFilterBar
-                    tree={backlog.data.tree}
-                    types={backlog.data.types}
-                    iterations={iterations.data ?? noIterations}
-                    filter={filter}
-                    open={filtersOpen}
-                    onChange={setFilter}
+              <SidebarInset className="min-h-0 min-w-0 bg-transparent md:peer-data-[variant=inset]:mt-0 md:peer-data-[variant=inset]:mr-6 md:peer-data-[variant=inset]:shadow-none">
+                {page === 'settings' ? (
+                  <Settings snap={snap} onSnapChange={changeSnap} barLook={barLook} onBarLookChange={changeBarLook} />
+                ) : page === 'sprints' ? (
+                  <Sprints key={client.teamKey.join('/')} client={client} />
+                ) : page === 'taskboard' ? (
+                  <Taskboard
+                    key={client.teamKey.join('/')}
+                    client={client}
+                    backlogTree={backlog.data?.tree ?? noTree}
+                    view={view}
+                    onViewChange={changeView}
+                    onDeleteTask={(task) => deleteItems.remove.mutate([{ id: task.id, parent: task.parent, title: task.title }])}
+                    onListMove={(sprint, move) => moveSprintItem.mutate({ sprint: { id: sprint.id, path: sprint.path }, move })}
+                    onListEdit={(changes) => editItems.mutate({ changes })}
+                    onListDelete={deleteItems.remove.mutate}
                   />
-                )}
-                <div ref={scrollContainer} className="min-h-0 flex-1 overflow-auto">
-                  {backlog.isPending && <p className="p-3 text-muted-foreground">Loading the backlog…</p>}
-                  {backlog.isError && (
-                    <p role="alert" className="p-3">
-                      Could not load the backlog: {reasonOf(backlog.error)}
-                    </p>
-                  )}
+                ) : page === 'plan' ? (
+                  <>
+                    {!(backlog.data && iterations.data && planLayout.loaded) && <PageHeader title="Delivery plan" />}
+                    {(backlog.isPending || iterations.isPending || (!planLayout.loaded && !planLayout.error)) && (
+                      <p className="p-3 text-muted-foreground">Loading the plan…</p>
+                    )}
+                    {(backlog.isError || iterations.isError || planLayout.error) && (
+                      <p role="alert" className="p-3">
+                        Could not load the plan: {reasonOf(backlog.error ?? iterations.error ?? planLayout.error)}
+                      </p>
+                    )}
+                    {backlog.data && iterations.data && planLayout.loaded && (
+                      <Plan
+                        key={client.teamKey.join('/')}
+                        client={client}
+                        backlog={backlog.data}
+                        iterations={iterations.data}
+                        snap={snap}
+                        barLook={barLook}
+                        kept={planLayout}
+                        undo={undo}
+                        onOpen={setOpenItem}
+                        onNew={(type, parent) => startNew(type, parent, backlog.data.backlogIteration)}
+                        created={createItem.data?.item}
+                      />
+                    )}
+                  </>
+                ) : (
+                <>
+                <PageHeader
+                  title="Backlog"
+                  actions={
+                    backlog.data?.topType && (
+                      <Button onClick={() => startNew(backlog.data.topType as string)}>
+                        <Plus />
+                        New {backlog.data.topType}
+                      </Button>
+                    )
+                  }
+                  toolbar={
+                    backlog.data && (
+                      <>
+                        <BacklogFilterToggle open={filtersOpen} filter={filter} onOpenChange={setFiltersOpen} />
+                        <BacklogColumnsMenu columns={backlog.data.columns} settings={columnSettings} onChange={changeColumns} />
+                      </>
+                    )
+                  }
+                />
+                <div className="flex min-h-0 flex-1 flex-col overflow-hidden border-t bg-background md:rounded-lg md:border md:shadow-sm">
                   {backlog.data && (
-                    <Backlog
-                      key={client.teamKey.join('/')}
+                    <BacklogFilterBar
                       tree={backlog.data.tree}
-                      levelOf={backlogLevels}
-                      childTypes={backlog.data.childTypes}
-                      effortField={backlog.data.effortField}
-                      columns={backlog.data.columns}
-                      settings={columnSettings}
+                      types={backlog.data.types}
+                      iterations={iterations.data ?? noIterations}
                       filter={filter}
-                      onSettingsChange={changeColumns}
-                      scrollContainer={scrollContainer}
-                      client={client}
-                      onMove={(move) => moveItem.mutate({ move })}
-                      onEdit={(changes) => editItems.mutate({ changes })}
-                      onDelete={deleteItems.remove.mutate}
-                      onOpen={setOpenItem}
-                      onAdd={(parent, type) => startNew(type, parent)}
+                      open={filtersOpen}
+                      onChange={setFilter}
                     />
                   )}
+                  <div ref={scrollContainer} className="min-h-0 flex-1 overflow-auto">
+                    {backlog.isPending && <p className="p-3 text-muted-foreground">Loading the backlog…</p>}
+                    {backlog.isError && (
+                      <p role="alert" className="p-3">
+                        Could not load the backlog: {reasonOf(backlog.error)}
+                      </p>
+                    )}
+                    {backlog.data && (
+                      <Backlog
+                        key={client.teamKey.join('/')}
+                        tree={backlog.data.tree}
+                        levelOf={backlogLevels}
+                        childTypes={backlog.data.childTypes}
+                        effortField={backlog.data.effortField}
+                        columns={backlog.data.columns}
+                        settings={columnSettings}
+                        filter={filter}
+                        onSettingsChange={changeColumns}
+                        scrollContainer={scrollContainer}
+                        client={client}
+                        onMove={(move) => moveItem.mutate({ move })}
+                        onEdit={(changes) => editItems.mutate({ changes })}
+                        onDelete={deleteItems.remove.mutate}
+                        onOpen={setOpenItem}
+                        onAdd={(parent, type) => startNew(type, parent)}
+                      />
+                    )}
+                  </div>
                 </div>
-              </div>
-              </>
-              )}
-            </SidebarInset>
-          </div>
-        )}
-        {newItem && backlog.data && (
-          <NewItemDialog
-            key={`${newItem.type}/${newItem.parent?.id ?? 'top'}`}
-            draft={newItem}
-            defaults={backlog.data.createDefaults}
-            client={client}
-            creating={createItem.isPending}
-            onCreate={(title) => create(newItem, title)}
-            onClose={() => setNewItem(undefined)}
-          />
-        )}
-        {openItem && backlog.data && (
-          <ItemDialog
-            key={openItem.id}
-            item={openItem}
-            client={client}
-            effortField={backlog.data.effortField}
-            tree={backlog.data.tree}
-            onClose={() => setOpenItem(undefined)}
-          />
-        )}
-      </SidebarProvider>
+                </>
+                )}
+              </SidebarInset>
+            </div>
+          )}
+          {newItem && backlog.data && (
+            <NewItemDialog
+              key={`${newItem.type}/${newItem.parent?.id ?? 'top'}`}
+              draft={newItem}
+              defaults={backlog.data.createDefaults}
+              client={client}
+              creating={createItem.isPending}
+              onCreate={(title) => create(newItem, title)}
+              onClose={() => setNewItem(undefined)}
+            />
+          )}
+          {openItem && backlog.data && (
+            <ItemDialog
+              key={openItem.id}
+              item={openItem}
+              client={client}
+              effortField={backlog.data.effortField}
+              tree={backlog.data.tree}
+              onClose={() => setOpenItem(undefined)}
+            />
+          )}
+        </SidebarProvider>
+      </StateCategoriesContext>
     </AvatarLoaderContext>
   )
 }

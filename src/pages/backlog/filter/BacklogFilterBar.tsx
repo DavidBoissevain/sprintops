@@ -1,5 +1,5 @@
 import { ChevronDown, ListFilter, Search, X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { use, useMemo, useState } from 'react'
 import { PersonAvatar } from '@/components/person/Person'
 import { CurrentBadge } from '@/components/sprint/CurrentBadge'
 import { Button } from '@/components/ui/button'
@@ -35,6 +35,7 @@ import {
 } from './backlog-filter.ts'
 import type { BacklogNode } from '../backlog-tree.ts'
 import { StatusIcon, TypeIcon } from '../BacklogIcons.tsx'
+import { StateCategoriesContext } from '../state-categories.ts'
 
 interface FilterProps {
   tree: BacklogNode[]
@@ -49,10 +50,11 @@ interface FilterProps {
 // while values are picked. The Iteration list opens on the current sprint.
 function FacetButton({ facet, tree, types, iterations, filter, onChange }: FilterProps & { facet: Facet }) {
   const [open, setOpen] = useState(false)
+  const categories = use(StateCategoriesContext)
   const selected = filter.selected[facet] ?? []
   const options = useMemo(
-    () => (open ? facetOptions(tree, facet, types, iterations) : []),
-    [open, tree, facet, types, iterations],
+    () => (open ? facetOptions(tree, facet, types, iterations, categories) : []),
+    [open, tree, facet, types, iterations, categories],
   )
   const current = facet === 'iteration' ? currentSprintValue(options, iterations) : undefined
   const label = facetLabels[facet]

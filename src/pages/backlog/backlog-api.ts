@@ -10,6 +10,7 @@ import {
   type TeamSettings,
   type WorkItem,
 } from '../../lib/azure-devops.ts'
+import type { StateCategories } from '../../lib/presentation.ts'
 import { availableColumns, columnCatalogue } from './table/backlog-columns.ts'
 import { filterFields } from './filter/backlog-filter.ts'
 import type { BacklogMove } from './move/backlog-move.ts'
@@ -63,6 +64,11 @@ export function childTypes(configuration: BacklogConfiguration): Record<string, 
 
 // The type the top level's "New" button creates.
 export const topType = (configuration: BacklogConfiguration) => defaultType(backlogLevels(configuration)[0])
+
+// Every type's states in one list. In the built-in processes a name means the same
+// on each type, apart from Resolved, which `progressOf` places itself.
+export const stateCategories = (configuration: BacklogConfiguration): StateCategories =>
+  Object.assign({}, ...(configuration.workItemTypeMappedStates ?? []).map(({ states }) => states))
 
 // Where a new item goes: the team's default area and iteration, as in Azure DevOps' own backlog.
 export interface CreateDefaults {
@@ -159,6 +165,7 @@ export async function loadBacklog(client: AzureDevOpsClient) {
     portfolioTypes: portfolioTypes(configuration),
     childTypes: childTypes(configuration),
     topType: topType(configuration),
+    stateCategories: stateCategories(configuration),
     createDefaults: createDefaults(team, settings, client.teamKey[0]),
     // What a new item made in the delivery plan's tray gets, so it waits there (D96).
     backlogIteration: settingsPath(settings.backlogIteration, client.teamKey[0]),

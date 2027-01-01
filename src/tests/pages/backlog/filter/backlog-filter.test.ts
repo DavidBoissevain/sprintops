@@ -173,6 +173,12 @@ describe('facetOptions', () => {
     expect(facetOptions(tree, 'state').map((option) => option.value)).toEqual(['New', 'Approved', 'Committed'])
   })
 
+  it('orders the states of other processes by their category', () => {
+    const agile = buildTree([item(1, 'Epic', { state: 'Active' }), item(2, 'Epic', { state: 'New' }), item(3, 'Epic', { state: 'Resolved' })], [], types)
+    const categories = { New: 'Proposed', Active: 'InProgress', Resolved: 'InProgress' }
+    expect(facetOptions(agile, 'state', types, [], categories).map((option) => option.value)).toEqual(['New', 'Active', 'Resolved'])
+  })
+
   it('names people first name first and brings their photo', () => {
     const photo = 'https://dev.azure.com/contoso/_apis/GraphProfile/MemberAvatars/aad.daan'
     const daan = { displayName: 'Smit, Daan', uniqueName: 'daan.smit@example.com', imageUrl: photo }

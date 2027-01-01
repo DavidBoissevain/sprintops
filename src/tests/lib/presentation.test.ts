@@ -39,6 +39,18 @@ describe('progressOf', () => {
     expect(progressOf('Approved')).toBeLessThan(progressOf('Committed'))
     expect(progressOf('Committed')).toBeLessThan(progressOf('Done'))
   })
+
+  it('places the states of other processes by their category', () => {
+    const agile = { New: 'Proposed', Active: 'InProgress', Resolved: 'InProgress', Closed: 'Completed' }
+    expect(['New', 'Active', 'Resolved', 'Closed'].map((state) => progressOf(state, agile))).toEqual([0, 0.5, 0.75, 1])
+
+    const basic = { 'To Do': 'Proposed', Doing: 'InProgress', Done: 'Completed' }
+    expect(['To Do', 'Doing', 'Done'].map((state) => progressOf(state, basic))).toEqual([0, 0.5, 1])
+  })
+
+  it('keeps Approved ahead of New, though both are Proposed', () => {
+    expect(progressOf('Approved', { New: 'Proposed', Approved: 'Proposed' })).toBe(0.25)
+  })
 })
 
 describe('formatDate', () => {

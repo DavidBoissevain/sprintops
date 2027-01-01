@@ -1,7 +1,7 @@
-import type { Iteration, PatchOperation, TaskboardColumn } from '../../lib/azure-devops.ts'
+import type { Iteration, PatchOperation, TaskboardColumn, WorkItemTypeState } from '../../lib/azure-devops.ts'
 import { firstNameFirst } from '../../lib/presentation.ts'
 import type { BacklogItem, BacklogNode } from '../backlog/backlog-tree.ts'
-import { assigneeField, isPerson, iterationField, peopleFromBacklog, stateField, titleField, type ItemEdit } from '../backlog/edit/item-edits.ts'
+import { assigneeField, editableStates, isPerson, iterationField, peopleFromBacklog, stateField, titleField, type ItemEdit } from '../backlog/edit/item-edits.ts'
 import type { Column } from '../backlog/table/backlog-columns.ts'
 
 export const doTitle = 'do'
@@ -80,6 +80,25 @@ export function byOrder(a: BoardItem, b: BoardItem) {
     return a.order - b.order
   }
   return a.id - b.id
+}
+
+const categoryOrder = ['Proposed', 'InProgress', 'Resolved', 'Completed']
+
+// The columns of a team Azure DevOps sends none for (D107): one per state of its task
+// types, from not started to done. A state several types have is one column.
+export function columnsFromStates(types: { type: string; states: WorkItemTypeState[] }[]): TaskboardColumn[] {
+  const columns = new Map<string, { category: string; mappings: TaskboardColumn['mappings'] }>()
+  for (const { type, states } of types) {
+    for (const { name, category } of editableStates(states)) {
+      const column = columns.get(name) ?? { category, mappings: [] }
+      column.mappings.push({ workItemType: type, state: name })
+      columns.set(name, column)
+    }
+  }
+  // States of one category keep their workflow order.
+  return [...columns]
+    .sort(([, a], [, b]) => categoryOrder.indexOf(a.category) - categoryOrder.indexOf(b.category))
+    .map(([name, { mappings }], order) => ({ id: name, name, order, mappings }))
 }
 
 // The column Azure DevOps put the task in; else the first one whose mapping fits its

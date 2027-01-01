@@ -17,6 +17,7 @@ import {
   moveItem,
   MoveConflictError,
   restoreItems,
+  stateCategories,
   toItem,
   topType,
   type CreateClient,
@@ -36,6 +37,32 @@ describe('backlogTypes', () => {
     }
 
     expect(backlogTypes(configuration)).toEqual(['Epic', 'Feature', 'Product Backlog Item'])
+  })
+})
+
+describe('stateCategories', () => {
+  const configuration: BacklogConfiguration = {
+    portfolioBacklogs: [],
+    requirementBacklog: { name: 'Stories', rank: 2, workItemTypes: [{ name: 'User Story' }] },
+    backlogFields: { typeFields: { Order: 'Microsoft.VSTS.Common.StackRank', Effort: 'Microsoft.VSTS.Scheduling.StoryPoints' } },
+  }
+
+  it('joins the states of every type', () => {
+    const workItemTypeMappedStates: BacklogConfiguration['workItemTypeMappedStates'] = [
+      { workItemTypeName: 'User Story', states: { New: 'Proposed', Active: 'InProgress', Closed: 'Completed' } },
+      { workItemTypeName: 'Task', states: { New: 'Proposed', Testing: 'InProgress' } },
+    ]
+
+    expect(stateCategories({ ...configuration, workItemTypeMappedStates })).toEqual({
+      New: 'Proposed',
+      Active: 'InProgress',
+      Testing: 'InProgress',
+      Closed: 'Completed',
+    })
+  })
+
+  it('is empty without mapped states', () => {
+    expect(stateCategories(configuration)).toEqual({})
   })
 })
 

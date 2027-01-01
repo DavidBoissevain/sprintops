@@ -166,4 +166,17 @@ describe('rollups', () => {
     expect(result.get(1)?.sums[effort]).toBe(8)
     expect(result.get(12)).toEqual({ progress: 0.25, sums: { [effort]: undefined } })
   })
+
+  it('counts the states of other processes by their category', () => {
+    const tree = buildTree(
+      [item(1, 'Epic', 'New'), item(11, 'User Story', 'Active'), item(12, 'User Story', 'New')],
+      [
+        { parent: 1, child: 11 },
+        { parent: 1, child: 12 },
+      ],
+      ['Epic', 'User Story'],
+    )
+
+    expect(rollups(tree, [], { New: 'Proposed', Active: 'InProgress' }).get(1)?.progress).toBe(0.25)
+  })
 })

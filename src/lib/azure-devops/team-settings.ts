@@ -31,6 +31,8 @@ export interface BacklogConfiguration {
   // Tasks, and Bugs when the team manages bugs with tasks.
   taskBacklog?: BacklogLevel
   backlogFields: { typeFields: { Order: string; Effort: string } }
+  // Each type's states with their category: Proposed, InProgress, Resolved or Completed.
+  workItemTypeMappedStates?: { workItemTypeName: string; states: Record<string, string> }[]
 }
 
 export interface TeamFieldValue {

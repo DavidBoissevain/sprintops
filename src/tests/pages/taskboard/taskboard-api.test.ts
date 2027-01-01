@@ -42,6 +42,17 @@ function fakeClient(): TaskboardClient {
           : [{ referenceName: 'Microsoft.VSTS.Scheduling.RemainingWork', name: 'Remaining Work' }]),
       ],
     })),
+    workItemTypeStates: vi.fn(async (type: string) => ({
+      value:
+        type === 'Task'
+          ? [
+              { name: 'To Do', color: 'b2b2b2', category: 'Proposed' },
+              { name: 'In Progress', color: '007acc', category: 'InProgress' },
+              { name: 'Done', color: '339933', category: 'Completed' },
+              { name: 'Removed', color: 'ffffff', category: 'Removed' },
+            ]
+          : [],
+    })),
     workItems: vi.fn(async (ids: number[]) => ({
       value: ids.map((id) =>
         workItem(id, {
@@ -74,6 +85,7 @@ describe('loadTaskboard', () => {
     expect(board.taskType).toBe('Task')
     expect(board.effortField).toBe('Microsoft.VSTS.Scheduling.Effort')
     expect(client.taskboardWorkItems).toHaveBeenCalledWith('sprint-10')
+    expect(client.workItemTypeStates).not.toHaveBeenCalled()
     expect(board.customized).toBe(true)
   })
 
@@ -96,6 +108,21 @@ describe('loadTaskboard', () => {
       [11, 'doing'],
       [12, 'todo'],
     ])
+  })
+
+  it.each([false, true])('makes the columns from the task states when Azure DevOps sends none (isCustomized: %s)', async (isCustomized) => {
+    const client = fakeClient()
+    vi.mocked(client.taskboardColumns).mockResolvedValue({ isCustomized, isValid: true, columns: [] })
+
+    const board = await loadTaskboard(client, 'sprint-10')
+
+    expect(board.columns.map((column) => column.name)).toEqual(['To Do', 'In Progress', 'Done'])
+    expect(board.tasks.map((task) => [task.id, task.column])).toEqual([
+      [11, 'In Progress'],
+      [12, 'To Do'],
+    ])
+    expect(board.customized).toBe(false)
+    expect(client.taskboardWorkItems).not.toHaveBeenCalled()
   })
 
   it('only asks for fields the types have', async () => {

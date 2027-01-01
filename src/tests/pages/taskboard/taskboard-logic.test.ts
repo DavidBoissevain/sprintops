@@ -14,6 +14,7 @@ import {
   buildRows,
   byOrder,
   columnOf,
+  columnsFromStates,
   defaultSprint,
   doneCount,
   doTaskCandidates,
@@ -95,6 +96,40 @@ describe('columnOf', () => {
 
   it('ignores a column that no longer exists, and ends in the first column', () => {
     expect(columnOf({ id: 5, type: 'Task', state: 'Odd' }, columns, new Map([[5, 'gone']]))).toBe('todo')
+  })
+})
+
+describe('columnsFromStates', () => {
+  const state = (name: string, category: string) => ({ name, category, color: 'b2b2b2' })
+
+  it('gives a column per state, in workflow order', () => {
+    const states = [state('To Do', 'Proposed'), state('Doing', 'InProgress'), state('Done', 'Completed')]
+
+    expect(columnsFromStates([{ type: 'Task', states }])).toEqual([
+      { id: 'To Do', name: 'To Do', order: 0, mappings: [{ workItemType: 'Task', state: 'To Do' }] },
+      { id: 'Doing', name: 'Doing', order: 1, mappings: [{ workItemType: 'Task', state: 'Doing' }] },
+      { id: 'Done', name: 'Done', order: 2, mappings: [{ workItemType: 'Task', state: 'Done' }] },
+    ])
+  })
+
+  it('leaves out Removed', () => {
+    const states = [state('New', 'Proposed'), state('Closed', 'Completed'), state('Removed', 'Removed')]
+
+    expect(columnsFromStates([{ type: 'Task', states }]).map(({ name }) => name)).toEqual(['New', 'Closed'])
+  })
+
+  it('joins the states of Tasks and Bugs, from not started to done', () => {
+    const result = columnsFromStates([
+      { type: 'Task', states: [state('New', 'Proposed'), state('Active', 'InProgress'), state('Closed', 'Completed')] },
+      { type: 'Bug', states: [state('New', 'Proposed'), state('Active', 'InProgress'), state('Resolved', 'Resolved'), state('Closed', 'Completed')] },
+    ])
+
+    expect(result.map(({ name }) => name)).toEqual(['New', 'Active', 'Resolved', 'Closed'])
+    expect(result[0].mappings).toEqual([
+      { workItemType: 'Task', state: 'New' },
+      { workItemType: 'Bug', state: 'New' },
+    ])
+    expect(result[2].mappings).toEqual([{ workItemType: 'Bug', state: 'Resolved' }])
   })
 })
 

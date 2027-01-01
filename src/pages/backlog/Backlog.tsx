@@ -1,7 +1,7 @@
 import { combine } from '@atlaskit/pragmatic-drag-and-drop/combine'
 import { monitorForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter'
 import { autoScrollForElements } from '@atlaskit/pragmatic-drag-and-drop-auto-scroll/element'
-import { useEffect, useEffectEvent, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type RefObject } from 'react'
+import { use, useEffect, useEffectEvent, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type RefObject } from 'react'
 import type { Input } from '@atlaskit/pragmatic-drag-and-drop/types'
 import {
   gridTemplate,
@@ -19,6 +19,7 @@ import { isItemDrag, itemDragData, locate, resolveMove, type BacklogMove, type D
 import { contextSelection, emptySelection, keepVisible, selectRow, type SelectMode } from '../../lib/row-selection.ts'
 import { dragSelection } from './table/backlog-selection.ts'
 import { descendantIds, visibleRows, type BacklogNode } from './backlog-tree.ts'
+import { StateCategoriesContext } from './state-categories.ts'
 import type { ItemChange } from './edit/bulk-edits.ts'
 import { BacklogContextMenu } from './edit/BacklogContextMenu.tsx'
 import { BacklogRow, type RowDropData } from './table/BacklogRow.tsx'
@@ -113,10 +114,11 @@ export function Backlog({
   const effort = effortFor ? effortFor(selectedNodes) : effortLabel ? { field: effortField, label: effortLabel } : undefined
   const dimmedIds = useMemo(() => new Set(dragged?.nodes.flatMap((node) => [node.id, ...descendantIds(node)])), [dragged])
   const shown = useMemo(() => shownColumns(columns, settings), [columns, settings])
+  const categories = use(StateCategoriesContext)
   const rollupById = useMemo(() => {
     if (!shown.some((column) => column.rollup)) return undefined
-    return rollups(tree, shown.flatMap((column) => (column.rollup === 'sum' ? [column.field] : [])))
-  }, [shown, tree])
+    return rollups(tree, shown.flatMap((column) => (column.rollup === 'sum' ? [column.field] : [])), categories)
+  }, [shown, tree, categories])
 
   const titleWidth = settings.widths[titleId]
 

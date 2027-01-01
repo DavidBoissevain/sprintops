@@ -1,8 +1,23 @@
-import type { ReactNode } from 'react'
+import { use, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { progressOf } from '../../lib/presentation.ts'
+import { StateCategoriesContext } from './state-categories.ts'
 
 const insideTile = 'translate(8 8) scale(.68) translate(-8 -8)'
+
+// What each process calls its backlog items: Scrum, Agile, CMMI and Basic.
+const backlogItemIcon = {
+  color: 'text-level-item!',
+  glyph: (
+    <path
+      d="M4.6 5.2h6.8M4.6 8h6.8M4.6 10.8h6.8"
+      fill="none"
+      className="stroke-current"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+    />
+  ),
+}
 
 // The crown, trophy and list from Azure DevOps, in its colours, on a soft tile.
 // Colours are marked important (!) so a hovered menu item cannot recolour the icon.
@@ -32,18 +47,10 @@ const typeIcons: Record<string, { glyph: ReactNode; color: string }> = {
       </g>
     ),
   },
-  'Product Backlog Item': {
-    color: 'text-level-item!',
-    glyph: (
-      <path
-        d="M4.6 5.2h6.8M4.6 8h6.8M4.6 10.8h6.8"
-        fill="none"
-        className="stroke-current"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-    ),
-  },
+  'Product Backlog Item': backlogItemIcon,
+  'User Story': backlogItemIcon,
+  Requirement: backlogItemIcon,
+  Issue: backlogItemIcon,
   Task: {
     color: 'text-status-active!',
     glyph: (
@@ -89,6 +96,9 @@ const typeBackgrounds: Record<string, string> = {
   Epic: 'bg-level-epic',
   Feature: 'bg-level-feature',
   'Product Backlog Item': 'bg-level-item',
+  'User Story': 'bg-level-item',
+  Requirement: 'bg-level-item',
+  Issue: 'bg-level-item',
   Task: 'bg-status-active',
   Bug: 'bg-destructive',
 }
@@ -106,7 +116,7 @@ const pieCircumference = 2 * Math.PI * pieRadius
 
 // A circle that fills up as work progresses, drawn as a thick dashed stroke.
 export function StatusIcon({ state }: { state: string }) {
-  const progress = progressOf(state)
+  const progress = progressOf(state, use(StateCategoriesContext))
   const color = progress === 0 ? 'text-muted-foreground!' : progress < 0.5 ? 'text-primary!' : 'text-status-active!'
 
   return (

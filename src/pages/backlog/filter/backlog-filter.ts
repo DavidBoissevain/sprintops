@@ -1,6 +1,6 @@
 import type { Iteration } from '../../../lib/azure-devops.ts'
 import type { BacklogNode, BacklogRow } from '../backlog-tree.ts'
-import { firstNameFirst, formatSprintDates, progressOf } from '../../../lib/presentation.ts'
+import { firstNameFirst, formatSprintDates, progressOf, type StateCategories } from '../../../lib/presentation.ts'
 import { iterationLabel } from '../item-dialog/item-details.ts'
 
 export const facets = ['type', 'state', 'assignedTo', 'iteration', 'tags', 'areaPath'] as const
@@ -151,6 +151,7 @@ export function facetOptions(
   facet: Facet,
   types: string[] = [],
   iterations: Iteration[] = [],
+  categories?: StateCategories,
 ): FacetOption[] {
   const counts = new Map<string, number>()
   const images = new Map<string, string>()
@@ -172,7 +173,7 @@ export function facetOptions(
     facet === 'type'
       ? (value: string) => types.indexOf(value)
       : facet === 'state'
-        ? progressOf
+        ? (value: string) => progressOf(value, categories)
         : facet === 'iteration'
           ? sprintRank(iterations)
           : () => 0

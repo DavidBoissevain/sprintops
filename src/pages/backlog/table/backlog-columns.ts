@@ -1,4 +1,4 @@
-import { progressOf } from '../../../lib/presentation.ts'
+import { progressOf, type StateCategories } from '../../../lib/presentation.ts'
 import type { BacklogNode } from '../backlog-tree.ts'
 
 export type ColumnKind = 'state' | 'person' | 'number' | 'iteration' | 'tags' | 'text' | 'date' | 'progress' | 'id'
@@ -183,7 +183,7 @@ export interface Rollup {
 
 // Worked out from the leaves of each item: the average state progress, and the
 // total of each of `sumFields`. A leaf counts itself.
-export function rollups(tree: BacklogNode[], sumFields: string[]) {
+export function rollups(tree: BacklogNode[], sumFields: string[], categories?: StateCategories) {
   const result = new Map<number, Rollup>()
 
   function visit(node: BacklogNode): Rollup & { leaves: number } {
@@ -194,7 +194,7 @@ export function rollups(tree: BacklogNode[], sumFields: string[]) {
           return [field, typeof value === 'number' ? value : undefined]
         }),
       )
-      const own = { progress: progressOf(node.state), sums }
+      const own = { progress: progressOf(node.state, categories), sums }
       result.set(node.id, own)
       return { ...own, leaves: 1 }
     }

@@ -5,6 +5,7 @@ import { listCatalogue } from './list/sprint-list.ts'
 import {
   byOrder,
   columnOf,
+  columnsFromStates,
   doTaskOperations,
   newTaskOperations,
   remainingWorkField,
@@ -18,7 +19,7 @@ const batchSize = 200
 
 export type TaskboardClient = Pick<
   AzureDevOpsClient,
-  'teamKey' | 'backlogConfiguration' | 'taskboardColumns' | 'taskboardWorkItems' | 'iterationWorkItems' | 'typeFields' | 'workItems'
+  'teamKey' | 'backlogConfiguration' | 'taskboardColumns' | 'taskboardWorkItems' | 'iterationWorkItems' | 'typeFields' | 'workItemTypeStates' | 'workItems'
 >
 
 // Every sprint's board of the team; the sprint's id comes last.
@@ -50,7 +51,7 @@ function toBoardItem(workItem: WorkItem, orderField: string, effortField: string
 // and each task's column as Azure DevOps keeps it. The list draws from the same data,
 // so its column fields come along.
 export async function loadTaskboard(client: TaskboardClient, iterationId: string): Promise<Board> {
-  const [configuration, { columns, customized, positions }, { workItemRelations }] = await Promise.all([
+  const [configuration, { columns: sent, customized, positions }, { workItemRelations }] = await Promise.all([
     retryOnReset(() => client.backlogConfiguration()),
     loadColumns(client, iterationId),
     retryOnReset(() => client.iterationWorkItems(iterationId)),
@@ -61,7 +62,10 @@ export async function loadTaskboard(client: TaskboardClient, iterationId: string
   const orderField = configuration.backlogFields.typeFields.Order
   const effortField = configuration.backlogFields.typeFields.Effort
 
-  const fieldNames = await backlogFieldNames(client, [...itemTypes, ...taskTypes])
+  const [fieldNames, columns] = await Promise.all([
+    backlogFieldNames(client, [...itemTypes, ...taskTypes]),
+    sent.length > 0 ? sent : loadStateColumns(client, taskTypes),
+  ])
   const listColumns = availableColumns(listCatalogue(effortField), fieldNames)
   const listFields = [...new Set(listColumns.map((column) => column.field))]
   const fields = fieldsToRequest(['System.AreaPath', 'System.IterationPath', effortField, remainingWorkField, ...listFields], fieldNames, orderField)
@@ -91,14 +95,20 @@ export async function loadTaskboard(client: TaskboardClient, iterationId: string
 }
 
 // The columns, and the column each task is in. A team that never customized its
-// taskboard has one column per state, and Azure DevOps then refuses the positions
-// with TaskboardColumnNotCustomizedException (a new project, 2026-12-21), so the
-// state alone places each task.
+// taskboard has one column per state, or gets none at all (D107). Azure DevOps then
+// refuses the positions with TaskboardColumnNotCustomizedException (a new project,
+// 2026-12-21), so the state alone places each task.
 async function loadColumns(client: TaskboardClient, iterationId: string) {
   const { columns, isCustomized } = await retryOnReset(() => client.taskboardColumns())
-  const customized = isCustomized !== false
+  const customized = isCustomized !== false && columns.length > 0
   const positions = customized ? await retryOnReset(() => client.taskboardWorkItems(iterationId)) : { value: [] }
   return { columns, customized, positions }
+}
+
+async function loadStateColumns(client: TaskboardClient, taskTypes: string[]) {
+  return columnsFromStates(
+    await Promise.all(taskTypes.map(async (type) => ({ type, states: (await retryOnReset(() => client.workItemTypeStates(type))).value }))),
+  )
 }
 
 export type DoTaskClient = Pick<AzureDevOpsClient, 'createWorkItem' | 'workItemUrl'>

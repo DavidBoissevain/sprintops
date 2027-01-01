@@ -42,6 +42,5 @@ Install SprintWorks, then open **Boards → SprintWorks** in any project.
 ## Good to know
 - SprintWorks is a preview.
 - It needs Azure DevOps Services (the cloud version). Azure DevOps Server isn't supported.
-- It works best with the Scrum process. With other processes, some icons and progress indicators don't match your work item types and states yet.
 
 Questions or ideas? [Open an issue on GitHub](https://github.com/DavidBoissevain/sprintops/issues).

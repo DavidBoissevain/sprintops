@@ -12,15 +12,29 @@ export function firstNameFirst(displayName: string) {
   return parts.length === 2 && parts[0] && parts[1] ? `${parts[1]} ${parts[0]}` : displayName
 }
 
+// State name to its category in Azure DevOps, such as Closed to Completed.
+export type StateCategories = Record<string, string>
+
+// States with a fixed place. Approved and Resolved are finer than their category:
+// Approved is Proposed, as New is, and Resolved is InProgress on some types.
 const stateProgress: Record<string, number> = {
   Approved: 0.25,
   Committed: 0.5,
   'In Progress': 0.5,
+  Resolved: 0.75,
   Done: 1,
 }
 
-// How far through its workflow an item is, from 0 to 1.
-export const progressOf = (state: string) => stateProgress[state] ?? 0
+const categoryProgress: Record<string, number> = {
+  Proposed: 0,
+  InProgress: 0.5,
+  Resolved: 0.75,
+  Completed: 1,
+}
+
+// How far through its workflow an item is, from 0 to 1. Any state without a fixed
+// place goes by its category, so every process works, custom states included (D106).
+export const progressOf = (state: string, categories: StateCategories = {}) => stateProgress[state] ?? categoryProgress[categories[state]] ?? 0
 
 export function formatDate(iso: string, now = new Date()) {
   const date = new Date(iso)
