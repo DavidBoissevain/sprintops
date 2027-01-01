@@ -6,11 +6,16 @@ SprintWorks for DevOps (working name SprintOps) is a browser-only client over Az
 
 - `VISION.md`: scope, and what is out of scope.
 - `TECHNICAL.md`: decisions (`D1`, `D2`, …), verified Azure DevOps behaviour, the API map, the environment and the items that are safe to write to. Comments in the code cite these decision IDs.
+- `STATE.md`: what is going on now, what is next and what waits for David. Update it when work is finished, released or stopped halfway.
 - `EXTENSION.md`: how the Azure DevOps extension is released, shared and tested, and the Marketplace rules it follows. Read it before changing `vss-extension.json`, especially its scopes.
 
-`TECHNICAL.md`, `spike/`, `src/config.ts` and `design/` are git-ignored because they name the organization or show its work, and the GitHub repo is public. Never copy organization, project, team or work item details (names, IDs, titles, sprint names) from them into tracked files. That includes this file, code comments, commit messages and tests: use made-up names such as `Fabrikam`.
+`TECHNICAL.md`, `STATE.md`, `spike/`, `src/config.ts` and `design/` are git-ignored because they name the organization or show its work, and the GitHub repo is public. Never copy organization, project, team or work item details (names, IDs, titles, sprint names) from them into tracked files. That includes this file, code comments, commit messages and tests: use made-up names such as `Fabrikam`.
 
 The code is under FSL-1.1-MIT (`LICENSE.md`).
+
+The current state, absent in a fresh clone:
+
+@STATE.md
 
 ## Commands
 
@@ -62,6 +67,7 @@ The backlog is the oldest page. Other pages reuse its helpers: `backlog-api.ts`,
 
 ## Working rules
 
+- Git: commit on `main` and push to `main`. Never make branches.
 - Live writes to Azure DevOps (probes, spikes, manual checks) may only touch the test items listed under Environment in `TECHNICAL.md`. For UI or write changes, give David a short script to try on those items rather than driving the browser headless. Ask before running any Playwright or headless-browser check.
 - `design/` holds standalone HTML mockups for comparing options. It's local only (git-ignored). Make new mockups there, not as hosted artifacts.
 - Product docs hold only what David decided. Put unknowns under open questions, and don't invent requirements.

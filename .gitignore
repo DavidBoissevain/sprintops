@@ -16,6 +16,7 @@ release
 
 # Local only, because these name our organization
 TECHNICAL.md
+STATE.md
 spike/
 src/config.ts
 design/

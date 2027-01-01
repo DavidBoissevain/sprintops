@@ -55,7 +55,7 @@ GitHub builds every release, not your own machine, so anyone can check that the 
 
 `"galleryFlags": ["Preview"]` gives the listing a Preview label. Remove it when SprintWorks is no longer a preview.
 
-**If the Marketplace refuses a public version,** the publisher may need to be verified first; that isn't clear. Microsoft's manifest reference says only a verified publisher can make an extension public, but its publishing guide doesn't mention it. The **Details** tab only offers domain verification. The rules for that, written for VS Code extensions, ask for an extension that has been on the Marketplace for at least 6 months, and a domain at least 6 months old. Changing the publisher's display name afterwards removes the verification.
+**Verification isn't needed.** Microsoft's manifest reference says only a verified publisher can make an extension public, but the Marketplace accepted 0.1.17 from an unverified one. Verifying a domain, under **Details** on the publisher page, is optional.
 
 ## Install in an organization
 
