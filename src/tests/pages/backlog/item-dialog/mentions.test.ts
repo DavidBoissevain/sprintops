@@ -4,7 +4,7 @@ import { matchPeople, mentionPeople, mentionValue } from '../../../../pages/back
 
 const anna = { id: 'a', displayName: 'Jansen, Anna', uniqueName: 'anna@example.com' }
 const bram = { id: 'b', displayName: 'de Vries, Bram', uniqueName: 'bram@example.com' }
-const comment = (createdBy: WorkItemComment['createdBy']): WorkItemComment => ({ id: 1, renderedText: '', createdDate: '2027-01-01', createdBy })
+const comment = (createdBy: WorkItemComment['createdBy']): WorkItemComment => ({ id: 1, text: '', renderedText: '', createdDate: '2027-01-01', createdBy })
 
 describe('mentionPeople', () => {
   it('adds the people who commented, once each, by first name', () => {

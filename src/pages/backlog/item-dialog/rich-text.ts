@@ -12,6 +12,9 @@ const remoteUrl = /^https?:/i
 // The browser must not load a remote image itself: most need the PAT, and an
 // untrusted URL must not be fetched at all. RichText loads them from `data-src`.
 function holdBackImage(image: Element) {
+  const heldBack = image.getAttribute('data-src')
+  if (heldBack !== null && !(remoteUrl.test(heldBack) || keepImage?.(heldBack))) image.removeAttribute('data-src')
+
   const src = image.getAttribute('src')
   if (!src || embeddedImage.test(src)) return
 
@@ -35,6 +38,7 @@ function prepareLink(link: Element, isMention: boolean) {
 
 // Set only for the length of one synchronous `sanitizeRichText` call, which the hook reads.
 let keepMentions = false
+let keepImage: ((src: string) => boolean) | undefined
 
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
   const isMention = node.hasAttribute('data-vss-mention')
@@ -46,20 +50,23 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
 
 // Work item HTML is untrusted (decision D12). Inline styles go too, because the
 // CSP blocks them anyway and the text then takes on the app's own look.
-// `keepMentions` is for the editor, which writes them back.
-export function sanitizeRichText(html: string, options: { keepMentions?: boolean } = {}) {
+// `keepMentions` is for the editor, which writes them back. `keepImage` is for a paste, as
+// an image copied in the editor only has `data-src`: it says which of its own uploads to keep.
+export function sanitizeRichText(html: string, options: { keepMentions?: boolean; keepImage?: (src: string) => boolean } = {}) {
   keepMentions = options.keepMentions ?? false
+  keepImage = options.keepImage
   try {
     return DOMPurify.sanitize(html, {
       ALLOWED_TAGS: allowedTags,
-      ALLOWED_ATTR: allowedAttributes,
-      // Its value, "version:2.0,<id>", would otherwise be rejected as an unknown URL scheme.
-      ADD_URI_SAFE_ATTR: ['data-vss-mention'],
+      ALLOWED_ATTR: keepImage ? [...allowedAttributes, 'data-src'] : allowedAttributes,
+      // Their values, "version:2.0,<id>" and "upload:1", would otherwise be rejected as an unknown URL scheme.
+      ADD_URI_SAFE_ATTR: ['data-vss-mention', 'data-src'],
       ALLOW_DATA_ATTR: false,
       ALLOW_ARIA_ATTR: false,
     })
   } finally {
     keepMentions = false
+    keepImage = undefined
   }
 }
 

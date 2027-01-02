@@ -19,7 +19,7 @@ function open(html = '') {
   mentions.setPeople(people)
   editor = new Editor({
     element: document.body.appendChild(document.createElement('div')),
-    extensions: [...editorExtensions({ loadAttachment: vi.fn() }), mentions.extension],
+    extensions: [...editorExtensions({ loadImage: vi.fn() }), mentions.extension],
     content: editorInput(html),
   })
   editor.commands.setTextSelection(editor.state.doc.content.size - 1)

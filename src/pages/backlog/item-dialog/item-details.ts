@@ -7,6 +7,8 @@ export type ItemClient = Pick<
   | 'workItem'
   | 'comments'
   | 'addComment'
+  | 'updateComment'
+  | 'deleteComment'
   | 'iterations'
   | 'workItemTypeStates'
   | 'updateWorkItem'

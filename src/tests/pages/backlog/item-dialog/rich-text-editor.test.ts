@@ -6,7 +6,7 @@ import { editorExtensions, editorHtml, editorInput } from '../../../../pages/bac
 const editors: Editor[] = []
 
 function open(html: string, loadAttachment = vi.fn(() => new Promise<Blob>(() => {}))) {
-  const editor = new Editor({ extensions: editorExtensions({ loadAttachment }), content: editorInput(html) })
+  const editor = new Editor({ extensions: editorExtensions({ loadImage: loadAttachment }), content: editorInput(html) })
   editors.push(editor)
   return editor
 }

@@ -2,24 +2,37 @@ import { Image, type ImageOptions } from '@tiptap/extension-image'
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
 import { Placeholder, TrailingNode } from '@tiptap/extensions'
 import { DOMSerializer } from '@tiptap/pm/model'
+import { Plugin } from '@tiptap/pm/state'
 import { Extension, getMarkRange, Mark, mergeAttributes, type AnyExtension, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import { sanitizeRichText, showAttachmentImage } from './rich-text.ts'
+import { caretAfter, selectedImage } from './image-edits.ts'
+import type { ImageUploads } from './image-uploads.ts'
+import { imageView } from './image-view.ts'
+import { sanitizeRichText } from './rich-text.ts'
 
-type LoadAttachment = (url: string) => Promise<Blob>
+interface ImageLoading {
+  loadImage: (src: string) => Promise<Blob>
+  // The images added in this editor.
+  uploads?: ImageUploads
+}
 
 // The HTML the editor starts from, and what a paste goes through: the same
 // sanitizer as the reading view (D12), but mentions kept, so a save keeps them.
 export const editorInput = (html: string) => sanitizeRichText(html, { keepMentions: true })
 
+// A paste can also hold an image copied or cut in this editor.
+export const pastedInput = (html: string, uploads?: ImageUploads) =>
+  sanitizeRichText(html, { keepMentions: true, keepImage: (src) => uploads?.get(src) !== undefined })
+
 // Remote images stay held back, as in `RichText`: the document only ever has
 // `data-src`, so no serialization in the page can make the browser fetch one
 // (D40). The node view loads it with the PAT, and `editorHtml` writes `src`.
-const AttachmentImage = Image.extend<ImageOptions & { loadAttachment: LoadAttachment }>({
+const AttachmentImage = Image.extend<ImageOptions & ImageLoading>({
   addOptions() {
     return {
       ...(this.parent?.() as ImageOptions),
-      loadAttachment: () => Promise.reject(new Error('No attachment loader')),
+      loadImage: () => Promise.reject(new Error('No image loader')),
+      uploads: undefined,
     }
   },
 
@@ -31,6 +44,14 @@ const AttachmentImage = Image.extend<ImageOptions & { loadAttachment: LoadAttach
         parseHTML: (element) => element.getAttribute('data-src') ?? element.getAttribute('src'),
         renderHTML: ({ src }) => (src ? { 'data-src': src } : {}),
       },
+      width: {
+        default: null,
+        // A number, as the editor sets it, so the same width isn't a change. A percentage stays as it is.
+        parseHTML: (element) => {
+          const width = element.getAttribute('width')
+          return width && /^\d+$/.test(width) ? Number(width) : width
+        },
+      },
     }
   },
 
@@ -39,24 +60,23 @@ const AttachmentImage = Image.extend<ImageOptions & { loadAttachment: LoadAttach
   },
 
   addNodeView() {
-    return ({ node, HTMLAttributes }) => {
-      const image = document.createElement('img')
-      for (const name of ['alt', 'title', 'width', 'height']) {
-        if (HTMLAttributes[name] != null) image.setAttribute(name, String(HTMLAttributes[name]))
-      }
+    return imageView(this.options)
+  },
 
-      const src = node.attrs.src as string | null
-      let cleanup = () => {}
-      if (src?.startsWith('data:')) image.src = src
-      else if (src) cleanup = showAttachmentImage(image, src, this.options.loadAttachment)
-
-      return {
-        dom: image,
-        // Any change to the image draws it again, which is rare.
-        update: () => false,
-        destroy: cleanup,
-      }
-    }
+  addProseMirrorPlugins() {
+    return [
+      ...(this.parent?.() ?? []),
+      new Plugin({
+        props: {
+          // Typing with an image selected goes on after it, and doesn't replace it.
+          handleTextInput: (view, _from, _to, text) => {
+            if (!selectedImage(view.state)) return false
+            view.dispatch(caretAfter(view.state.tr, view.state.selection.to).insertText(text).scrollIntoView())
+            return true
+          },
+        },
+      }),
+    ]
   },
 })
 
@@ -157,14 +177,15 @@ const SaveShortcut = Extension.create({
   addKeyboardShortcuts: () => ({ 'Mod-Enter': () => true }),
 })
 
-export function editorExtensions({ loadAttachment, placeholder = '' }: { loadAttachment: LoadAttachment; placeholder?: string }): AnyExtension[] {
+export function editorExtensions({ loadImage, uploads, placeholder = '' }: ImageLoading & { placeholder?: string }): AnyExtension[] {
   return [
     LineStarterKit.configure({
       link: { openOnClick: false, autolink: true, defaultProtocol: 'https' },
       trailingNode: false,
+      dropcursor: { color: false, width: 2, class: 'drop-line' },
     }),
     TrailingLine,
-    AttachmentImage.configure({ loadAttachment }),
+    AttachmentImage.configure({ loadImage, uploads }),
     VssMention,
     PlainTable,
     TableRow,
@@ -186,8 +207,9 @@ export function hasContent({ state }: Pick<Editor, 'state'>) {
 
 // The text as Azure DevOps should store it, or undefined when it's empty, which
 // clears a description. Built in an inert document, where no image loads, and
-// without the empty paragraph Tiptap keeps after a table or image at the end.
-export function editorHtml(editor: Pick<Editor, 'state' | 'schema' | 'isEmpty'>): string | undefined {
+// without the empty paragraph Tiptap keeps after a table or image at the end. An image
+// that `uploads` has no address for is left out, as nobody else could load it.
+export function editorHtml(editor: Pick<Editor, 'state' | 'schema' | 'isEmpty'>, uploads?: ImageUploads): string | undefined {
   if (editor.isEmpty) return undefined
 
   const inert = document.implementation.createHTMLDocument('')
@@ -195,7 +217,10 @@ export function editorHtml(editor: Pick<Editor, 'state' | 'schema' | 'isEmpty'>)
   container.append(DOMSerializer.fromSchema(editor.schema).serializeFragment(editor.state.doc.content, { document: inert }))
 
   for (const image of container.querySelectorAll('img[data-src]')) {
-    image.setAttribute('src', image.getAttribute('data-src') ?? '')
+    const src = image.getAttribute('data-src') ?? ''
+    const url = uploads ? uploads.urlOf(src) : src
+    if (url) image.setAttribute('src', url)
+    else image.remove()
     image.removeAttribute('data-src')
   }
   while (container.lastElementChild?.matches('p:empty')) container.lastElementChild.remove()

@@ -1,6 +1,6 @@
 import { apiVersion, commentsApiVersion, type Api } from './http.ts'
 
-export const workItemEndpoints = ({ urls: { organization, project, team }, request, get, post, write, patch }: Api) => ({
+export const workItemEndpoints = ({ urls: { organization, project, team }, send, request, get, post, write, patch }: Api) => ({
   // The fields a work item type has in this project's process.
   typeFields: (type: string) =>
     get<{ value: WorkItemTypeField[] }>(`${project}/_apis/wit/workitemtypes/${encodeURIComponent(type)}/fields`),
@@ -26,6 +26,17 @@ export const workItemEndpoints = ({ urls: { organization, project, team }, reque
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: html }),
     }),
+  // A Markdown comment becomes an HTML one.
+  updateComment: (id: number, commentId: number, html: string) =>
+    request<WorkItemComment>(`${project}/_apis/wit/workItems/${id}/comments/${commentId}?format=html&${commentsApiVersion}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: html }),
+    }),
+  // For good: a deleted comment can't be restored. The answer has no body.
+  deleteComment: async (id: number, commentId: number) => {
+    await send(`${project}/_apis/wit/workItems/${id}/comments/${commentId}?${commentsApiVersion}`, { method: 'DELETE' })
+  },
   createWorkItem: (type: string, operations: PatchOperation[]) =>
     write<WorkItem>('POST', `${project}/_apis/wit/workitems/$${encodeURIComponent(type)}`, operations, 'application/json-patch+json'),
   updateWorkItem: (id: number, operations: PatchOperation[]) =>
@@ -86,6 +97,9 @@ export interface WorkItemDeleteResult {
 
 export interface WorkItemComment {
   id: number
+  // What was written, in `format`. Show it with `commentHtml`.
+  text: string
+  format?: 'html' | 'markdown'
   renderedText: string
   createdBy: { id: string; displayName: string; uniqueName: string; imageUrl?: string }
   createdDate: string

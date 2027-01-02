@@ -68,6 +68,8 @@ export function ItemDialog({ item, client, effortField, effortLabel = 'Effort', 
   // Closing the dialog with an unsaved description or comment, or during an upload, asks first.
   const [descriptionDirty, setDescriptionDirty] = useState(false)
   const [commentDirty, setCommentDirty] = useState(false)
+  // A posted comment being edited.
+  const [commentEditDirty, setCommentEditDirty] = useState(false)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
 
   const { title, type, state, assignedTo } = details.data ?? item
@@ -139,7 +141,7 @@ export function ItemDialog({ item, client, effortField, effortLabel = 'Effort', 
       open
       onOpenChange={(open) => {
         if (open) return
-        if (descriptionDirty || commentDirty || files.uploading > 0) setConfirmDiscard(true)
+        if (descriptionDirty || commentDirty || commentEditDirty || files.uploading > 0) setConfirmDiscard(true)
         else onClose()
       }}
     >
@@ -174,6 +176,8 @@ export function ItemDialog({ item, client, effortField, effortLabel = 'Effort', 
                   editable={editable}
                   people={mentionable}
                   loadAttachment={client.attachment}
+                  uploadAttachment={client.uploadAttachment}
+                  onFiles={files.add}
                   onSave={(html, callbacks) => edit.mutate({ field: descriptionField, value: html }, callbacks)}
                   onDirtyChange={setDescriptionDirty}
                 />
@@ -183,8 +187,8 @@ export function ItemDialog({ item, client, effortField, effortLabel = 'Effort', 
                 <TextSkeleton />
               )}
 
-              <Discussion comments={comments} loadAttachment={client.attachment}>
-                {editable && <CommentField id={item.id} client={client} people={mentionable} onDirtyChange={setCommentDirty} />}
+              <Discussion id={item.id} comments={comments} client={client} editable={editable} people={mentionable} onFiles={files.add} onDirtyChange={setCommentEditDirty}>
+                {editable && <CommentField id={item.id} client={client} people={mentionable} onFiles={files.add} onDirtyChange={setCommentDirty} />}
               </Discussion>
             </div>
           </div>
@@ -257,8 +261,9 @@ export function ItemDialog({ item, client, effortField, effortLabel = 'Effort', 
               <AlertDialogDescription>
                 {descriptionDirty && "Your changes to the description haven't been saved. "}
                 {commentDirty && "Your comment hasn't been posted. "}
+                {commentEditDirty && "Your changes to a comment haven't been saved. "}
                 {files.uploading > 0 && `${files.uploading === 1 ? 'A file is' : `${files.uploading} files are`} still uploading.`}
-                {!descriptionDirty && !commentDirty && files.uploading === 0 && 'The upload has finished, so nothing will be lost.'}
+                {!descriptionDirty && !commentDirty && !commentEditDirty && files.uploading === 0 && 'The upload has finished, so nothing will be lost.'}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

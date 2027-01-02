@@ -5,11 +5,13 @@ import { preventUnhandled } from '@atlaskit/pragmatic-drag-and-drop/prevent-unha
 import { Upload } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
+import { holdsImage, isInnermost } from './use-image-drop.ts'
 
 // Takes files dropped anywhere on the element it's placed in, and covers it while they're held over it.
+// An image held over a text goes there instead (`useImageDrop`).
 export function FileDrop({ onFiles }: { onFiles: (files: File[]) => void }) {
   const cover = useRef<HTMLDivElement>(null)
-  const [over, setOver] = useState(false)
+  const [over, setOver] = useState<'image' | 'file'>()
   const drop = useEffectEvent(onFiles)
 
   useEffect(() => {
@@ -20,11 +22,11 @@ export function FileDrop({ onFiles }: { onFiles: (files: File[]) => void }) {
         element,
         canDrop: containsFiles,
         getDropEffect: () => 'copy',
-        onDragEnter: () => setOver(true),
-        onDragLeave: () => setOver(false),
-        onDrop: ({ source }) => {
-          setOver(false)
-          const files = getFiles({ source })
+        onDropTargetChange: (args) => setOver(isInnermost(args) ? (holdsImage(args.source.items) ? 'image' : 'file') : undefined),
+        onDragLeave: () => setOver(undefined),
+        onDrop: (args) => {
+          setOver(undefined)
+          const files = isInnermost(args) ? getFiles({ source: args.source }) : []
           if (files.length > 0) drop(files)
         },
       }),
@@ -46,7 +48,7 @@ export function FileDrop({ onFiles }: { onFiles: (files: File[]) => void }) {
     >
       <span className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 font-medium text-primary-foreground">
         <Upload className="size-4" />
-        Drop to attach
+        {over === 'image' ? 'Drop to attach, or on a text to put it there' : 'Drop to attach'}
       </span>
     </div>
   )

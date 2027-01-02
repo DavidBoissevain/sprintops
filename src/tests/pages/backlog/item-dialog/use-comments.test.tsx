@@ -5,13 +5,13 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AzureDevOpsError, type WorkItem, type WorkItemComment } from '../../../../lib/azure-devops.ts'
 import { toasts } from '../../../../lib/toasts.ts'
-import { useAddComment } from '../../../../pages/backlog/item-dialog/use-add-comment.ts'
+import { useAddComment } from '../../../../pages/backlog/item-dialog/use-comments.ts'
 import { useEditItem } from '../../../../pages/backlog/item-dialog/use-edit-item.ts'
 
 vi.mock('../../../../config.ts', () => ({ connection: { organization: 'contoso', project: 'Fabrikam', team: 'Web' } }))
 
 const author = { id: 'a', displayName: 'Jansen, Anna', uniqueName: 'anna@example.com' }
-const comment = (id: number): WorkItemComment => ({ id, renderedText: `<p>${id}</p>`, createdDate: '2027-01-01', createdBy: author })
+const comment = (id: number): WorkItemComment => ({ id, text: `<p>${id}</p>`, renderedText: `<p>${id}</p>`, createdDate: '2027-01-01', createdBy: author })
 const item = (rev: number): WorkItem => ({ id: 1, rev, fields: { 'System.Title': 'Title' } })
 
 const client = {

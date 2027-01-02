@@ -23,6 +23,8 @@ const client: ItemClient = {
   workItem: async () => ({ id: 1, rev: 1, fields: { 'System.Title': 'Title', 'System.WorkItemType': 'Bug', 'System.State': 'New', 'System.IterationPath': 'Fabrikam' }, relations }),
   comments: async () => ({ comments: [] }),
   addComment: vi.fn(),
+  updateComment: vi.fn(),
+  deleteComment: vi.fn(),
   iterations: async () => ({ value: [] }) as unknown as Awaited<ReturnType<ItemClient['iterations']>>,
   workItemTypeStates: async () => ({ value: [] }),
   updateWorkItem: vi.fn(),

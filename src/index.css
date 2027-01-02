@@ -272,8 +272,75 @@
   .rich-text.ProseMirror [contenteditable='false'] {
     white-space: normal;
   }
-  .rich-text.ProseMirror img.ProseMirror-selectednode {
+  .rich-text img[role='button'] {
+    cursor: zoom-in;
+  }
+  /* An image in the editor (`image-view.ts`), as wide as the image so its corners are at its edges. */
+  .rich-text .image-node {
+    position: relative;
+    width: fit-content;
+    max-width: 100%;
+    cursor: default;
+  }
+  .rich-text .image-node.ProseMirror-selectednode img {
     outline: 2px solid var(--ring);
+  }
+  .rich-text .image-node[data-pending] img {
+    min-width: 12rem;
+    min-height: 3rem;
+    opacity: 0.45;
+  }
+  .rich-text .image-status {
+    position: absolute;
+    bottom: 0.5rem;
+    left: 0.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.125rem 0.5rem;
+    border: 1px solid var(--input);
+    border-radius: var(--radius-md);
+    background: var(--popover);
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+  .rich-text .image-status:empty {
+    display: none;
+  }
+  .rich-text .image-status button {
+    padding-inline: 0.375rem;
+    border-radius: var(--radius-sm);
+    font-weight: 500;
+  }
+  .rich-text .image-status button:is(:hover, :focus-visible) {
+    background: var(--muted);
+  }
+  .rich-text .image-grip {
+    position: absolute;
+    bottom: -0.375rem;
+    display: none;
+    width: 0.75rem;
+    height: 0.75rem;
+    border: 2px solid var(--ring);
+    border-radius: 999px;
+    background: var(--popover);
+    touch-action: none;
+  }
+  .rich-text .image-node.ProseMirror-selectednode .image-grip {
+    display: block;
+  }
+  .rich-text .image-grip[data-side='left'] {
+    left: -0.375rem;
+    cursor: nesw-resize;
+  }
+  .rich-text .image-grip[data-side='right'] {
+    right: -0.375rem;
+    cursor: nwse-resize;
+  }
+  /* Where a dragged image would land. */
+  .drop-line {
+    border-radius: 999px;
+    background: var(--ring);
   }
   .rich-text.ProseMirror .selectedCell {
     background: color-mix(in oklab, var(--primary) 12%, transparent);

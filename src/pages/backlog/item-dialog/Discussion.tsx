@@ -1,41 +1,67 @@
 import type { UseQueryResult } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
-import { PersonAvatar } from '@/components/person/Person'
+import { useRef, type ReactNode } from 'react'
+import { useMe } from '@/components/person/use-me'
 import type { WorkItemComment } from '../../../lib/azure-devops.ts'
-import { firstNameFirst, formatDate } from '../../../lib/presentation.ts'
 import { reasonOf } from '../backlog-api.ts'
+import { CommentItem } from './CommentItem.tsx'
 import { Empty, Failure, TextSkeleton } from './DialogParts.tsx'
-import { RichText } from './RichText.tsx'
+import type { ItemClient } from './item-details.ts'
+import type { MentionPerson } from './mentions.ts'
 
 // Newest first, as in Azure DevOps, with the field for a new comment above them.
 export function Discussion({
+  id,
   comments,
-  loadAttachment,
+  client,
+  editable,
+  people,
+  onFiles,
+  onDirtyChange,
   children,
 }: {
+  // The item's id.
+  id: number
   comments: UseQueryResult<WorkItemComment[]>
-  loadAttachment: (url: string) => Promise<Blob>
+  client: ItemClient
+  editable: boolean
+  people: MentionPerson[]
+  onFiles: (files: File[]) => void
+  // Whether a posted comment has unsaved changes.
+  onDirtyChange: (dirty: boolean) => void
   // The comment field.
   children?: ReactNode
 }) {
+  const { me } = useMe(client)
+  const section = useRef<HTMLElement>(null)
+  // Several comments can be open at once.
+  const dirty = useRef(new Set<number>())
+
+  function setDirty(commentId: number, isDirty: boolean) {
+    if (isDirty) dirty.current.add(commentId)
+    else dirty.current.delete(commentId)
+    onDirtyChange(dirty.current.size > 0)
+  }
+
   return (
-    <>
+    <section ref={section} tabIndex={-1} aria-label="Discussion" className="outline-none">
       <h3 className="mt-3 mb-3 font-semibold">Discussion</h3>
       {children}
       {comments.data ? (
         comments.data.length > 0 ? (
           <ol className="flex flex-col gap-3.5">
             {comments.data.map((comment) => (
-              <li key={comment.id} className="flex gap-2.5">
-                <PersonAvatar name={comment.createdBy.displayName} imageUrl={comment.createdBy.imageUrl} className="data-[size=sm]:size-5.5" />
-                <div className="min-w-0 flex-1">
-                  <p>
-                    <span className="font-medium">{firstNameFirst(comment.createdBy.displayName)}</span>{' '}
-                    <span className="text-muted-foreground">{formatDate(comment.createdDate)}</span>
-                  </p>
-                  <RichText html={comment.renderedText} loadAttachment={loadAttachment} />
-                </div>
-              </li>
+              <CommentItem
+                key={comment.id}
+                comment={comment}
+                id={id}
+                client={client}
+                isMine={editable && me !== undefined && comment.createdBy.id === me.id}
+                people={people}
+                onFiles={onFiles}
+                onDirtyChange={(isDirty) => setDirty(comment.id, isDirty)}
+                // The button goes with its comment, and the focus must stay in the dialog.
+                onDeleted={() => section.current?.focus({ preventScroll: true })}
+              />
             ))}
           </ol>
         ) : (
@@ -46,6 +72,6 @@ export function Discussion({
       ) : (
         <TextSkeleton />
       )}
-    </>
+    </section>
   )
 }

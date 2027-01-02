@@ -43,7 +43,7 @@ export function useAttachments(client: AttachmentClient, id: number, attachments
     setUploads((current) => current.map((upload) => (upload.id === uploadId ? { ...upload, ...changes } : upload)))
   const drop = (uploadId: number) => setUploads((current) => current.filter((upload) => upload.id !== uploadId))
 
-  // Shared with `useEditItem` and `useAddComment`.
+  // Shared with `useEditItem` and the comments.
   const queue = {
     mutationKey: ['edit-item', id],
     scope: { id: `edit-item-${id}` },

@@ -173,6 +173,41 @@ describe('addComment', () => {
   })
 })
 
+describe('updateComment and deleteComment', () => {
+  const tokens = { getAuthorization: async () => 'Basic secret', clear: () => undefined }
+  const client = createClient(tokens, { organization, project: 'Project', team: 'Team' })
+  const comment = 'https://dev.azure.com/contoso/Project/_apis/wit/workItems/1/comments/5'
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('sends the new text as HTML', async () => {
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ id: 5 }))
+    vi.stubGlobal('fetch', fetch)
+    await client.updateComment(1, 5, '<p>Hi</p>')
+
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(`${comment}?format=html&api-version=7.1-preview.4`, expect.objectContaining({ method: 'PATCH', body: '{"text":"<p>Hi</p>"}' }))
+  })
+
+  it('deletes, and takes an answer without a body', async () => {
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetch)
+
+    await expect(client.deleteComment(1, 5)).resolves.toBeUndefined()
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(`${comment}?api-version=7.1-preview.4`, expect.objectContaining({ method: 'DELETE' }))
+  })
+
+  it('never sends either twice', async () => {
+    const fetch = vi.fn(async () => Promise.reject(new TypeError('Failed to fetch')))
+    vi.stubGlobal('fetch', fetch)
+
+    await expect(client.updateComment(1, 5, '<p>Hi</p>')).rejects.toThrow(TypeError)
+    await expect(client.deleteComment(1, 5)).rejects.toThrow(TypeError)
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+})
+
 describe('attachment', () => {
   const tokens = { getAuthorization: async () => 'Basic secret', clear: () => undefined }
   const client = createClient(tokens, { organization, project: 'Project', team: 'Team' })
