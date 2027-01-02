@@ -30,7 +30,7 @@ Epics, Features and backlog items in one tree.
 - **Ctrl+Z** undoes edits, moves, sprint moves, deletes and changes to bars on the delivery plan.
 
 ### Item dialog
-Edit a work item without leaving the page: title and fields inline, a rich-text description with images, and comments with @mentions.
+Edit a work item without leaving the page: title and fields inline, a rich-text description with images, comments with @mentions, and attachments. Drop files on the dialog to attach them, open images in place, download the rest, and undo a removal.
 
 ### Taskboard
 A sprint in four tabs:

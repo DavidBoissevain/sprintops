@@ -1,7 +1,6 @@
-import { apiVersion, AzureDevOpsError, commentsApiVersion, retryOnReset, type Api } from './http.ts'
-import { isAttachmentUrl } from './urls.ts'
+import { apiVersion, commentsApiVersion, type Api } from './http.ts'
 
-export const workItemEndpoints = ({ connection, urls: { organization, project, team }, send, request, get, post, write, patch }: Api) => ({
+export const workItemEndpoints = ({ urls: { organization, project, team }, request, get, post, write, patch }: Api) => ({
   // The fields a work item type has in this project's process.
   typeFields: (type: string) =>
     get<{ value: WorkItemTypeField[] }>(`${project}/_apis/wit/workitemtypes/${encodeURIComponent(type)}/fields`),
@@ -27,13 +26,6 @@ export const workItemEndpoints = ({ connection, urls: { organization, project, t
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: html }),
     }),
-  attachment: async (url: string) => {
-    if (!isAttachmentUrl(url, connection.organization)) {
-      throw new AzureDevOpsError(403, 'Not an Azure DevOps attachment')
-    }
-    const response = await retryOnReset(() => send(url))
-    return response.blob()
-  },
   createWorkItem: (type: string, operations: PatchOperation[]) =>
     write<WorkItem>('POST', `${project}/_apis/wit/workitems/$${encodeURIComponent(type)}`, operations, 'application/json-patch+json'),
   updateWorkItem: (id: number, operations: PatchOperation[]) =>
@@ -75,7 +67,14 @@ export interface WorkItem {
   id: number
   rev: number
   fields: Record<string, unknown>
-  relations?: { rel: string; url: string }[]
+  relations?: WorkItemRelation[]
+}
+
+export interface WorkItemRelation {
+  rel: string
+  url: string
+  // A file has all of these.
+  attributes?: { name?: string; resourceSize?: number; authorizedDate?: string }
 }
 
 // `code` is the HTTP status for this one item, and `message` says why it failed.

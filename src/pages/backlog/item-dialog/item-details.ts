@@ -1,5 +1,6 @@
 import type { AzureDevOpsClient, Iteration, WorkItem } from '../../../lib/azure-devops.ts'
 import { formatSprintDates } from '../../../lib/presentation.ts'
+import { toAttachments } from './attachments.ts'
 
 export type ItemClient = Pick<
   AzureDevOpsClient,
@@ -10,6 +11,7 @@ export type ItemClient = Pick<
   | 'workItemTypeStates'
   | 'updateWorkItem'
   | 'attachment'
+  | 'uploadAttachment'
   | 'connectionData'
   | 'picture'
   | 'teamKey'
@@ -25,7 +27,7 @@ export interface Person {
   imageUrl?: string
 }
 
-export function toItemDetails({ fields }: WorkItem, effortField: string) {
+export function toItemDetails({ fields, relations }: WorkItem, effortField: string) {
   const assignee = fields['System.AssignedTo'] as Person | undefined
   return {
     title: fields['System.Title'] as string,
@@ -36,6 +38,7 @@ export function toItemDetails({ fields }: WorkItem, effortField: string) {
     description: fields['System.Description'] as string | undefined,
     effort: fields[effortField] as number | undefined,
     iterationPath: fields['System.IterationPath'] as string,
+    attachments: toAttachments(relations),
   }
 }
 

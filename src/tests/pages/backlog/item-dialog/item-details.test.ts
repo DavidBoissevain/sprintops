@@ -23,6 +23,7 @@ describe('toItemDetails', () => {
     )
 
     expect(details).toEqual({
+      attachments: [],
       title: 'Title',
       type: 'Feature',
       state: 'New',

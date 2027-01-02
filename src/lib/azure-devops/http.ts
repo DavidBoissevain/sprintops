@@ -20,13 +20,21 @@ export class AzureDevOpsError extends Error {
   }
 }
 
-async function errorDetail(response: Response) {
+function errorDetail(text: string) {
   try {
-    const body = (await response.json()) as { message?: unknown }
+    const body = JSON.parse(text) as { message?: unknown }
     return typeof body.message === 'string' ? body.message : undefined
   } catch {
     return undefined
   }
+}
+
+const httpError = (status: number, text: string) => new AzureDevOpsError(status, `Azure DevOps returned HTTP ${status}`, errorDetail(text))
+
+export interface UploadOptions {
+  // How much has been sent, from 0 to 1.
+  onProgress?: (part: number) => void
+  signal?: AbortSignal
 }
 
 // A reset connection reaches us as a TypeError from fetch. Nothing has been
@@ -52,28 +60,55 @@ export function createApi(tokens: TokenProvider, connection: Connection) {
   const teamUrl = (name: string) => `${project}/${encodeURIComponent(name)}`
   const team = teamUrl(connection.team)
 
-  async function send(url: string, init: RequestInit = {}) {
+  // The only place a request gets the token.
+  async function authorize(url: string): Promise<Record<string, string>> {
     if (!isOrganizationUrl(url, connection.organization)) {
       throw new AzureDevOpsError(403, 'Not an Azure DevOps address in this organization')
     }
     const authorization = await tokens.getAuthorization()
     if (!authorization) throw new AzureDevOpsError(401, 'No personal access token')
-
-    const response = await fetch(url, {
-      ...init,
-      credentials: 'omit',
-      headers: {
-        Authorization: authorization,
-        // Without this, a bad token redirects to sign-in and looks like a network failure.
-        'X-TFS-FedAuthRedirect': 'Suppress',
-        ...init.headers,
-      },
-    })
-
-    if (!response.ok) {
-      throw new AzureDevOpsError(response.status, `Azure DevOps returned HTTP ${response.status}`, await errorDetail(response))
+    return {
+      Authorization: authorization,
+      // Without this, a bad token redirects to sign-in and looks like a network failure.
+      'X-TFS-FedAuthRedirect': 'Suppress',
     }
+  }
+
+  async function send(url: string, init: RequestInit = {}) {
+    const headers = await authorize(url)
+    const response = await fetch(url, { ...init, credentials: 'omit', headers: { ...headers, ...init.headers } })
+    if (!response.ok) throw httpError(response.status, await response.text().catch(() => ''))
     return response
+  }
+
+  // Posts a file with XMLHttpRequest, because fetch can't tell how much has been sent.
+  // Fails as `send` does: a broken connection is a TypeError, and a cancelled upload an AbortError.
+  async function upload<T>(url: string, file: Blob, { onProgress, signal }: UploadOptions = {}): Promise<T> {
+    const headers = await authorize(url)
+    signal?.throwIfAborted()
+
+    return new Promise<T>((resolve, reject) => {
+      const request = new XMLHttpRequest()
+      const abort = () => request.abort()
+      request.open('POST', url)
+      for (const [name, value] of Object.entries({ ...headers, 'Content-Type': 'application/octet-stream' })) request.setRequestHeader(name, value)
+      request.upload.onprogress = ({ lengthComputable, loaded, total }) => {
+        if (lengthComputable && total > 0) onProgress?.(loaded / total)
+      }
+      request.onload = () => {
+        if (request.status < 200 || request.status > 299) return reject(httpError(request.status, request.responseText))
+        try {
+          resolve(JSON.parse(request.responseText) as T)
+        } catch (error) {
+          reject(error)
+        }
+      }
+      request.onerror = () => reject(new TypeError('The connection broke off'))
+      request.onabort = () => reject(new DOMException('The upload was cancelled', 'AbortError'))
+      request.onloadend = () => signal?.removeEventListener('abort', abort)
+      signal?.addEventListener('abort', abort)
+      request.send(file)
+    })
   }
 
   async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -103,6 +138,7 @@ export function createApi(tokens: TokenProvider, connection: Connection) {
     connection,
     urls: { organization, identities, analytics, project, team, teamUrl },
     send,
+    upload,
     request,
     get,
     post,

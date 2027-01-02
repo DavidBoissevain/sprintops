@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AzureDevOpsError, createClient, avatarDescriptor, isAttachmentUrl, isOrganizationUrl } from '../../lib/azure-devops.ts'
 
 const organization = 'contoso'
@@ -206,6 +206,102 @@ describe('attachment', () => {
     await expect(client.attachment('https://evil.test/image.png')).rejects.toBeInstanceOf(AzureDevOpsError)
 
     expect(fetch).not.toHaveBeenCalled()
+  })
+})
+
+describe('uploadAttachment', () => {
+  const tokens = { getAuthorization: async () => 'Basic secret', clear: () => undefined }
+  const client = createClient(tokens, { organization, project: 'Project', team: 'Team' })
+  const file = new File(['content'], 'Één & twee #3.txt', { type: 'text/html' })
+
+  // Stands in for the browser's: a test answers the request itself.
+  class FakeRequest {
+    static sent: FakeRequest[] = []
+    method = ''
+    url = ''
+    body: unknown
+    headers: Record<string, string> = {}
+    status = 0
+    responseText = ''
+    upload: { onprogress?: (event: { lengthComputable: boolean; loaded: number; total: number }) => void } = {}
+    onload?: () => void
+    onerror?: () => void
+    onabort?: () => void
+    onloadend?: () => void
+    open(method: string, url: string) {
+      Object.assign(this, { method, url })
+    }
+    setRequestHeader(name: string, value: string) {
+      this.headers[name] = value
+    }
+    send(body: unknown) {
+      this.body = body
+      FakeRequest.sent.push(this)
+    }
+    abort() {
+      this.onabort?.()
+      this.onloadend?.()
+    }
+    answer(status: number, body: unknown) {
+      Object.assign(this, { status, responseText: JSON.stringify(body) })
+      this.onload?.()
+      this.onloadend?.()
+    }
+  }
+  const sent = () => vi.waitFor(() => FakeRequest.sent[0] ?? expect.fail('nothing was sent'))
+
+  beforeEach(() => {
+    FakeRequest.sent = []
+    vi.stubGlobal('XMLHttpRequest', FakeRequest)
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('posts the file with the token and its encoded name, and tells how far it is', async () => {
+    const onProgress = vi.fn()
+    const uploaded = client.uploadAttachment(file, { onProgress })
+    const request = await sent()
+    request.upload.onprogress?.({ lengthComputable: true, loaded: 1, total: 4 })
+    request.answer(201, { id: 'a', url: attachment })
+
+    await expect(uploaded).resolves.toEqual({ id: 'a', url: attachment })
+    expect(request.method).toBe('POST')
+    expect(request.url).toBe('https://dev.azure.com/contoso/Project/_apis/wit/attachments?fileName=%C3%89%C3%A9n%20%26%20twee%20%233.txt&api-version=7.1')
+    expect(request.headers).toMatchObject({ Authorization: 'Basic secret', 'Content-Type': 'application/octet-stream' })
+    expect(request.body).toBe(file)
+    expect(onProgress).toHaveBeenCalledExactlyOnceWith(0.25)
+  })
+
+  it("gives the server's reason when it refuses the file", async () => {
+    const uploaded = client.uploadAttachment(file)
+    ;(await sent()).answer(400, { message: 'Too large' })
+
+    await expect(uploaded).rejects.toMatchObject({ status: 400, detail: 'Too large' })
+  })
+
+  it('fails with a TypeError when the connection breaks off, and sends nothing again', async () => {
+    const uploaded = client.uploadAttachment(file)
+    ;(await sent()).onerror?.()
+
+    await expect(uploaded).rejects.toBeInstanceOf(TypeError)
+    expect(FakeRequest.sent).toHaveLength(1)
+  })
+
+  it('can be cancelled', async () => {
+    const controller = new AbortController()
+    const uploaded = client.uploadAttachment(file, { signal: controller.signal })
+    await sent()
+    controller.abort()
+
+    await expect(uploaded).rejects.toMatchObject({ name: 'AbortError' })
+  })
+
+  it('never sends the token out of the organization', async () => {
+    const outside = createClient(tokens, { organization, project: '..', team: 'Team' })
+
+    await expect(outside.uploadAttachment(file)).rejects.toBeInstanceOf(AzureDevOpsError)
+    expect(FakeRequest.sent).toHaveLength(0)
   })
 })
 

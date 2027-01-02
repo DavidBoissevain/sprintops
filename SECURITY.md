@@ -22,7 +22,7 @@ The token is kept in memory only, is fetched again from the SDK for each request
 
 | Scope | What SprintWorks uses it for |
 |---|---|
-| `vso.work_write` | Read and change work items, sprints, team settings, capacity and delivery plans. This is the main purpose of the app. |
+| `vso.work_write` | Read and change work items and their attachments, sprints, team settings, capacity and delivery plans. This is the main purpose of the app. |
 | `vso.project` | List the projects and teams you can open. |
 | `vso.analytics` | The sprint burndown, read from Analytics. |
 | `vso.graph` | People's names and photos. |
@@ -48,6 +48,8 @@ On top of the CSP, every request is checked before the token is added. It must g
 ## Work item content
 
 Descriptions and comments can contain HTML that anyone with write access wrote, so SprintWorks treats them as untrusted. It cleans them with [DOMPurify](https://github.com/cure53/DOMPurify) using a short list of allowed tags and attributes, and removes scripts, event handlers, inline styles and links with unsafe schemes such as `javascript:`. Links open in a new tab without access to the page. If something gets past the sanitizer, the CSP still blocks scripts.
+
+Attachments are untrusted too. SprintWorks shows only bitmap images, such as PNG and JPEG, and never opens another file, such as HTML, SVG or PDF: it only saves it to your computer. Removing an attachment takes it off the work item, but Azure DevOps keeps the file.
 
 ## Data in the browser
 

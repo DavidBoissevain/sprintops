@@ -30,6 +30,7 @@ const client: ItemClient = {
   workItemTypeStates: async () => ({ value: [] }),
   updateWorkItem: vi.fn(),
   attachment: vi.fn(),
+  uploadAttachment: vi.fn(),
   connectionData: async () => ({ authenticatedUser: { id: 'a', providerDisplayName: 'Jansen, Anna' } }),
   picture: async () => undefined,
 }

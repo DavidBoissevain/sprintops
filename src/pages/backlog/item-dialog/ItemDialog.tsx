@@ -28,17 +28,20 @@ import {
   titleField,
   type ItemEdit,
 } from '../edit/item-edits.ts'
+import { Attachments } from './Attachments.tsx'
 import { CommentField } from './CommentField.tsx'
 import { CopyId } from './CopyId.tsx'
 import { DescriptionField } from './DescriptionField.tsx'
 import { dialogFrame, Empty, Failure, Property, TextSkeleton } from './DialogParts.tsx'
 import { Discussion } from './Discussion.tsx'
 import { EffortField } from './EffortField.tsx'
+import { FileDrop } from './FileDrop.tsx'
 import { iterationLabel, type ItemClient, type Person } from './item-details.ts'
 import { mentionPeople } from './mentions.ts'
 import { Picker, type PickerOption } from './Picker.tsx'
 import { TitleField } from './TitleField.tsx'
 import { reasonOf } from '../backlog-api.ts'
+import { useAttachments } from './use-attachments.ts'
 import { useEditItem } from './use-edit-item.ts'
 import { useItemDetails } from './use-item-details.ts'
 
@@ -61,7 +64,8 @@ export function ItemDialog({ item, client, effortField, effortLabel = 'Effort', 
   const { details, comments, iterations, states } = useItemDetails(client, item.id, item.type, effortField)
   const edit = useEditItem(client, item.id)
   const save = (field: string, value: ItemEdit['value']) => edit.mutate({ field, value })
-  // Closing the dialog with an unsaved description or comment asks first.
+  const files = useAttachments(client, item.id, details.data?.attachments)
+  // Closing the dialog with an unsaved description or comment, or during an upload, asks first.
   const [descriptionDirty, setDescriptionDirty] = useState(false)
   const [commentDirty, setCommentDirty] = useState(false)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
@@ -135,7 +139,7 @@ export function ItemDialog({ item, client, effortField, effortLabel = 'Effort', 
       open
       onOpenChange={(open) => {
         if (open) return
-        if (descriptionDirty || commentDirty) setConfirmDiscard(true)
+        if (descriptionDirty || commentDirty || files.uploading > 0) setConfirmDiscard(true)
         else onClose()
       }}
     >
@@ -185,58 +189,65 @@ export function ItemDialog({ item, client, effortField, effortLabel = 'Effort', 
             </div>
           </div>
 
-          <dl className="order-2 flex shrink-0 flex-col gap-2 border-y bg-sidebar/40 px-4 py-4 md:w-80 md:border-y-0 md:border-l md:pt-12 md:pb-5">
-            <Property label="State">
-              <Picker
-                label="state"
-                editable={editable}
-                searchable={false}
-                options={stateOptions}
-                empty={states.isError ? 'Could not load the states' : states.isPending ? 'Loading…' : 'Nothing found'}
-              >
-                <StatusIcon state={state} />
-                <span className="min-w-0 truncate">{state}</span>
-              </Picker>
-            </Property>
-            <Property label="Assignee">
-              <Picker label="person" editable={editable} options={assigneeOptions} empty="Nobody found">
-                {assignedTo ? (
-                  <PersonName name={assignedTo} imageUrl={currentAssignee?.imageUrl} className="gap-2" />
-                ) : (
-                  <Empty>Unassigned</Empty>
-                )}
-              </Picker>
-            </Property>
-            <Property label={effortLabel}>
-              {details.data ? (
-                <EffortField effort={details.data.effort} editable={editable} label={effortLabel} onSave={(effort) => save(effortField, effort)} />
-              ) : (
-                details.isPending && <Skeleton className="h-3.5 w-8" />
-              )}
-            </Property>
-            <Property label="Iteration">
-              {details.data ? (
+          <div className="order-2 flex shrink-0 flex-col border-y bg-sidebar/40 md:min-h-0 md:w-80 md:border-y-0 md:border-l">
+            <dl className="flex shrink-0 flex-col gap-2 px-4 py-4 md:pt-12 md:pb-5">
+              <Property label="State">
                 <Picker
-                  label="sprint"
+                  label="state"
                   editable={editable}
-                  options={iterationPickerOptions}
-                  empty={iterations.isError ? 'Could not load the sprints' : iterations.isPending ? 'Loading…' : 'Nothing found'}
+                  searchable={false}
+                  options={stateOptions}
+                  empty={states.isError ? 'Could not load the states' : states.isPending ? 'Loading…' : 'Nothing found'}
                 >
-                  {iteration ? (
-                    <span className="flex min-w-0 flex-col">
-                      <span className="truncate">{iteration.name}</span>
-                      {iteration.dates && <span className="text-muted-foreground">{iteration.dates}</span>}
-                    </span>
+                  <StatusIcon state={state} />
+                  <span className="min-w-0 truncate">{state}</span>
+                </Picker>
+              </Property>
+              <Property label="Assignee">
+                <Picker label="person" editable={editable} options={assigneeOptions} empty="Nobody found">
+                  {assignedTo ? (
+                    <PersonName name={assignedTo} imageUrl={currentAssignee?.imageUrl} className="gap-2" />
                   ) : (
-                    <Empty>No sprint</Empty>
+                    <Empty>Unassigned</Empty>
                   )}
                 </Picker>
-              ) : (
-                details.isPending && <Skeleton className="h-3.5 w-20" />
-              )}
-            </Property>
-          </dl>
+              </Property>
+              <Property label={effortLabel}>
+                {details.data ? (
+                  <EffortField effort={details.data.effort} editable={editable} label={effortLabel} onSave={(effort) => save(effortField, effort)} />
+                ) : (
+                  details.isPending && <Skeleton className="h-3.5 w-8" />
+                )}
+              </Property>
+              <Property label="Iteration">
+                {details.data ? (
+                  <Picker
+                    label="sprint"
+                    editable={editable}
+                    options={iterationPickerOptions}
+                    empty={iterations.isError ? 'Could not load the sprints' : iterations.isPending ? 'Loading…' : 'Nothing found'}
+                  >
+                    {iteration ? (
+                      <span className="flex min-w-0 flex-col">
+                        <span className="truncate">{iteration.name}</span>
+                        {iteration.dates && <span className="text-muted-foreground">{iteration.dates}</span>}
+                      </span>
+                    ) : (
+                      <Empty>No sprint</Empty>
+                    )}
+                  </Picker>
+                ) : (
+                  details.isPending && <Skeleton className="h-3.5 w-20" />
+                )}
+              </Property>
+            </dl>
+            {details.data && !isGone(details.error) && (
+              <Attachments attachments={details.data.attachments} files={files} editable={editable} loadAttachment={client.attachment} />
+            )}
+          </div>
         </div>
+
+        {editable && <FileDrop onFiles={files.add} />}
 
         {/* Inside the dialog, so it counts as part of it and not as a click outside. */}
         <AlertDialog open={confirmDiscard} onOpenChange={setConfirmDiscard}>
@@ -245,7 +256,9 @@ export function ItemDialog({ item, client, effortField, effortLabel = 'Effort', 
               <AlertDialogTitle>Discard changes?</AlertDialogTitle>
               <AlertDialogDescription>
                 {descriptionDirty && "Your changes to the description haven't been saved. "}
-                {commentDirty && "Your comment hasn't been posted."}
+                {commentDirty && "Your comment hasn't been posted. "}
+                {files.uploading > 0 && `${files.uploading === 1 ? 'A file is' : `${files.uploading} files are`} still uploading.`}
+                {!descriptionDirty && !commentDirty && files.uploading === 0 && 'The upload has finished, so nothing will be lost.'}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
