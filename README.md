@@ -63,6 +63,9 @@ Moving and resizing bars writes only Start and Target dates to Azure DevOps. Tak
 
 And around it: a project overview, a team switcher, light and dark themes, and an address for every page so you can bookmark it or open it in a new tab.
 
+### What it leaves out
+SprintWorks sticks to the areas above and leaves the rest of Azure DevOps to Azure DevOps. It shows one team at a time, without a cross-team view, and keyboard-first design is not a focus.
+
 ## Security in short
 
 - No backend. The browser talks only to `dev.azure.com`, `analytics.dev.azure.com` and `vssps.dev.azure.com`, enforced by a strict Content Security Policy.

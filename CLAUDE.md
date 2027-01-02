@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 SprintWorks for DevOps (working name SprintOps) is a browser-only client over Azure DevOps. Read these first:
 
-- `VISION.md`: scope, and what is out of scope.
+- `README.md`: scope ("What's in it"), and what is out of scope ("What it leaves out").
 - `TECHNICAL.md`: decisions (`D1`, `D2`, …), verified Azure DevOps behaviour, the API map, the environment and the items that are safe to write to. Comments in the code cite these decision IDs.
 - `STATE.md`: what is going on now, what is next and what waits for David. Update it when work is finished, released or stopped halfway.
 - `EXTENSION.md`: how the Azure DevOps extension is released, shared and tested, and the Marketplace rules it follows. Read it before changing `vss-extension.json`, especially its scopes.
