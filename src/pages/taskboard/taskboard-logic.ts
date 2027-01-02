@@ -1,5 +1,5 @@
 import type { Iteration, PatchOperation, TaskboardColumn, WorkItemTypeState } from '../../lib/azure-devops.ts'
-import { firstNameFirst } from '../../lib/presentation.ts'
+import { firstNameFirst, progressOf, type StateCategories } from '../../lib/presentation.ts'
 import type { BacklogItem, BacklogNode } from '../backlog/backlog-tree.ts'
 import { assigneeField, editableStates, isPerson, iterationField, peopleFromBacklog, stateField, titleField, type ItemEdit } from '../backlog/edit/item-edits.ts'
 import type { Column } from '../backlog/table/backlog-columns.ts'
@@ -57,6 +57,8 @@ export interface Board {
   taskTypes: string[]
   // The columns the list can show: those whose field the team's types have.
   listColumns: Column[]
+  // The category of each state, so a finished item is known in every process.
+  stateCategories: StateCategories
 }
 
 // The Person filter's value for everyone.
@@ -144,6 +146,14 @@ export function buildRows(board: Board, person: string): Row[] {
   const loose = tasks.filter((task) => task.parent === undefined || !ids.has(task.parent))
   if (loose.length) rows.push(row(unparentedKey, 'unparented', loose))
   return picked ? rows.filter((r) => r.tasks.length > 0) : rows
+}
+
+// The keys of the rows that start folded, as in Azure DevOps: the backlog item and all
+// its tasks are completed. An item that is done with a task still open stays open, and
+// so does Unparented.
+export function finishedRowKeys(board: Board) {
+  const finished = (item: BoardItem) => progressOf(item.state, board.stateCategories) === 1
+  return buildRows(board, everyone).flatMap(({ key, item, tasks }) => (item && finished(item) && tasks.every(finished) ? [key] : []))
 }
 
 // Tasks in the last column count as done.
@@ -397,6 +407,20 @@ export function pickableSprints(iterations: Iteration[], pickedId?: string, keep
   const past = iterations.filter((iteration) => iteration.attributes.timeFrame === 'past')
   const hidden = new Set(past.slice(0, Math.max(past.length - keepPast, 0)))
   return iterations.filter((iteration) => !hidden.has(iteration) || iteration.id === pickedId)
+}
+
+// How a sprint is written in the address (D114): by name, or by id when the team has
+// another sprint of that name, in another folder.
+export function addressOfSprint(iterations: Iteration[], id: string) {
+  const name = iterations.find((iteration) => iteration.id === id)?.name
+  return name !== undefined && iterations.filter((iteration) => iteration.name === name).length === 1 ? name : id
+}
+
+// The sprint an address means. A name two sprints share means neither, rather than
+// perhaps the wrong one.
+export function sprintFromAddress(iterations: Iteration[], address: string | undefined) {
+  const named = iterations.filter((iteration) => iteration.name === address)
+  return named.length === 1 ? named[0] : iterations.find((iteration) => iteration.id === address)
 }
 
 // The sprint the page opens on: the current one, else the next, else the last.

@@ -43,17 +43,20 @@ import type { CardEditing } from './CardPickers.tsx'
 import { DoTasksDialog } from './DoTasksDialog.tsx'
 import { loadTaskboard, taskboardKey } from './taskboard-api.ts'
 import {
+  addressOfSprint,
   asNode,
   assignablePeople,
   buildRows,
   defaultSprint,
   doTaskCandidates,
   everyone,
+  finishedRowKeys,
   isTask,
   peopleOf,
   personKey,
   pickableSprints,
   remainingWorkField,
+  sprintFromAddress,
   toDialogItem,
   type BoardItem,
   type BoardTask,
@@ -98,6 +101,8 @@ export function Taskboard({
   backlogTree,
   view,
   onViewChange,
+  sprintAddress,
+  onSprintChange,
   onDeleteTask,
   onListMove,
   onListEdit,
@@ -107,15 +112,17 @@ export function Taskboard({
   backlogTree: BacklogNode[]
   view: TaskboardView
   onViewChange: (view: TaskboardView) => void
+  // The sprint in the address (D114); without one, or with one the team doesn't have, the current sprint shows.
+  sprintAddress: string | undefined
+  onSprintChange: (address: string) => void
   onDeleteTask: (task: BoardTask) => void
   onListMove: (sprint: SprintRef, move: BacklogMove) => void
   onListEdit: (changes: ItemChange[]) => void
   onListDelete: (items: DeletedItem[]) => void
 }) {
   const iterations = useIterations(client)
-  const [chosenId, setChosenId] = useState<string>()
   const sprints = iterations.data ?? []
-  const sprint = sprints.find((iteration) => iteration.id === chosenId) ?? defaultSprint(sprints)
+  const sprint = sprintFromAddress(sprints, sprintAddress) ?? defaultSprint(sprints)
   // Older sprints stay out of the picker until asked for, for the rest of the visit.
   const [showOlder, setShowOlder] = useState(false)
   const recent = pickableSprints(sprints, sprint?.id)
@@ -150,13 +157,25 @@ export function Taskboard({
     picker.scrollTop += row.getBoundingClientRect().top - kept.top
   }, [showOlder])
   const [person, setPerson] = useState(everyone)
-  // The board's folded rows and the list's unfolded ones: the board opens with every row
-  // open, the list with every row folded, and a fold on one does not show on the other.
+  // The board's folded rows and the list's unfolded ones: the board opens with only the
+  // finished rows folded, the list with every row folded, and a fold on one does not show
+  // on the other.
   const [closed, setClosed] = useState(() => new Set<string>())
+  // The sprints whose finished rows were folded. Once per visit, so a row that gets
+  // finished on the board stays open, and one that was opened again stays so.
+  const [foldedSprints, setFoldedSprints] = useState(() => new Set<string>())
   const [listOpen, setListOpen] = useState(() => new Set<string>())
   const [making, setMaking] = useState(false)
   // A copy of the card, so the dialog stays open if a reload drops it from the board.
   const [openItem, setOpenItem] = useState<{ item: BoardItem; task: boolean }>()
+  // Another sprint, also with Back, starts with everyone and no dialog open.
+  const [shownAddress, setShownAddress] = useState(sprintAddress)
+  if (shownAddress !== sprintAddress) {
+    setShownAddress(sprintAddress)
+    setPerson(everyone)
+    setMaking(false)
+    setOpenItem(undefined)
+  }
   // The list's columns are kept in this browser for all teams.
   const [listSettings, setListSettings] = useState(listColumnStore.load)
 
@@ -169,6 +188,11 @@ export function Taskboard({
     queryFn: () => loadTaskboard(client, sprint?.id ?? ''),
     enabled: sprint !== undefined && !capacityView,
   })
+  // While rendering, so the rows show folded from the start, without sliding shut.
+  if (sprint && board.data && !foldedSprints.has(sprint.id)) {
+    setFoldedSprints(new Set([...foldedSprints, sprint.id]))
+    setClosed(new Set([...closed, ...finishedRowKeys(board.data)]))
+  }
   const capacity = useCapacity(client, sprint, capacityView || burndownView)
   const me = useQuery({ queryKey: ['me'], queryFn: async () => toMe(await client.connectionData()), staleTime: Infinity, enabled: capacityView })
   const makeDoTasks = useMakeDoTasks(client, board.data?.taskType)
@@ -202,12 +226,6 @@ export function Taskboard({
   }
   const chosenPerson = people.people.find((who) => personKey(who) === person)
   const personLabel = person === everyone ? 'All' : person === '' ? 'Unassigned' : firstNameFirst(chosenPerson?.displayName ?? 'All')
-
-  function pickSprint(id: string) {
-    setChosenId(id)
-    setPerson(everyone)
-    setOpenItem(undefined)
-  }
 
   function changeListSettings(next: ColumnSettings) {
     setListSettings(next)
@@ -270,7 +288,7 @@ export function Taskboard({
                       <DropdownMenuSeparator />
                     </>
                   )}
-                  <DropdownMenuRadioGroup value={sprint.id} onValueChange={(value: string) => pickSprint(value)}>
+                  <DropdownMenuRadioGroup value={sprint.id} onValueChange={(value: string) => onSprintChange(addressOfSprint(sprints, value))}>
                     {pickable.map((iteration) => (
                       <DropdownMenuRadioItem
                         key={iteration.id}

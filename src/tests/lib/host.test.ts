@@ -11,6 +11,7 @@ describe('cleanHash', () => {
     ['#/Fabrikam/Web/backlog', '/Fabrikam/Web/backlog'],
     ['/Fabrikam/Web/taskboard/list', '/Fabrikam/Web/taskboard/list'],
     ['Fabrikam/Web/plan', '/Fabrikam/Web/plan'],
+    ['#/Fabrikam/Web/taskboard?sprint=1', '/Fabrikam/Web/taskboard?sprint=1'],
     ['#', ''],
     ['', ''],
     ['/', ''],

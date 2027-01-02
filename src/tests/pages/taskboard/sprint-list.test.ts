@@ -42,6 +42,7 @@ const board: Board = {
   itemTypes: ['Product Backlog Item', 'Bug'],
   taskTypes: ['Task'],
   listColumns: [],
+  stateCategories: {},
 }
 
 const treeOf = (from: Board, person = everyone) => listTree(buildRows(from, person), from)

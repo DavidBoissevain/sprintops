@@ -1,5 +1,5 @@
 import { retryOnReset, type AzureDevOpsClient, type WorkItem } from '../../lib/azure-devops.ts'
-import { backlogFieldNames, fieldsToRequest, reasonOf, type ItemFailure } from '../backlog/backlog-api.ts'
+import { backlogFieldNames, fieldsToRequest, reasonOf, stateCategories, type ItemFailure } from '../backlog/backlog-api.ts'
 import { availableColumns } from '../backlog/table/backlog-columns.ts'
 import { listCatalogue } from './list/sprint-list.ts'
 import {
@@ -91,6 +91,7 @@ export async function loadTaskboard(client: TaskboardClient, iterationId: string
     itemTypes,
     taskTypes,
     listColumns,
+    stateCategories: stateCategories(configuration),
   }
 }
 

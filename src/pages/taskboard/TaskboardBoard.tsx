@@ -56,7 +56,12 @@ interface TaskboardBoardProps {
   scrollContainer: RefObject<HTMLElement | null>
 }
 
+// The first column: the chevron's gutter (1.5rem), then the backlog item's card.
 const rowHeadWidth = '13rem'
+
+// Holds a row's chevron, left of its card or folded bar. The same for both, so
+// folding doesn't shift the chevron.
+const chevronBox = 'mt-2 mr-1 grid size-5 shrink-0 place-items-center rounded text-muted-foreground'
 
 const rowTitle = (row: Row) => (row.kind === 'item' ? (row.item?.title ?? '') : 'Unparented')
 
@@ -75,20 +80,21 @@ function Title({ title, icon, className, onOpen }: { title: string; icon?: React
         className,
       )}
     >
-      {icon && <span className="mr-1.5 inline-block align-[-3px]">{icon}</span>}
+      {icon && <span className="mr-1.5 inline-block align-[-4px]">{icon}</span>}
       {title}
     </button>
   )
 }
 
 // Option A of design/taskboard-row-options-2.html: a square card with a straight
-// stripe in the type's colour (TypeStripe) over its left border.
-const card = 'relative rounded-sm border border-input bg-background shadow-sm'
+// stripe in the type's colour (TypeStripe) over its left border. Its text is smaller
+// than the page's, as in Azure DevOps.
+const card = 'relative rounded-sm border border-input bg-background text-xs shadow-sm'
 
 // A task card fills its cell up to a fixed width, as in Azure DevOps, so it keeps
 // its shape on a wide screen; the cell itself still grows with the board. As wide
-// as the backlog item cards (rowHeadWidth), so the board has one card width.
-const taskCard = cn(card, 'w-full max-w-52')
+// as the backlog item cards (rowHeadWidth without the gutter), so the board has one card width.
+const taskCard = cn(card, 'w-full max-w-46')
 
 const unassigned = (className?: string): ReactNode => (
   <span className={cn('flex min-w-0 items-center gap-1.5', className)}>
@@ -141,7 +147,7 @@ function CardMenu({ title, titleBox, onRename, onDelete }: { title: string; titl
 const titleBoxClass = 'min-h-0 resize-none rounded-sm px-1.5 py-1 text-[length:inherit] leading-snug md:text-[length:inherit]'
 
 // Holds a card's type icon at the height of the title's first line.
-const iconBox = 'flex h-5 shrink-0 items-center'
+const iconBox = 'flex h-4.5 shrink-0 items-center'
 
 // A task as a card: type icon, title and its "…" menu, then assignee and
 // remaining hours. Edit title turns the title into a box in place: Enter or leaving
@@ -244,7 +250,7 @@ function TaskCard({ task, rowKey, cellIds, onOpen, editing }: TaskCardProps) {
             className={cn('min-w-0 flex-1', titleBoxClass, '-mx-[5px] -my-[3px] px-1 py-0.5')}
           />
         )}
-        <span className="ml-auto flex h-5 shrink-0 items-center">
+        <span className={cn(iconBox, 'ml-auto')}>
           <CardMenu title={title} titleBox={titleBox} onRename={() => rename.start(title)} onDelete={() => editing.onDelete(task)} />
         </span>
       </div>
@@ -409,91 +415,80 @@ function PendingTaskCard({ task }: { task: BoardTask }) {
   )
 }
 
-// The row's card in the first column: the backlog item, or Unparented.
+// The row's first column: its chevron, then the card of the backlog item, or Unparented.
 function RowHead({ row, board, onToggle, onOpen, editing }: { row: Row; board: Board; onToggle: () => void; onOpen: (item: BoardItem) => void; editing: CardEditing }) {
   const title = rowTitle(row)
   const { item } = row
   return (
-    <div className={cn(card, 'group/card flex flex-col gap-2 py-2.5 pr-2.5 pl-2')}>
-      {item && <TypeStripe type={item.type} />}
-      <div className="flex items-start gap-1.5">
-        <button
-          type="button"
-          aria-expanded
-          aria-label={`Collapse ${title}`}
-          onClick={onToggle}
-          className="grid size-5 shrink-0 cursor-pointer place-items-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
-        >
-          <ChevronDown className="size-3.5" />
-        </button>
-        <div className="flex min-w-0 flex-col gap-1">
-          {item ? (
-            <Title title={title} icon={<TypeIcon type={item.type} />} className="min-w-0 font-semibold break-words" onOpen={() => onOpen(item)} />
-          ) : (
-            <span className="leading-snug font-semibold">{title}</span>
-          )}
-          {item ? (
-            // As wide as the wider of assignee and effort, so the number's hover can reach
-            // the right edge of the assignee's.
-            <div className="flex flex-col gap-1.5 self-start text-xs text-muted-foreground">
-              <AssigneePicker
-                item={item}
-                editing={editing}
-                // When nobody is on it, it shows on hover so someone can be picked.
-                className={cn('self-start', !item.assignedTo && onHover)}
-                unassigned={unassigned()}
+    <div className="flex min-w-0">
+      <button type="button" aria-expanded aria-label={`Collapse ${title}`} onClick={onToggle} className={cn(chevronBox, 'hover:bg-accent hover:text-foreground')}>
+        <ChevronDown className="size-3.5" />
+      </button>
+      <div className={cn(card, 'group/card flex min-w-0 flex-1 flex-col gap-1 py-2.5 pr-2.5 pl-3')}>
+        {item && <TypeStripe type={item.type} />}
+        {item ? (
+          <Title title={title} icon={<TypeIcon type={item.type} />} className="max-w-full font-medium break-words" onOpen={() => onOpen(item)} />
+        ) : (
+          <span className="leading-snug font-medium">{title}</span>
+        )}
+        {item ? (
+          // As wide as the wider of assignee and effort, so the number's hover can reach
+          // the right edge of the assignee's.
+          <div className="flex max-w-full flex-col gap-1.5 self-start text-muted-foreground">
+            <AssigneePicker
+              item={item}
+              editing={editing}
+              // When nobody is on it, it shows on hover so someone can be picked.
+              className={cn('self-start', !item.assignedTo && onHover)}
+              unassigned={unassigned()}
+            />
+            {/* Only the number is clickable; the "Effort" label stays as text. */}
+            <span className="flex items-center gap-2.5">
+              Effort
+              <HoursField
+                value={item.effort}
+                label="Effort"
+                shown={(value) => value ?? '–'}
+                className="flex-1"
+                onSave={(value) => editing.onEdit(item, board.effortField, value)}
               />
-              {/* Only the number is clickable; the "Effort" label stays as text. */}
-              <span className="flex items-center gap-2.5">
-                Effort
-                <HoursField
-                  value={item.effort}
-                  label="Effort"
-                  shown={(value) => value ?? '–'}
-                  className="flex-1"
-                  onSave={(value) => editing.onEdit(item, board.effortField, value)}
-                />
-              </span>
-            </div>
-          ) : (
-            <span className="text-xs text-muted-foreground">Tasks without a backlog item in this sprint</span>
-          )}
-        </div>
+            </span>
+          </div>
+        ) : (
+          <span className="text-muted-foreground">Tasks without a backlog item in this sprint</span>
+        )}
       </div>
     </div>
   )
 }
 
-// A folded row: one line with its title. Its border, padding, chevron box and
-// inline type icon match RowHead's, so folding doesn't shift the chevron or the icon.
+// A folded row: its chevron, then a bar with its title on one line. The bar's border
+// and left padding match RowHead's card, so folding doesn't shift the type icon sideways.
 function FoldedRow({ row, onToggle }: { row: Row; onToggle: () => void }) {
   const title = rowTitle(row)
   return (
-    <button
-      type="button"
-      aria-expanded={false}
-      onClick={onToggle}
-      className="flex h-9 w-full min-w-0 cursor-pointer items-start gap-1.5 rounded-lg border border-transparent bg-muted/50 pt-2 pr-2.5 pl-2 text-left hover:bg-muted"
-    >
-      <span className="grid size-5 shrink-0 place-items-center text-muted-foreground">
+    <button type="button" aria-expanded={false} onClick={onToggle} className="group/folded flex w-full min-w-0 cursor-pointer text-left">
+      <span className={chevronBox}>
         <ChevronRight className="size-3.5" />
       </span>
-      <span className="min-w-0 truncate leading-snug font-medium">
-        {row.item && (
-          <span className="mr-1.5 inline-block align-[-3px]">
-            <TypeIcon type={row.item.type} />
-          </span>
-        )}
-        {title}
+      <span className="flex h-9 min-w-0 flex-1 items-center rounded-lg border border-transparent bg-muted/50 pr-2.5 pl-3 group-hover/folded:bg-muted">
+        <span className="min-w-0 truncate leading-snug font-medium">
+          {row.item && (
+            <span className="mr-1.5 inline-block align-[-3px]">
+              <TypeIcon type={row.item.type} />
+            </span>
+          )}
+          {title}
+        </span>
       </span>
     </button>
   )
 }
 
 // Holds a row, folded or open. When it folds or opens, one row or all at once, its
-// height slides from where it was to its new height while the new layout fades in.
-// Its height is kept up to date as it changes, so a fold starts from where the row
-// was, even part way through the last one.
+// height slides from where it was to its new height. The new layout shows at once,
+// without a fade, so the chevron and title don't blink. Its height is kept up to date
+// as it changes, so a fold starts from where the row was, even part way through the last one.
 function FoldingRow({ folded, children }: { folded: boolean; children: ReactNode }) {
   const element = useRef<HTMLDivElement>(null)
   const height = useRef<number>(undefined)
@@ -515,13 +510,8 @@ function FoldingRow({ folded, children }: { folded: boolean; children: ReactNode
     if (folded === wasFolded.current) return undefined
     wasFolded.current = folded
     const row = element.current
-    if (!row || height.current === undefined || matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined
-    const stopHeight = animateHeight(row, height.current)
-    const fade = row.animate({ opacity: [0, 1] }, { duration: 200, easing: 'ease-out' })
-    return () => {
-      stopHeight?.()
-      fade.cancel()
-    }
+    if (!row || height.current === undefined) return undefined
+    return animateHeight(row, height.current, 150)
   }, [folded])
 
   return <div ref={element}>{children}</div>
@@ -582,9 +572,10 @@ export function TaskboardBoard({ board, rows, closed, onToggle, onOpen, editing,
   return (
     <div className="flex flex-col gap-2 px-2 pb-3" style={{ minWidth }}>
       <div className="sticky top-0 z-10 grid items-baseline gap-2 border-b bg-background py-2.5" style={grid}>
-        <span className="px-1 text-xs font-medium text-muted-foreground">Backlog item</span>
+        {/* Each name starts at the left edge of the cards below it. */}
+        <span className="pl-6 text-xs font-medium text-muted-foreground">Backlog item</span>
         {board.columns.map((column) => (
-          <span key={column.id} className="truncate px-1 font-semibold" title={column.name}>
+          <span key={column.id} className="truncate pr-1 pl-3 font-semibold" title={column.name}>
             {column.name}
           </span>
         ))}

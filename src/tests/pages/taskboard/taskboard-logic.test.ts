@@ -12,6 +12,7 @@ import {
   asNode,
   assignablePeople,
   buildRows,
+  addressOfSprint,
   byOrder,
   columnOf,
   columnsFromStates,
@@ -20,6 +21,7 @@ import {
   doTaskCandidates,
   doTaskOperations,
   everyone,
+  finishedRowKeys,
   firstTaskOf,
   needsDoTask,
   newTaskOperations,
@@ -33,6 +35,7 @@ import {
   taskDragKind,
   toDialogItem,
   settlePendingTask,
+  sprintFromAddress,
   withoutTasks,
   withPendingTask,
   type Board,
@@ -82,6 +85,7 @@ const board: Board = {
   itemTypes: ['Product Backlog Item'],
   taskTypes: ['Task'],
   listColumns: [],
+  stateCategories: {},
 }
 
 describe('columnOf', () => {
@@ -162,6 +166,30 @@ describe('buildRows', () => {
 
   it('counts tasks in the last column as done', () => {
     expect(doneCount(buildRows(board, everyone)[0])).toBe(1)
+  })
+})
+
+describe('finishedRowKeys', () => {
+  const finishedIn = (items: BoardItem[], tasks: BoardTask[]) => finishedRowKeys({ ...board, items, tasks, stateCategories: { Closed: 'Completed', Active: 'InProgress' } })
+
+  it('gives the items that are done with all their tasks', () => {
+    expect(finishedIn([item(1, { state: 'Done' }), item(2)], [task(11, 1, 'done', { state: 'Done' }), task(12, 2, 'done', { state: 'Done' })])).toEqual(['b:1'])
+  })
+
+  it('leaves out a done item with a task still open', () => {
+    expect(finishedIn([item(1, { state: 'Done' })], [task(11, 1, 'done', { state: 'Done' }), task(12, 1, 'todo')])).toEqual([])
+  })
+
+  it('gives a done item without tasks', () => {
+    expect(finishedIn([item(1, { state: 'Done' })], [])).toEqual(['b:1'])
+  })
+
+  it("goes by the state's category in other processes", () => {
+    expect(finishedIn([item(1, { state: 'Closed' }), item(2, { state: 'Active' })], [task(11, 1, 'done', { state: 'Closed' })])).toEqual(['b:1'])
+  })
+
+  it('leaves out Unparented', () => {
+    expect(finishedIn([], [task(11, undefined, 'done', { state: 'Done' })])).toEqual([])
   })
 })
 
@@ -322,6 +350,23 @@ describe('defaultSprint', () => {
     expect(defaultSprint([sprint('a', 'past'), sprint('c', 'future'), sprint('d', 'future')])?.id).toBe('c')
     expect(defaultSprint([sprint('a', 'past'), sprint('b', 'past')])?.id).toBe('b')
     expect(defaultSprint([])).toBeUndefined()
+  })
+})
+
+describe('a sprint in the address', () => {
+  const named = (id: string, name: string): Iteration => ({ ...sprint(id), name })
+  const sprints = [named('a', 'Sprint 1'), named('b', 'Sprint 2'), named('c', 'Sprint 2')]
+
+  it('is its name, or its id when another sprint has that name', () => {
+    expect(sprints.map(({ id }) => addressOfSprint(sprints, id))).toEqual(['Sprint 1', 'b', 'c'])
+  })
+
+  it('opens the sprint it was written for', () => {
+    for (const { id } of sprints) expect(sprintFromAddress(sprints, addressOfSprint(sprints, id))?.id).toBe(id)
+  })
+
+  it('opens none for a shared name, an unknown name or nothing', () => {
+    for (const address of ['Sprint 2', 'Sprint 3', undefined]) expect(sprintFromAddress(sprints, address)).toBeUndefined()
   })
 })
 

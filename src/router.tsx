@@ -51,27 +51,39 @@ const backlogRoute = createRoute({
   staticData: { page: 'backlog' },
 })
 
+// The sprint picked on the taskboard, as `?sprint=Sprint+12`, shared by its tabs (D114).
+// Its name, or its id where the team has two sprints of that name (`sprintFromAddress`).
+function taskboardSearch({ sprint }: Record<string, unknown>): { sprint?: string } {
+  // The router reads a typed `?sprint=12` as a number. Returned even when undefined,
+  // since the router keeps the raw value of a key left out here.
+  return { sprint: typeof sprint === 'string' || typeof sprint === 'number' ? String(sprint) || undefined : undefined }
+}
+
 const taskboardRoute = createRoute({
   getParentRoute: () => teamRoute,
   path: 'taskboard',
+  validateSearch: taskboardSearch,
   staticData: { page: 'taskboard', view: 'board' },
 })
 
 const taskboardListRoute = createRoute({
   getParentRoute: () => teamRoute,
   path: 'taskboard/list',
+  validateSearch: taskboardSearch,
   staticData: { page: 'taskboard', view: 'list' },
 })
 
 const taskboardCapacityRoute = createRoute({
   getParentRoute: () => teamRoute,
   path: 'taskboard/capacity',
+  validateSearch: taskboardSearch,
   staticData: { page: 'taskboard', view: 'capacity' },
 })
 
 const taskboardBurndownRoute = createRoute({
   getParentRoute: () => teamRoute,
   path: 'taskboard/burndown',
+  validateSearch: taskboardSearch,
   staticData: { page: 'taskboard', view: 'burndown' },
 })
 

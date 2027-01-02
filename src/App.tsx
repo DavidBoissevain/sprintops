@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Outlet, useMatches, useNavigate, useParams } from '@tanstack/react-router'
+import { Outlet, useMatches, useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Button } from '@/components/ui/button'
@@ -80,6 +80,7 @@ export default function App() {
   const view: TaskboardView = useMatches({ select: (matches) => matches.at(-1)?.staticData.view }) ?? 'board'
   const teamInUrl = matchedPage !== undefined && matchedPage !== 'home'
   const { project = '', team: teamName = '' } = useParams({ strict: false })
+  const { sprint: sprintAddress } = useSearch({ strict: false })
   const team = useMemo<TeamRef>(
     () => (teamInUrl && project && teamName ? { project, team: teamName } : loadSelectedTeam()),
     [teamInUrl, project, teamName],
@@ -216,7 +217,11 @@ export default function App() {
   }
 
   function changeView(next: TaskboardView) {
-    void navigate({ to: viewPaths[next], params: { project: team.project, team: team.team } })
+    void navigate({ to: viewPaths[next], params: { project: team.project, team: team.team }, search: { sprint: sprintAddress } })
+  }
+
+  function changeSprint(address: string) {
+    void navigate({ to: viewPaths[view], params: { project: team.project, team: team.team }, search: { sprint: address } })
   }
 
   function changeColumns(next: ColumnSettings) {
@@ -289,6 +294,8 @@ export default function App() {
                     backlogTree={backlog.data?.tree ?? noTree}
                     view={view}
                     onViewChange={changeView}
+                    sprintAddress={sprintAddress}
+                    onSprintChange={changeSprint}
                     onDeleteTask={(task) => deleteItems.remove.mutate([{ id: task.id, parent: task.parent, title: task.title }])}
                     onListMove={(sprint, move) => moveSprintItem.mutate({ sprint: { id: sprint.id, path: sprint.path }, move })}
                     onListEdit={(changes) => editItems.mutate({ changes })}

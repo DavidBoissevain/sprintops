@@ -56,7 +56,8 @@ export function AppSidebar({ client, team, page, onTeamChange, width, onWidthCha
               <SidebarMenuButton
                 isActive={page === 'taskboard'}
                 tooltip="Taskboard"
-                render={<Link to="/$project/$team/taskboard" params={params} />}
+                // On the taskboard itself, the picked sprint stays.
+                render={<Link to="/$project/$team/taskboard" params={params} search={({ sprint }) => ({ sprint })} />}
               >
                 <SquareKanban />
                 <span>Taskboard</span>
