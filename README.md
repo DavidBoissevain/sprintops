@@ -17,10 +17,7 @@
 
 SprintWorks is a thin client over Azure DevOps. It talks straight to the Azure DevOps REST API from your browser, and Azure DevOps stays the only source of truth: there is no server, no database and no copy of your data anywhere else.
 
-It runs in two ways:
-
-- **Inside Azure DevOps**, as an extension under **Boards → SprintWorks**. Azure DevOps signs you in.
-- **On its own**, in a browser tab, signed in with a personal access token.
+It runs inside Azure DevOps as an extension, under **Boards → SprintWorks**. Azure DevOps signs you in.
 
 ## What's in it
 
@@ -54,7 +51,7 @@ Epics and Features as bars across the team's sprints.
 - Drag Features from the tray onto the plan to give them dates, or back to clear their dates and sprint.
 - Add new Epics and Features from the tray. Collapse it to a narrow bar with the arrow at its top left.
 
-Moving and resizing bars writes only Start and Target dates to Azure DevOps. Taking a bar off the plan clears those dates, and its sprint. Rows, colours, percentages and the choice of milestones are shared with your team inside Azure DevOps. On its own, SprintWorks keeps them in your browser.
+Moving and resizing bars writes only Start and Target dates to Azure DevOps. Taking a bar off the plan clears those dates, and its sprint. Rows, colours, percentages and the choice of milestones are shared with your team inside Azure DevOps.
 
 ### Sprints
 - Create several sprints back to back, with a preview first.
@@ -76,21 +73,11 @@ SprintWorks sticks to the areas above and leaves the rest of Azure DevOps to Azu
 
 [SECURITY.md](SECURITY.md) covers the scopes, the network rules and how to report a vulnerability. It's written for the administrators who decide whether to install the extension.
 
-## Using it
+## Installing it
 
-### As an Azure DevOps extension
 Get it from the [Marketplace](https://marketplace.visualstudio.com/items?itemName=sprintworks.boards), as a preview. A Project Collection Administrator has to install it. It needs Azure DevOps Services (the cloud version), not Azure DevOps Server. Once installed, open **Boards → SprintWorks** in any project. [EXTENSION.md](EXTENSION.md) explains how it's released, shared and installed, and how to try it in a test organization of your own.
 
 Because the code is public, you can also build the extension yourself and publish it under your own publisher. Then nobody outside your organization can change what runs.
-
-### Standalone
-Run it locally (see below) and enter a personal access token when asked. Create the token for your organization only, with a short expiry and these scopes:
-
-- Work Items: Read & write
-- Analytics: Read
-- Project and Team: Read
-
-The token is stored in your browser's local storage.
 
 ## Development
 
@@ -105,6 +92,13 @@ pnpm dev                                 # http://localhost:5173
 ```
 
 `src/config.ts` is git-ignored because it names your organization. Its project and team are only where the app starts: the switcher in the sidebar picks another.
+
+### Running it locally
+Outside Azure DevOps, the app signs in with a personal access token. This is meant for developing SprintWorks, but you can also host it locally and use it that way: `pnpm build`, then `pnpm preview`.
+
+The app asks for the token when it opens. Create it for your organization only, with a short expiry and these scopes: Work Items (Read & write), Analytics (Read) and Project and Team (Read). The token is stored in your browser's local storage, and so is the layout of the delivery plan, which isn't shared with your team this way.
+
+### Commands
 
 | Command | What it does |
 |---|---|

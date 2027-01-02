@@ -91,9 +91,9 @@ So between scope changes, you trust the publisher's account and release process.
 - Dependabot reports known vulnerable or malicious packages and opens pull requests with fixes. CI typechecks, tests and builds every pull request.
 - Node.js is used only to build the extension and never runs inside Azure DevOps.
 
-## Standalone version
+## Running it locally
 
-Outside Azure DevOps, SprintWorks can also run as a standalone page that signs in with a personal access token. That token is kept in the browser's local storage. The extension doesn't use this mode. If you do, create the token for your organization only, with Work Items (Read & write), Analytics (Read) and Project and Team (Read), and a short expiry.
+This section doesn't apply to the extension. For development, or to host it locally for your own use, SprintWorks can also run outside Azure DevOps, signed in with a personal access token. That token is kept in the browser's local storage. Create the token for your organization only, with Work Items (Read & write), Analytics (Read) and Project and Team (Read), and a short expiry.
 
 ## Reporting a vulnerability
 
