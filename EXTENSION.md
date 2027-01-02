@@ -36,7 +36,7 @@ GitHub builds every release, not your own machine, so anyone can check that the 
 3. The Release workflow (`.github/workflows/release.yml`) checks the tag matches the version, runs lint and the tests, builds `sprintworks.boards-<version>.vsix`, and publishes it as a GitHub release with `SHA256SUMS.txt` and a signed attestation. Follow it under **Actions** on GitHub.
 4. Download the `.vsix` from that release. Before uploading, you can check it was built there:
    ```sh
-   gh attestation verify sprintworks.boards-0.1.14.vsix --repo DavidBoissevain/sprintops
+   gh attestation verify sprintworks.boards-0.1.14.vsix --repo DavidBoissevain/sprintworks
    ```
 5. On the Marketplace publisher page (`marketplace.visualstudio.com/manage/publishers/sprintworks`), open **⋯ → Update** on SprintWorks and choose that `.vsix`.
 6. Every organization that has it installed gets the new version within a few minutes. Reload the Boards page to see it.

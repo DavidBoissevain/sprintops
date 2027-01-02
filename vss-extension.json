@@ -13,10 +13,10 @@
   "icons": { "default": "images/extension-icon.png" },
   "content": { "details": { "path": "overview.md" } },
   "links": {
-    "support": { "uri": "https://github.com/DavidBoissevain/sprintops/issues" },
-    "license": { "uri": "https://github.com/DavidBoissevain/sprintops/blob/main/LICENSE.md" }
+    "support": { "uri": "https://github.com/DavidBoissevain/sprintworks/issues" },
+    "license": { "uri": "https://github.com/DavidBoissevain/sprintworks/blob/main/LICENSE.md" }
   },
-  "repository": { "type": "git", "uri": "https://github.com/DavidBoissevain/sprintops" },
+  "repository": { "type": "git", "uri": "https://github.com/DavidBoissevain/sprintworks" },
   "scopes": ["vso.work_write", "vso.project", "vso.analytics", "vso.graph", "vso.extension.data_write"],
   "contributions": [
     {

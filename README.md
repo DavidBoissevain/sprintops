@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/DavidBoissevain/sprintops/actions/workflows/ci.yml"><img src="https://github.com/DavidBoissevain/sprintops/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/DavidBoissevain/sprintworks/actions/workflows/ci.yml"><img src="https://github.com/DavidBoissevain/sprintworks/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-FSL--1.1--MIT-blue" alt="License: FSL-1.1-MIT"></a>
 </p>
 
@@ -94,8 +94,8 @@ The token is stored in your browser's local storage.
 You need Node.js 26 and pnpm (the version is pinned in `packageManager` in [package.json](package.json)).
 
 ```sh
-git clone https://github.com/DavidBoissevain/sprintops.git
-cd sprintops
+git clone https://github.com/DavidBoissevain/sprintworks.git
+cd sprintworks
 cp src/config.example.ts src/config.ts   # then fill in your organization, project and team
 pnpm install
 pnpm dev                                 # http://localhost:5173

@@ -34,7 +34,7 @@ Create several sprints in one go, with a preview first.
 - It works with your own permissions, never more.
 - The source code is public, and every release is built from it on GitHub.
 
-Administrators can read the [security details](https://github.com/DavidBoissevain/sprintops/blob/main/SECURITY.md), including what each scope is for.
+Administrators can read the [security details](https://github.com/DavidBoissevain/sprintworks/blob/main/SECURITY.md), including what each scope is for.
 
 ## Get started
 Install SprintWorks, then open **Boards → SprintWorks** in any project.
@@ -43,4 +43,4 @@ Install SprintWorks, then open **Boards → SprintWorks** in any project.
 - SprintWorks is a preview.
 - It needs Azure DevOps Services (the cloud version). Azure DevOps Server isn't supported.
 
-Questions or ideas? [Open an issue on GitHub](https://github.com/DavidBoissevain/sprintops/issues).
+Questions or ideas? [Open an issue on GitHub](https://github.com/DavidBoissevain/sprintworks/issues).
