@@ -6,6 +6,7 @@ minimumReleaseAge: 10080
 
 overrides:
   cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
+  glob@>=9.2.0 <15.0.14: ^15.0.14
 
 # What dependencies may do on install. Denied unless the app needs it: the router's
 # agent skills are for coding assistants, not for the app.
